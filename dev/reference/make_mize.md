@@ -54,7 +54,8 @@ make_mize(
   rel_tol = abs_tol,
   grad_tol = NULL,
   ginf_tol = NULL,
-  step_tol = NULL
+  step_tol = NULL,
+  nonmonotone_window = 1
 )
 ```
 
@@ -155,29 +156,27 @@ make_mize(
 
 - line_search:
 
-  Type of line search to use. See 'Details' of
+  Line search or step rule. Use `"AdGD"` for adaptive gradient descent
+  with unnormalized SD and no momentum. See the Line Search section of
   [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md).
 
-- c1:
+- c1, c2:
 
-  Sufficient decrease parameter for Wolfe-type line searches. Should be
-  a value between 0 and 1.
-
-- c2:
-
-  Sufficient curvature parameter for line search for Wolfe-type line
-  searches. Should be a value between `c1` and 1.
+  Line search constants. Wolfe and Armijo searches use `c1` for
+  sufficient decrease, with `0 < c1 < 1`. Only Wolfe searches use `c2`
+  for curvature, with `c1 < c2 < 1`.
 
 - step0:
 
-  Initial value for the line search on the first step. See 'Details' of
-  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md).
+  Starting step length or initializer. AdGD requires a positive finite
+  number. See
+  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
+  for the available search initializers.
 
 - step_next_init:
 
-  Initial step for subsequent Wolfe or backtracking searches. See
-  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
-  for the available rules.
+  Initial step for later Wolfe or backtracking searches. Plain SD with
+  backtracking also accepts `"BB1"`, `"BB2"` and `"BB-alt"`.
 
 - try_newton_step:
 
@@ -200,11 +199,9 @@ make_mize(
 
 - ls_max_alpha_mult:
 
-  The maximum value that can be attained by the ratio of the initial
-  guess for alpha for the current line search, to the final value of
-  alpha of the previous line search. Used to stop line searches
-  diverging due to very large initial guesses. Only applies for
-  Wolfe-type line searches.
+  Limit the next Wolfe or backtracking proposal to this multiple of the
+  previous positive step. First-step estimates and fallbacks to `step0`
+  are exempt.
 
 - ls_max_alpha:
 
@@ -347,6 +344,13 @@ make_mize(
   See the 'Convergence' section of
   [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
   for details.
+
+- nonmonotone_window:
+
+  Positive integer giving the number of recent objective values in the
+  Armijo reference, including the current value. The default of 1
+  requires decrease from the current point. Larger windows require
+  `method = "SD"` with backtracking, no normalization and no momentum.
 
 ## Details
 

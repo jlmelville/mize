@@ -24,6 +24,7 @@ Broyden-Fletcher-Goldfarb-Shanno (BFGS), and the limited memory BFGS."><meta nam
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><h6 class="dropdown-header" data-toc-skip>Package guides</h6></li>
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
     <li><a class="dropdown-item" href="../articles/stateful.html">Stateful optimization</a></li>
     <li><a class="dropdown-item" href="../articles/mmds.html">Metric MDS</a></li>
@@ -119,7 +120,8 @@ Broyden-Fletcher-Goldfarb-Shanno (BFGS), and the limited memory BFGS.</p>
 <span>  check_conv_every <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  log_every <span class="op">=</span> <span class="va">check_conv_every</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  store_progress <span class="op">=</span> <span class="cn">FALSE</span></span>
+<span>  store_progress <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>  nonmonotone_window <span class="op">=</span> <span class="fl">1</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -232,27 +234,25 @@ inclusive.</p></dd>
 
 
 <dt id="arg-line-search">line_search<a class="anchor" aria-label="anchor" href="#arg-line-search"></a></dt>
-<dd><p>Type of line search to use. See 'Details'.</p></dd>
+<dd><p>Line search or step rule. Use <code>"AdGD"</code> for adaptive
+gradient descent with unnormalized SD and no momentum. See the Line
+Search section of <code>mize()</code>.</p></dd>
 
 
-<dt id="arg-c-">c1<a class="anchor" aria-label="anchor" href="#arg-c-"></a></dt>
-<dd><p>Sufficient decrease parameter for Wolfe-type line searches. Should
-be a value between 0 and 1.</p></dd>
-
-
-<dt id="arg-c-">c2<a class="anchor" aria-label="anchor" href="#arg-c-"></a></dt>
-<dd><p>Sufficient curvature parameter for line search for Wolfe-type line
-searches. Should be a value between <code>c1</code> and 1.</p></dd>
+<dt id="arg-c-c-">c1, c2<a class="anchor" aria-label="anchor" href="#arg-c-c-"></a></dt>
+<dd><p>Line search constants. Wolfe and Armijo searches use <code>c1</code>
+for sufficient decrease, with <code>0 &lt; c1 &lt; 1</code>. Only Wolfe searches use
+<code>c2</code> for curvature, with <code>c1 &lt; c2 &lt; 1</code>.</p></dd>
 
 
 <dt id="arg-step-">step0<a class="anchor" aria-label="anchor" href="#arg-step-"></a></dt>
-<dd><p>Initial value for the line search on the first step. See
-'Details'.</p></dd>
+<dd><p>Starting step length or initializer. AdGD requires a positive
+finite number. See <code>mize()</code> for the available search initializers.</p></dd>
 
 
 <dt id="arg-step-next-init">step_next_init<a class="anchor" aria-label="anchor" href="#arg-step-next-init"></a></dt>
-<dd><p>Initial step for subsequent Wolfe or backtracking
-searches. See <code>mize()</code> for the available rules.</p></dd>
+<dd><p>Initial step for later Wolfe or backtracking searches.
+Plain SD with backtracking also accepts <code>"BB1"</code>, <code>"BB2"</code> and <code>"BB-alt"</code>.</p></dd>
 
 
 <dt id="arg-try-newton-step">try_newton_step<a class="anchor" aria-label="anchor" href="#arg-try-newton-step"></a></dt>
@@ -276,11 +276,9 @@ during a line search.</p></dd>
 
 
 <dt id="arg-ls-max-alpha-mult">ls_max_alpha_mult<a class="anchor" aria-label="anchor" href="#arg-ls-max-alpha-mult"></a></dt>
-<dd><p>The maximum value that can be attained by the ratio
-of the initial guess for alpha for the current line search, to the final
-value of alpha of the previous line search. Used to stop line searches
-diverging due to very large initial guesses. Only applies for Wolfe-type
-line searches.</p></dd>
+<dd><p>Limit the next Wolfe or backtracking proposal to
+this multiple of the previous positive step. First-step estimates and
+fallbacks to <code>step0</code> are exempt.</p></dd>
 
 
 <dt id="arg-ls-max-alpha">ls_max_alpha<a class="anchor" aria-label="anchor" href="#arg-ls-max-alpha"></a></dt>
@@ -420,6 +418,13 @@ optimization in a data frame and include it in the return value. This option
 does not independently request objective or gradient calculations. See the
 'Progress' section.</p></dd>
 
+
+<dt id="arg-nonmonotone-window">nonmonotone_window<a class="anchor" aria-label="anchor" href="#arg-nonmonotone-window"></a></dt>
+<dd><p>Positive integer giving the number of recent
+objective values in the Armijo reference, including the current value.
+The default of 1 requires decrease from the current point. Larger windows
+require <code>method = "SD"</code> with backtracking, no normalization and no momentum.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -478,7 +483,7 @@ best and last result fields.</p>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
     <p>The function to be optimized should be passed as a list to the <code>fg</code>
-parameter. This should consist of:</p><ul><li><p><code>fn</code>. The function to be optimized. Takes a vector of parameters and
+parameter. Use the exact callback names below.</p><ul><li><p><code>fn</code>. The function to be optimized. Takes a vector of parameters and
 returns a scalar.</p></li>
 <li><p><code>gr</code>. The gradient of the function. Takes a vector of parameters and
 returns a vector with the same length as the input parameter vector.</p></li>
@@ -514,8 +519,8 @@ function can save time if there is a lot of shared work.</p>
     <h2 id="optimization-methods">Optimization Methods<a class="anchor" aria-label="anchor" href="#optimization-methods"></a></h2>
 
 
-<p>The <code>method</code> specifies the optimization method:</p><ul><li><p><code>"SD"</code> is plain steepest descent. Not very effective on its own,
-but can be combined with various momentum approaches.</p></li>
+<p>The <code>method</code> specifies the optimization method:</p><ul><li><p><code>"SD"</code> is steepest descent. The negative gradient can be combined
+with a Barzilai-Borwein step, adaptive gradient descent or momentum.</p></li>
 <li><p><code>"BFGS"</code> is the Broyden-Fletcher-Goldfarb-Shanno quasi-Newton
 method. This stores an approximation to the inverse of the Hessian of the
 function being minimized, which requires storage proportional to the
@@ -580,8 +585,7 @@ L-BFGS and CG methods, see Nocedal and Wright.</p>
     <h2 id="line-search">Line Search<a class="anchor" aria-label="anchor" href="#line-search"></a></h2>
 
 
-<p>The parameter <code>line_search</code> determines the line search to be carried
-out:</p><ul><li><p><code>"Rasmussen"</code> carries out a line search using the strong Wolfe
+<p>Use <code>line_search</code> to choose how far to move along the search direction.</p><ul><li><p><code>"Rasmussen"</code> carries out a line search using the strong Wolfe
 conditions as implemented by Carl Edward Rasmussen's minimize.m routines.</p></li>
 <li><p><code>"More-Thuente"</code> carries out a line search using the strong Wolfe
 conditions and the method of More-Thuente. Can be abbreviated to
@@ -590,14 +594,25 @@ conditions and the method of More-Thuente. Can be abbreviated to
 conditions as implemented in Mark Schmidt's minFunc routines.</p></li>
 <li><p><code>"Hager-Zhang"</code> (or <code>"HZ"</code>) uses standard curvature and an
 approximate sufficient decrease condition by default.</p></li>
-<li><p><code>"Backtracking"</code> carries out a back tracking line search using
-the sufficient decrease (Armijo) condition. By default, cubic interpolation
-using function and gradient values is used to find an acceptable step size.
-A constant step size reduction can be used by specifying a value for
-<code>step_down</code> between 0 and 1 (e.g. step size will be halved if
-<code>step_down</code> is set to <code>0.5</code>). If a constant step size reduction
-is used then only function evaluations are carried out and no extra
-gradient calculations are made.</p></li>
+<li><p><code>"Backtracking"</code> uses the Armijo sufficient decrease condition. By
+default, cubic interpolation uses both the objective and gradient at
+trial points. Set <code>step_down</code> between 0 and 1 to use objective-only
+trials with a fixed reduction factor. For example, <code>step_down = 0.5</code>
+halves the step after each rejection.
+With <code>nonmonotone_window &gt; 1</code>, Armijo measures decrease from the
+largest objective among the most recent accepted points. The window
+starts with the initial point and advances with each accepted move,
+independently of convergence checks. A step can increase the objective.
+If no trial meets the Armijo condition, a fallback must still improve
+on the current point. After an uphill step or a tie, the quadratic
+initializer reuses the <code>step0</code> rule.</p></li>
+<li><p><code>"AdGD"</code> takes the first step at the supplied positive numeric <code>step0</code>.
+Leave <code>step_next_init</code> unset. The next step length is half the ratio of
+the displacement norm to the norm of the gradient change. From the third
+step, the two previous lengths also limit growth. If the gradient is
+unchanged, AdGD uses the growth limit when finite and otherwise keeps
+the previous length. Only convergence checks and reporting need the
+objective.</p></li>
 <li><p><code>"Bold Driver"</code> carries out a back tracking line search until a
 reduction in the function value is found. For this method, <code>step0</code> must be a positive finite
 numeric scalar or <code>NULL</code> (the default), which uses an initial step size of 1.</p></li>
@@ -631,16 +646,21 @@ $$\frac{1}{\left|g\right|_1}$$</p></li>
 <li><p><code>"hz"</code>: The method suggested by Hager and Zhang (2006) for
 the CG_DESCENT software.</p></li>
 </ul><p>These arguments can be abbreviated.</p></li>
-<li><p><code>step_next_init</code>: How to initialize alpha value of subsequent
-line searches after the first, using results from the previous line search:</p><ul><li><p><code>"slope ratio"</code>: Slope ratio method.</p></li>
+<li><p><code>step_next_init</code> selects the first trial length for later searches.</p><ul><li><p><code>"slope ratio"</code>: Slope ratio method.</p></li>
 <li><p><code>"quadratic"</code>: Quadratic interpolation method.</p></li>
 <li><p><code>"hz"</code>: The QuadStep method of Hager and Zhang (2006) for
 the CG_DESCENT software.</p></li>
-<li><p>scalar numeric: Set to a numeric value (e.g.
-<code>step_next_init = 1</code>) to explicitly set alpha to this value
-initially.</p></li>
-</ul><p>These arguments can be abbreviated. Details on the first two methods
-are provided by Nocedal and Wright.</p></li>
+<li><p>A positive number such as <code>1</code> starts each search at that length.</p></li>
+<li><p><code>"BB1"</code> and <code>"BB2"</code> use the last displacement and change in gradient
+to estimate a step length. <code>"BB-alt"</code> alternates them, starting with
+BB1. A missing pair or insufficient positive curvature reuses the
+<code>step0</code> rule. Only a move based on a usable pair advances the
+alternation. Estimates are bounded below by <code>1e-15</code> and above by
+<code>1e15</code> before applying <code>ls_max_alpha_mult</code>. Use the full BB names.</p></li>
+</ul><p>BB requires backtracking. BB, windowed backtracking and AdGD all
+require <code>method = "SD"</code>, <code>norm_direction = FALSE</code> and no momentum.
+See <code><a href="../articles/spectral.html">vignette("spectral", package = "mize")</a></code> for the formulas and
+a worked comparison.</p></li>
 <li><p><code>try_newton_step</code>: Multiply a named first-step estimate or a subsequent
 quadratic estimate by 1.01 and cap it at 1. This defaults to <code>TRUE</code> for
 NEWTON, PHESS, BFGS, SR1, L-BFGS and TN, and to <code>FALSE</code> otherwise.</p></li>
@@ -765,7 +785,9 @@ the budgets, can establish the best point, and can stop the run before
 its first step. The initial <code>step</code> is displayed as zero. The final row
 describes <code>last_par</code>, including when it falls between logging intervals.
 Logging and storing progress do not request additional evaluations.</p>
-<p>Line searches may add these diagnostic columns:</p><ul><li><p><code>alpha_init</code>: Initial step length used by the line search after
+<p>If an attempt stops before the search, <code>alpha</code> is zero and the search
+fields are absent or missing for that attempt. Line searches may add
+these diagnostic columns.</p><ul><li><p><code>alpha_init</code>: Initial step length used by the line search after
 initialization and safeguards.</p></li>
 <li><p><code>slope_init</code>: Directional derivative at the start of the search.</p></li>
 <li><p><code>ls_reason</code>: Why the line search stopped, such as <code>"wolfe"</code>, <code>"armijo"</code>,
@@ -815,6 +837,10 @@ the comparison for the run. Use the objective when available, otherwise
 the gradient infinity norm. Compare only iterations with that measurement.
 The most recent minimum wins a tie. If no usable measurement is available,
 return the last point. Returned <code>f</code>, <code>g2n</code>, and <code>ginfn</code> refer to <code>par</code>.</p>
+<p>Objective change compares distinct checked iterations. A checked starting
+value supplies the first reference, so the first update can satisfy
+<code>abs_tol</code> or <code>rel_tol</code>. With sparse checks, intervening steps do not
+replace the reference.</p>
 <p>The following controls and runtime conditions determine stopping:</p><ul><li><p><code>max_iter</code>: Maximum number of iterations to calculate. Reaching
 this limit is indicated by <code>terminate$what</code> being <code>"max_iter"</code>.</p></li>
 <li><p><code>max_fn</code>: Hard maximum number of function evaluations allowed.

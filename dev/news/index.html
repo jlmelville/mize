@@ -22,6 +22,7 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><h6 class="dropdown-header" data-toc-skip>Package guides</h6></li>
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
     <li><a class="dropdown-item" href="../articles/stateful.html">Stateful optimization</a></li>
     <li><a class="dropdown-item" href="../articles/mmds.html">Metric MDS</a></li>
@@ -58,7 +59,11 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="mize-development-version">mize (development version)<a class="anchor" aria-label="anchor" href="#mize-development-version"></a></h2>
-<ul><li>
+<ul><li>Plain steepest descent supports Barzilai-Borwein trial lengths with <code>step_next_init = "BB1"</code>, <code>"BB2"</code> or <code>"BB-alt"</code> and Armijo backtracking. Set <code>nonmonotone_window</code> above 1 to allow temporary increases. For adaptive steps without a search, use <code>line_search = "AdGD"</code> with a positive numeric <code>step0</code>. See <code><a href="../articles/spectral.html">vignette("spectral", package = "mize")</a></code>.</li>
+<li>
+<code><a href="../reference/mize.html">mize()</a></code> now compares the first checked update with the starting objective when available. This can stop a run on the first update. In a stateful loop, checking the same iteration twice no longer triggers convergence.</li>
+<li>Supply exact callback names in <code>fg</code>. A cached non-finite gradient now stops the next step before direction calculation. An attempt that stops before a search no longer reports the previous search’s diagnostics.</li>
+<li>
 <code><a href="../reference/mize.html">mize()</a></code> reports <code>best_iter</code> and <code>best_criterion</code>. The stopping reason and final progress row describe the last transition, even when an earlier point is returned. Missing steps and known non-finite observations cannot establish convergence.</li>
 <li>Active tolerances now determine initial observations independently of logging. This can change callback counts, the selected point, and when a run stops. Setting <code>store_progress</code> or <code>verbose</code> no longer changes the fit.</li>
 <li>Reinitializing DBD, TN, and preconditioned CG clears previous problem state. Optimizer checkpoints no longer retain the last line search’s callbacks.</li>

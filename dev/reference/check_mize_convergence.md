@@ -52,6 +52,11 @@ In a stateful loop, first retain `mize_step_info$opt`; it may already be
 terminal because a requested observation exhausted a hard callback
 budget. Call this function only while that optimizer remains active.
 
+Objective change is measured between distinct checked iterations with
+objective values. To compare the first update with the starting point,
+check an initial summary and keep the returned optimizer. Repeating the
+check at the same iteration cannot establish zero objective change.
+
 ## Examples
 
 ``` r

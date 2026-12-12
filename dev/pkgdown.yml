@@ -8,8 +8,9 @@ articles:
   mmds: mmds.html
   articles/nesterov: nesterov.html
   articles/qhm: qhm.html
+  spectral: spectral.html
   stateful: stateful.html
-last_built: 2026-12-12T06:14Z
+last_built: 2026-12-12T22:20Z
 urls:
   reference: https://jlmelville.github.io/mize/reference
   article: https://jlmelville.github.io/mize/articles

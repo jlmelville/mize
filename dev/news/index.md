@@ -2,6 +2,21 @@
 
 ## mize (development version)
 
+- Plain steepest descent supports Barzilai-Borwein trial lengths with
+  `step_next_init = "BB1"`, `"BB2"` or `"BB-alt"` and Armijo
+  backtracking. Set `nonmonotone_window` above 1 to allow temporary
+  increases. For adaptive steps without a search, use
+  `line_search = "AdGD"` with a positive numeric `step0`. See
+  [`vignette("spectral", package = "mize")`](https://jlmelville.github.io/mize/dev/articles/spectral.md).
+- [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
+  now compares the first checked update with the starting objective when
+  available. This can stop a run on the first update. In a stateful
+  loop, checking the same iteration twice no longer triggers
+  convergence.
+- Supply exact callback names in `fg`. A cached non-finite gradient now
+  stops the next step before direction calculation. An attempt that
+  stops before a search no longer reports the previous search’s
+  diagnostics.
 - [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
   reports `best_iter` and `best_criterion`. The stopping reason and
   final progress row describe the last transition, even when an earlier

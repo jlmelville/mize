@@ -39,6 +39,7 @@
 <li><h6 class="dropdown-header" data-toc-skip>Package guides</h6></li>
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
     <li><a class="dropdown-item" href="../articles/stateful.html">Stateful optimization</a></li>
     <li><a class="dropdown-item" href="../articles/mmds.html">Metric MDS</a></li>
@@ -271,12 +272,11 @@ relationship to callback budgets.</p>
 </tr>
 </tbody>
 </table>
-<p>Other methods ignore these method-specific controls. Two options
-cross method boundaries. CG and TN use <code>memory</code> when
-<code>preconditioner = "L-BFGS"</code>. Any method can add momentum by
-supplying <code>mom_schedule</code>. DBD ignores
-<code>line_search</code> and uses its own step controls. See <a href="../reference/mize.html">the function reference</a> for the
-complete argument list.</p>
+<p>CG and TN use <code>memory</code> when
+<code>preconditioner = "L-BFGS"</code>. You can add momentum with
+<code>mom_schedule</code> unless you use BB steps, a nonmonotone Armijo
+window or AdGD. DBD uses its own step controls. See the <a href="../reference/mize.html">function reference</a> for the complete
+argument list.</p>
 </div>
 </div>
 <div class="section level2">
@@ -382,6 +382,13 @@ troubleshooting</td>
 <td>Heuristic adaptation from the preceding accepted step</td>
 </tr>
 <tr class="even">
+<td><code>"AdGD"</code></td>
+<td>No search. Supply a positive numeric <code>step0</code>, then adapt
+to gradient changes</td>
+<td>Unnormalized SD without momentum when objective trials are
+expensive</td>
+</tr>
+<tr class="odd">
 <td><code>"Constant"</code></td>
 <td>No search; always uses numeric <code>step0</code>
 </td>
@@ -391,8 +398,8 @@ troubleshooting</td>
 </table>
 <p><code>c2</code>, <code>strong_curvature</code>, and
 <code>approx_armijo</code> apply only to Wolfe searches. <code>c1</code>
-also applies to Armijo backtracking. Bold driver and constant steps
-ignore those controls, and <code>ls_max_alpha</code> and
+also applies to Armijo backtracking. Bold driver, AdGD and constant
+steps ignore those controls, and <code>ls_max_alpha</code> and
 <code>ls_safe_cubic</code> are More-Thuente-specific. The default
 <code>c2</code> is 0.9 for NEWTON, PHESS, BFGS, L-BFGS and TN, and 0.1
 for other methods, including SR1.</p>
@@ -605,6 +612,15 @@ rule, or a fixed positive number. If the previous search returned a zero
 step, the named rules use <code>step0</code> again. This matters for
 momentum methods, which can move the parameters even when the gradient
 search fails and so continue to another iteration.</p>
+<p>With unnormalized SD and no momentum, backtracking also accepts
+<code>"BB1"</code>, <code>"BB2"</code>, or <code>"BB-alt"</code>. These
+estimate a step from the last change in gradient. To allow uphill steps,
+try <code>step_next_init = "BB-alt"</code> with
+<code>nonmonotone_window = 10</code>. The default quadratic initializer
+relies on a decrease and falls back to <code>step0</code> after an
+uphill step. See <a href="spectral.html">Spectral steps</a> for a
+comparison with ordinary Armijo and with <code>"AdGD"</code>, which
+skips the search altogether.</p>
 <p>With a previous nonzero step, the Hager-Zhang rule may make one
 objective-only probe to fit a quadratic. It does so only when both the
 local line-search budgets and the remaining hard budgets leave room for

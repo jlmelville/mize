@@ -6,6 +6,8 @@
   started](https://jlmelville.github.io/mize/dev/articles/mize.md):
 - [Choosing methods and
   tuning](https://jlmelville.github.io/mize/dev/articles/methods.md):
+- [Spectral
+  steps](https://jlmelville.github.io/mize/dev/articles/spectral.md):
 - [Convergence](https://jlmelville.github.io/mize/dev/articles/convergence.md):
 - [Stateful
   optimization](https://jlmelville.github.io/mize/dev/articles/stateful.md):

@@ -22,6 +22,7 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><h6 class="dropdown-header" data-toc-skip>Package guides</h6></li>
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
     <li><a class="dropdown-item" href="../articles/stateful.html">Stateful optimization</a></li>
     <li><a class="dropdown-item" href="../articles/mmds.html">Metric MDS</a></li>
@@ -112,7 +113,8 @@
 <span>  rel_tol <span class="op">=</span> <span class="va">abs_tol</span>,</span>
 <span>  grad_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  ginf_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  step_tol <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  step_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  nonmonotone_window <span class="op">=</span> <span class="fl">1</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -215,28 +217,25 @@ inclusive.</p></dd>
 
 
 <dt id="arg-line-search">line_search<a class="anchor" aria-label="anchor" href="#arg-line-search"></a></dt>
-<dd><p>Type of line search to use. See 'Details' of
-<code><a href="mize.html">mize()</a></code>.</p></dd>
+<dd><p>Line search or step rule. Use <code>"AdGD"</code> for adaptive
+gradient descent with unnormalized SD and no momentum. See the Line
+Search section of <code><a href="mize.html">mize()</a></code>.</p></dd>
 
 
-<dt id="arg-c-">c1<a class="anchor" aria-label="anchor" href="#arg-c-"></a></dt>
-<dd><p>Sufficient decrease parameter for Wolfe-type line searches. Should
-be a value between 0 and 1.</p></dd>
-
-
-<dt id="arg-c-">c2<a class="anchor" aria-label="anchor" href="#arg-c-"></a></dt>
-<dd><p>Sufficient curvature parameter for line search for Wolfe-type line
-searches. Should be a value between <code>c1</code> and 1.</p></dd>
+<dt id="arg-c-c-">c1, c2<a class="anchor" aria-label="anchor" href="#arg-c-c-"></a></dt>
+<dd><p>Line search constants. Wolfe and Armijo searches use <code>c1</code>
+for sufficient decrease, with <code>0 &lt; c1 &lt; 1</code>. Only Wolfe searches use
+<code>c2</code> for curvature, with <code>c1 &lt; c2 &lt; 1</code>.</p></dd>
 
 
 <dt id="arg-step-">step0<a class="anchor" aria-label="anchor" href="#arg-step-"></a></dt>
-<dd><p>Initial value for the line search on the first step. See
-'Details' of <code><a href="mize.html">mize()</a></code>.</p></dd>
+<dd><p>Starting step length or initializer. AdGD requires a positive
+finite number. See <code><a href="mize.html">mize()</a></code> for the available search initializers.</p></dd>
 
 
 <dt id="arg-step-next-init">step_next_init<a class="anchor" aria-label="anchor" href="#arg-step-next-init"></a></dt>
-<dd><p>Initial step for subsequent Wolfe or backtracking
-searches. See <code><a href="mize.html">mize()</a></code> for the available rules.</p></dd>
+<dd><p>Initial step for later Wolfe or backtracking searches.
+Plain SD with backtracking also accepts <code>"BB1"</code>, <code>"BB2"</code> and <code>"BB-alt"</code>.</p></dd>
 
 
 <dt id="arg-try-newton-step">try_newton_step<a class="anchor" aria-label="anchor" href="#arg-try-newton-step"></a></dt>
@@ -260,11 +259,9 @@ during a line search.</p></dd>
 
 
 <dt id="arg-ls-max-alpha-mult">ls_max_alpha_mult<a class="anchor" aria-label="anchor" href="#arg-ls-max-alpha-mult"></a></dt>
-<dd><p>The maximum value that can be attained by the ratio
-of the initial guess for alpha for the current line search, to the final
-value of alpha of the previous line search. Used to stop line searches
-diverging due to very large initial guesses. Only applies for Wolfe-type
-line searches.</p></dd>
+<dd><p>Limit the next Wolfe or backtracking proposal to
+this multiple of the previous positive step. First-step estimates and
+fallbacks to <code>step0</code> are exempt.</p></dd>
 
 
 <dt id="arg-ls-max-alpha">ls_max_alpha<a class="anchor" aria-label="anchor" href="#arg-ls-max-alpha"></a></dt>
@@ -391,6 +388,13 @@ of <code><a href="mize.html">mize()</a></code> for details.</p></dd>
 <dt id="arg-step-tol">step_tol<a class="anchor" aria-label="anchor" href="#arg-step-tol"></a></dt>
 <dd><p>(Optional). Absolute tolerance for the size of the parameter
 update. See the 'Convergence' section of <code><a href="mize.html">mize()</a></code> for details.</p></dd>
+
+
+<dt id="arg-nonmonotone-window">nonmonotone_window<a class="anchor" aria-label="anchor" href="#arg-nonmonotone-window"></a></dt>
+<dd><p>Positive integer giving the number of recent
+objective values in the Armijo reference, including the current value.
+The default of 1 requires decrease from the current point. Larger windows
+require <code>method = "SD"</code> with backtracking, no normalization and no momentum.</p></dd>
 
 </dl></div>
     <div class="section level2">

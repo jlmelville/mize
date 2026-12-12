@@ -152,7 +152,7 @@ relative_result <- mize(
 
 | Reason  | Relative change | Parameter | Distance from 10 |
 |:--------|----------------:|----------:|-----------------:|
-| rel_tol |           4e-04 |     0.004 |            9.996 |
+| rel_tol |           4e-04 |     0.002 |            9.998 |
 
 The relative criterion has answered its specific question: recent
 objective values changed little. The distance column shows why that
