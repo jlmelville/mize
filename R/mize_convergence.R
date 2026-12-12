@@ -33,7 +33,9 @@
 #' @param fg Function and gradient list. See the documentation of
 #'  [mize()].
 #' @param par_old (Optional). Vector of parameters at the end of the previous
-#'  iteration. Used to calculate step size.
+#'  iteration. Supply this to measure the step for `step_tol`. Without it,
+#'  the displacement is omitted unless [mize_step()] recorded it to classify
+#'  a line search that selected no step.
 #' @param calc_fn (Optional). If `TRUE`, force calculation of function if
 #'  not already cached in `opt`, even if it would not be needed for
 #'  convergence checking.
@@ -54,7 +56,7 @@
 #' * `nh`: Number of accepted Hessian callback evaluations so far.
 #' * `nhi`: Number of accepted inverse-Hessian callback evaluations so far.
 #' * `step`: Size of the step between `par_old` and `par`,
-#'  if `par_old` is provided.
+#'  when known. An unmeasured displacement cannot satisfy `step_tol`.
 #' * `alpha`: Step length selected for the completed gradient descent sub-step.
 #'   Zero means that sub-step selected no movement; a later momentum stage can
 #'   still produce a nonzero complete `step`. Before the first step, this is the
@@ -192,10 +194,10 @@ mize_step_summary <- function(
     }
   }
 
-  if (!is.null(par_old)) {
+  if (iter > 0 && !is.null(par_old)) {
     step_size <- norm2(par - par_old)
   } else {
-    step_size <- 0
+    step_size <- opt$no_step_displacement
   }
 
   alpha <- 0
@@ -335,23 +337,37 @@ line_search_no_step_termination <- function(mize_step_info) {
 #'   opt <- check_mize_convergence(step_info)
 #' }
 check_mize_convergence <- function(mize_step_info) {
-  opt <- mize_step_info$opt
+  classify_transition(mize_step_info)
+}
 
+classify_transition <- function(
+  mize_step_info,
+  check_tolerances = TRUE,
+  check_gradient = TRUE
+) {
+  opt <- mize_step_info$opt
+  convergence <- opt$convergence
   terminate <- line_search_no_step_termination(mize_step_info)
   if (!is.null(terminate)) {
     return(set_mize_termination(opt, terminate))
   }
-
-  convergence <- opt$convergence
-
+  if (has_fn_curr(opt, opt$iter + 1) && !is.finite(opt$cache$fn_curr)) {
+    return(set_mize_termination(
+      opt,
+      list(what = "fn_inf", val = opt$cache$fn_curr)
+    ))
+  }
   terminate <- check_gr_conv(
     opt,
     opt$iter + 1,
-    convergence$grad_tol,
-    convergence$ginf_tol
+    if (check_gradient) convergence$grad_tol,
+    if (check_gradient) convergence$ginf_tol
   )
   if (!is.null(terminate)) {
     return(set_mize_termination(opt, terminate))
+  }
+  if (!check_tolerances) {
+    return(terminate_on_budget(opt))
   }
 
   if (has_fn_curr(opt, opt$iter + 1)) {
@@ -404,31 +420,4 @@ check_mize_convergence <- function(mize_step_info) {
   }
 
   opt
-}
-
-# Check values already observed by a summary before reporting budget
-# exhaustion. Function-difference and step tolerances need iteration context
-# and remain the responsibility of check_mize_convergence().
-check_mize_summary_observations <- function(mize_step_info) {
-  opt <- mize_step_info$opt
-  convergence <- opt$convergence
-
-  terminate <- check_gr_conv(
-    opt,
-    opt$iter + 1,
-    convergence$grad_tol,
-    convergence$ginf_tol
-  )
-  if (!is.null(terminate)) {
-    return(set_mize_termination(opt, terminate))
-  }
-
-  if (has_fn_curr(opt, opt$iter + 1) && !is.finite(opt$cache$fn_curr)) {
-    return(set_mize_termination(
-      opt,
-      list(what = "fn_inf", val = opt$cache$fn_curr)
-    ))
-  }
-
-  terminate_on_budget(opt)
 }

@@ -105,13 +105,6 @@ run_more_thuente_search <- function(
 
   armijo_slope <- condition_policy$armijo_constant * initial_point$slope
   evaluator_state <- environment(evaluator)
-  parameter_projection_witness <- if (
-    isTRUE(evaluator_state$parameter_projection_witness_initialized)
-  ) {
-    evaluator_state$parameter_projection_witness
-  } else {
-    NULL
-  }
   previous_transition_is_valid <- TRUE
 
   repeat {
@@ -120,59 +113,17 @@ run_more_thuente_search <- function(
     state$next_trial_alpha <- min(state$next_trial_alpha, policy$alpha_max)
 
     if (state$is_bracketed) {
-      proposal_is_definitely_novel <- FALSE
-      if (
-        !is.null(parameter_projection_witness) &&
-          parameter_projection_witness$index <=
-            length(state$reference_endpoint$parameters) &&
-          parameter_projection_witness$index <=
-            length(state$other_endpoint$parameters)
-      ) {
-        witness_index <- parameter_projection_witness$index
-        projected_witness <- parameter_projection_witness$initial_parameter +
-          state$next_trial_alpha * parameter_projection_witness$direction
-        proposal_is_definitely_novel <- is.finite(projected_witness) &&
-          projected_witness !=
-            state$reference_endpoint$parameters[[witness_index]] &&
-          projected_witness != state$other_endpoint$parameters[[witness_index]]
-      }
-      if (proposal_is_definitely_novel) {
-        recovered <- recover_finite_line_point(
-          evaluator,
-          state$next_trial_alpha,
-          min_alpha = state$next_trial_alpha,
-          max_evaluations = 1
-        )
-        if (recovered$succeeded) {
-          recovered$accepted <- FALSE
-          recovered$termination_reason <- NULL
-        } else {
-          recovered <- continue_bracketed_line_recovery(
-            evaluator = evaluator,
-            recovery = recovered,
-            failed_alpha = state$next_trial_alpha,
-            min_alpha = trial_bounds$lower,
-            first_endpoint = state$reference_endpoint,
-            second_endpoint = state$other_endpoint,
-            initial_point = initial_point,
-            condition_policy = condition_policy,
-            search_direction = search_direction,
-            max_evaluations = Inf
-          )
-        }
-      } else {
-        recovered <- recover_bracketed_line_point(
-          evaluator = evaluator,
-          alpha = state$next_trial_alpha,
-          min_alpha = trial_bounds$lower,
-          first_endpoint = state$reference_endpoint,
-          second_endpoint = state$other_endpoint,
-          initial_point = initial_point,
-          condition_policy = condition_policy,
-          search_direction = search_direction,
-          max_evaluations = Inf
-        )
-      }
+      recovered <- recover_bracketed_line_point(
+        evaluator = evaluator,
+        alpha = state$next_trial_alpha,
+        min_alpha = trial_bounds$lower,
+        first_endpoint = state$reference_endpoint,
+        second_endpoint = state$other_endpoint,
+        initial_point = initial_point,
+        condition_policy = condition_policy,
+        search_direction = search_direction,
+        max_evaluations = Inf
+      )
     } else {
       recovered <- recover_finite_line_point(
         evaluator = evaluator,

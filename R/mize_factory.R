@@ -165,8 +165,8 @@ mize_validate_initial_par <- function(par) {
 #'   scaling before the first quasi-Newton update if it has positive curvature;
 #'   L-BFGS applies it at every iteration with stored curvature history. Ignored
 #'   otherwise.
-#' @param memory The number of updates to store if using the `L-BFGS`
-#'   method. Ignored otherwise. Must be a positive integer.
+#' @param memory Number of curvature pairs to store for L-BFGS or its use as a
+#'   CG or TN preconditioner. Must be a positive integer.
 #' @param cg_update Type of update to use for the `"CG"` method. For
 #'   details see the "CG" subsection of the "Optimization Methods" section.
 #'   Ignored if `method` is not `"CG"`.
@@ -187,13 +187,12 @@ mize_validate_initial_par <- function(par) {
 #'   if `method = "TN"`, ignored otherwise.
 #' @param nest_q NAG momentum parameter. Must take a value between 0 (largest
 #'   momentum) and 1 (zero momentum, giving steepest descent). Ignored unless
-#'   the `method` is `"NAG"` and `nest_convex_approx` is `FALSE`.
+#'   using the exact `"nsconvex"` schedule.
 #' @param nest_convex_approx If `TRUE`, then use an approximation due to
 #'   Sutskever for calculating the momentum parameter in the NAG method. Only
-#'   applies if `method` is `"NAG"`.
+#'   applies with the `"nsconvex"` schedule.
 #' @param nest_burn_in Number of iterations to wait before using a non-zero
-#'   momentum. Only applies if using the `"NAG"` method or setting the
-#'   `momentum_type` to "Nesterov".
+#'   momentum with the `"nsconvex"` schedule.
 #' @param step_up Value by which to increase the step size for the `"bold"`
 #'   step size method or the `"DBD"` method.
 #' @param step_up_fun Operator to use when combining the current step size with
@@ -214,13 +213,10 @@ mize_validate_initial_par <- function(par) {
 #'   searches. Should be a value between `c1` and 1.
 #' @param step0 Initial value for the line search on the first step. See
 #'   'Details' of [mize()].
-#' @param step_next_init For Wolfe-type line searches only, how to initialize
-#'   the line search on iterations after the first. See 'Details' of
-#'   [mize()].
-#' @param try_newton_step For Wolfe-type line searches only, try the line step
-#'   value of 1 as the initial step size whenever `step_next_init` suggests
-#'   a step size > 1. Defaults to `TRUE` for quasi-Newton methods such as
-#'   BFGS and L-BFGS, `FALSE` otherwise.
+#' @param step_next_init Initial step for subsequent Wolfe or backtracking
+#'   searches. See [mize()] for the available rules.
+#' @param try_newton_step Adjust calculated initial steps toward a unit step.
+#'   See the line search defaults in [mize()].
 #' @param ls_max_fn Maximum number of function evaluations allowed during a line
 #'   search.
 #' @param ls_max_gr Maximum number of gradient evaluations allowed during a line
@@ -252,13 +248,13 @@ mize_validate_initial_par <- function(par) {
 #'   `"ramp"` and `"switch"` momentum schedules.
 #' @param mom_switch_iter For `mom_schedule` `"switch"` only, the
 #'   iteration when `mom_init` is changed to `mom_final`.
-#' @param mom_linear_weight If `TRUE`, the gradient contribution to the
-#'   update is weighted using momentum contribution.
-#' @param use_init_mom If `TRUE`, then the momentum coefficient on the
-#'   first iteration is non-zero. Otherwise, it's zero. Only applies if using a
-#'   momentum schedule.
-#' @param restart Momentum restart type. Can be one of "fn" or "gr". See
-#'   'Details' of [mize()].
+#' @param mom_linear_weight Multiply the gradient step by one minus the
+#'   current momentum coefficient.
+#' @param use_init_mom Use the scheduled coefficient on the first step and
+#'   after a restart instead of forcing it to zero. The exact NAG schedule
+#'   determines its own starting coefficient.
+#' @param restart Momentum restart rule, one of `"none"`, `"fn"`, `"gr"`, or
+#'   `"speed"`. Requires an active momentum schedule for a restart.
 #' @param restart_wait Number of iterations to wait between restarts. Ignored if
 #'   `restart` is `NULL`.
 #' @param par (Optional) Initial values for the function to be optimized over.
@@ -431,6 +427,9 @@ make_mize <- function(
     mize_validate_flag(norm_direction, "norm_direction")
   }
 
+  if (method %in% c("bfgs", "l-bfgs", "sr1")) {
+    mize_validate_flag(scale_hess, "scale_hess")
+  }
   switch(
     method,
     sd = {
@@ -661,7 +660,7 @@ make_mize <- function(
     gradient_searches <- c(wolfe_searches, "backtracking")
 
     if (line_search %in% gradient_searches) {
-      if (line_search %in% wolfe_searches && is.numeric(step0)) {
+      if (is.numeric(step0)) {
         mize_validate_positive_numeric(step0, "step0")
       }
       mize_validate_range(c1, "c1", 0, 1, left_open = TRUE, right_open = TRUE)
@@ -715,7 +714,14 @@ make_mize <- function(
       )
     }
     if (line_search == "backtracking" && !is.null(step_down)) {
-      mize_validate_range(step_down, "step_down", 0, 1)
+      mize_validate_range(
+        step_down,
+        "step_down",
+        0,
+        1,
+        left_open = TRUE,
+        right_open = TRUE
+      )
     }
 
     if (line_search == "bold driver") {
@@ -775,9 +781,6 @@ make_mize <- function(
       mize_validate_flag(ls_safe_cubic, "ls_safe_cubic")
     }
 
-    if (line_search %in% gradient_searches && !is.numeric(step_next_init)) {
-      step_next_init <- tolower(step_next_init)
-    }
     step_type <- switch(
       line_search,
       mt = more_thuente_ls(

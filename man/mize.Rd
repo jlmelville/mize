@@ -71,8 +71,8 @@ mize(
 is normalized to unit length. Useful for adaptive step size methods where
 the previous step size is used to initialize the next iteration.}
 
-\item{memory}{The number of updates to store if using the \code{L-BFGS}
-method. Ignored otherwise. Must be a positive integer.}
+\item{memory}{Number of curvature pairs to store for L-BFGS or its use as a
+CG or TN preconditioner. Must be a positive integer.}
 
 \item{scale_hess}{If \code{TRUE}, scale the initial inverse-Hessian approximation
 using the heuristic described by Nocedal and Wright. BFGS and SR1 apply the
@@ -142,13 +142,11 @@ searches. Should be a value between \code{c1} and 1.}
 \item{step0}{Initial value for the line search on the first step. See
 'Details'.}
 
-\item{step_next_init}{For Wolfe-type line searches only, how to initialize
-the line search on iterations after the first. See 'Details'.}
+\item{step_next_init}{Initial step for subsequent Wolfe or backtracking
+searches. See \code{\link[=mize]{mize()}} for the available rules.}
 
-\item{try_newton_step}{For Wolfe-type line searches only, try the
-line step value of 1 as the initial step size whenever \code{step_next_init}
-suggests a step size > 1. Defaults to \code{TRUE} for quasi-Newton methods
-such as BFGS and L-BFGS, \code{FALSE} otherwise.}
+\item{try_newton_step}{Adjust calculated initial steps toward a unit step.
+See the line search defaults in \code{\link[=mize]{mize()}}.}
 
 \item{ls_max_fn}{Maximum number of function evaluations allowed during a
 line search.}
@@ -194,15 +192,15 @@ condition in Wolfe line search. See the 'Line Search' section for details.}
 \item{mom_switch_iter}{For \code{mom_schedule} \code{"switch"} only, the
 iteration when \code{mom_init} is changed to \code{mom_final}.}
 
-\item{mom_linear_weight}{If \code{TRUE}, the gradient contribution to the
-update is weighted using momentum contribution.}
+\item{mom_linear_weight}{Multiply the gradient step by one minus the
+current momentum coefficient.}
 
-\item{use_init_mom}{If \code{TRUE}, then the momentum coefficient on
-the first iteration is non-zero. Otherwise, it's zero. Only applies if
-using a momentum schedule.}
+\item{use_init_mom}{Use the scheduled coefficient on the first step and
+after a restart instead of forcing it to zero. The exact NAG schedule
+determines its own starting coefficient.}
 
-\item{restart}{Momentum restart type. Can be one of "fn", "gr" or "speed".
-See 'Details'. Ignored if no momentum scheme is being used.}
+\item{restart}{Momentum restart rule, one of \code{"none"}, \code{"fn"}, \code{"gr"}, or
+\code{"speed"}. Requires an active momentum schedule for a restart.}
 
 \item{restart_wait}{Number of iterations to wait between restarts. Ignored
 if \code{restart} is \code{NULL}.}
@@ -238,8 +236,8 @@ See the 'Convergence' section for details.}
 convergence. Default is 1, i.e. every iteration. See the 'Convergence'
 section for details.}
 
-\item{log_every}{Positive integer indicating how often to log convergence
-results to the console. Ignored if \code{verbose} is \code{FALSE}.
+\item{log_every}{Interval for printing or storing progress. Ignored when
+both \code{verbose} and \code{store_progress} are \code{FALSE}.
 If not an integer multiple of \code{check_conv_every}, it will be set to
 \code{check_conv_every}.}
 
@@ -259,19 +257,8 @@ best-result tracking, this is an observed optimizer state with the lowest
 objective. If objective values never establish the comparison, \code{mize()} may
 instead use the smallest observed infinity norm of the gradient. See the
 'Convergence' section for details.
-\item \code{nf}: Total number of function evaluations carried out. This
-includes any extra evaluations required for convergence calculations. Also,
-a function evaluation may be attempted to calculate the value of \code{f}
-returned in this list (see below), subject to the budget behavior in the
-'Convergence' section. Additionally, if the \code{verbose}
-parameter is \code{TRUE}, then function and gradient information for the
-initial value of \code{par} will be logged to the console when available. Those
-values are cached for subsequent use by the optimizer.
-\item \code{ng}: Total number of gradient evaluations carried out. This
-includes any extra evaluations required for convergence calculations using
-\code{grad_tol}. As with \code{nf}, additional gradient calculations beyond
-what you're expecting may have been needed for logging, convergence and
-calculating the value of \code{g2n} or \code{ginfn} (see below).
+\item \code{nf}, \code{ng}: Total function and gradient evaluations, including
+observations for convergence and final reporting.
 \item \code{nh}: Total number of accepted Hessian callback evaluations. This is zero
 when no \code{fg$hs} callback was used.
 \item \code{nhi}: Total number of accepted inverse-Hessian callback evaluations. This
@@ -284,6 +271,9 @@ described in the 'Convergence' section.
 best-versus-last naming convention.
 \item \code{best_f}: Value of the function at \code{best_par}. This is the same value as
 \code{f} and is absent under the same budget condition.
+\item \code{best_iter}: Iteration that supplied \code{par}. Zero is the starting point.
+\item \code{best_criterion}: \code{"fn"} for objective comparison, \code{"gr"} for gradient
+infinity norm, or \code{NA_character_} when no usable value was available.
 \item \code{last_par}: Parameters from the last optimizer state before any final
 best-result restoration. This is the same as \code{par} unless \code{mize()} returns
 an earlier best point.
@@ -388,7 +378,10 @@ parameter allows for different methods for choosing the next direction:
 \item \code{"PR"} The method of Polak and Ribiere.
 \item \code{"PR+"} The method of Polak and Ribiere with a restart to
 steepest descent if conjugacy is lost. The default.
+\item \code{"CD"} Conjugate descent.
 \item \code{"HS"} The method of Hestenes and Stiefel.
+\item \code{"HS+"} Hestenes and Stiefel with a nonnegative coefficient.
+\item \code{"LS"} The method of Liu and Storey.
 \item \code{"DY"} The method of Dai and Yuan.
 \item \code{"HZ"} The method of Hager and Zhang.
 \item \code{"HZ+"} The method of Hager and Zhang with restart, as used
@@ -441,6 +434,8 @@ conditions and the method of More-Thuente. Can be abbreviated to
 \code{"MT"}.
 \item \code{"Schmidt"} carries out a line search using the strong Wolfe
 conditions as implemented in Mark Schmidt's minFunc routines.
+\item \code{"Hager-Zhang"} (or \code{"HZ"}) uses standard curvature and an
+approximate sufficient decrease condition by default.
 \item \code{"Backtracking"} carries out a back tracking line search using
 the sufficient decrease (Armijo) condition. By default, cubic interpolation
 using function and gradient values is used to find an acceptable step size.
@@ -455,7 +450,7 @@ numeric scalar or \code{NULL} (the default), which uses an initial step size of 
 \item \code{"Constant"} uses a constant line search, the value of which
 should be provided with \code{step0}. Note that this value will be
 multiplied by the magnitude of the direction vector used in the gradient
-descent method. For method \code{"SD"} only, setting the
+descent method. For steepest descent, setting the
 \code{norm_direction} parameter to \code{TRUE} will scale the direction
 vector so it has unit length.
 }
@@ -468,11 +463,9 @@ following parameters can be used to control the line search:
 \itemize{
 \item \code{c1}: The sufficient decrease condition. Normally left at its
 default value of 1e-4.
-\item \code{c2}: The sufficient curvature condition. Defaults to 0.9 if
-using the methods \code{"BFGS"} and \code{"L-BFGS"}, and to 0.1 for
-every other method, more or less in line with the recommendations given
-by Nocedal and Wright. The smaller the value of \code{c2}, the stricter
-the line search, but it should not be set to smaller than \code{c1}.
+\item \code{c2}: Curvature constant for Wolfe searches. Defaults to 0.9 for
+\code{"NEWTON"}, \code{"PHESS"}, \code{"BFGS"}, \code{"L-BFGS"} and \code{"TN"}, and to 0.1 for
+other methods, including \code{"SR1"}. It must satisfy \verb{c1 < c2 < 1}.
 \item \code{step0}: Initial value for the line search on the first step.
 If a positive finite numeric value is passed as an argument, that value is
 used as-is. Otherwise, by passing a string as an argument, a guess is made
@@ -506,10 +499,9 @@ initially.
 
 These arguments can be abbreviated. Details on the first two methods
 are provided by Nocedal and Wright.
-\item \code{try_newton_step}: For quasi-Newton methods (e.g. \code{"TN"},
-\code{"BFGS"} and \code{"L-BFGS"}), setting this to \code{TRUE} will try
-the "natural" step size of 1, whenever the \code{step_next_init} method
-suggests an initial step size larger than that.
+\item \code{try_newton_step}: Multiply a named first-step estimate or a subsequent
+quadratic estimate by 1.01 and cap it at 1. This defaults to \code{TRUE} for
+NEWTON, PHESS, BFGS, SR1, L-BFGS and TN, and to \code{FALSE} otherwise.
 \item \code{strong_curvature}: If \code{TRUE}, then the strong curvature
 condition will be used to check termination in Wolfe line search methods.
 If \code{FALSE}, then the standard curvature condition will be used. The
@@ -543,7 +535,7 @@ and the step size. The following parameters control its coordinatewise step size
 direction where the current step size is deemed to be too short. This
 should be a positive scalar.
 \item \code{step_down}: The amount by which to decrease the step size in a
-direction where the currents step size is deemed to be too long. This
+direction where the current step size is deemed to be too long. This
 should be a positive scalar smaller than 1. Default is 0.5.
 \item \code{step_up_fun}: How to increase the step size: either the method of
 Jacobs (addition of \code{step_up}) or Janet and co-workers (multiplication
@@ -565,10 +557,13 @@ Momentum controls apply to \code{method = "Momentum"} and to any other method
 given a \code{mom_schedule}:
 \itemize{
 \item \code{mom_type}: Momentum type, either \code{"classical"} or
-\code{"nesterov"} (case insensitive, can be abbreviated). Using
-\code{"nesterov"} applies the momentum step before the
-gradient descent as suggested by Sutskever, emulating the behavior of the
-Nesterov Accelerated Gradient method.
+\code{"nesterov"} (case insensitive, can be abbreviated). Both calculate
+the gradient at the starting \code{par}. For Nesterov momentum, including
+\code{"NAG"}, \code{par} is the extrapolated point. Write \code{s} for the gradient
+step and \code{mu} for the current momentum. Form \code{y = par + s}, then
+update \code{par} to \code{y + mu * (y - y_old)}. Initially \code{y_old} is the
+starting point. With \code{mom_linear_weight = TRUE}, each iteration uses
+\code{(1 - mu) * s} in place of \code{s}, including when saving \code{y} for later.
 \item \code{mom_schedule}: How the momentum changes over the course of the
 optimization:
 \itemize{
@@ -607,8 +602,9 @@ longer (as measured by Euclidean 2-norm) in consecutive iterations.
 
 The effect of the restart is to "forget" any previous momentum update vector,
 and, for those momentum schemes that change with iteration number, to
-effectively reset the iteration number back to zero. If the \code{mom_type}
-is \code{"nesterov"}, the gradient-based restart is not available. The
+reset the schedule. For either momentum type, \code{restart = "gr"} rejects
+a proposed complete update whose inner product with the starting gradient
+is zero or positive. The
 \code{restart_wait} parameter controls how many iterations to wait after a
 restart, before allowing another restart. Must be a positive integer. Default
 is 10, as used by Su and co-workers (2014). Setting this too low could
@@ -643,10 +639,12 @@ complete parameter update, including momentum. For Bold Driver, \code{alpha} is
 zero when no gradient step was selected. See \code{\link[=mize_step_summary]{mize_step_summary()}} for the
 diagnostic field definitions.
 
-\code{store_progress} controls retention of these observations. It does not by
-itself force objective or gradient calculations; those callbacks run only
-when the optimization method, convergence criteria, or another explicit
-calculation request needs them.
+With convergence checks enabled, iteration zero uses the objective and
+gradient requested by the active tolerances. These calls count towards
+the budgets, can establish the best point, and can stop the run before
+its first step. The initial \code{step} is displayed as zero. The final row
+describes \code{last_par}, including when it falls between logging intervals.
+Logging and storing progress do not request additional evaluations.
 
 Line searches may add these diagnostic columns:
 \itemize{
@@ -697,13 +695,13 @@ those tolerance exits, \code{"budget_exhausted"} for \code{"max_iter"}, \code{"m
 \code{"gr_inf"}, or \code{"line_search_failed"}, and \code{"terminated"} for any other
 termination reason.
 
-Point selection is separate from stopping. When objective values are
-available for best-result tracking, \code{par} and \code{best_par} identify an observed
-optimizer state with the lowest observed objective, while \code{last_par}
-identifies the final state before any best-result restoration. If a stopping
-condition was detected before restoration, \code{terminate}, \code{status}, and
-\code{converged} describe that stopping event. In contrast, \code{f}, \code{g2n}, and
-\code{ginfn} describe the returned \code{par}.
+Stopping describes the final transition, even if \code{par} comes from an
+earlier iteration. A known non-finite objective or gradient at the point
+being checked precludes convergence. The first finite observation sets
+the comparison for the run. Use the objective when available, otherwise
+the gradient infinity norm. Compare only iterations with that measurement.
+The most recent minimum wins a tie. If no usable measurement is available,
+return the last point. Returned \code{f}, \code{g2n}, and \code{ginfn} refer to \code{par}.
 
 The following controls and runtime conditions determine stopping:
 \itemize{
@@ -737,9 +735,7 @@ being \code{"ginf_tol"}.
 \item \code{step_tol}: Absolute tolerance of the step size, i.e. the
 Euclidean distance between values of \code{par} fell below the specified
 value. Indicated by \code{terminate$what} being \code{"step_tol"}.
-For those optimization methods which allow for abandoning the result of an
-iteration and restarting using the previous iteration's value of
-\code{par} an iteration, \code{step_tol} will not be triggered.
+A restart or an unmeasured displacement cannot trigger this tolerance.
 \item A non-finite candidate parameter vector is indicated by
 \code{terminate$what} being \code{"par_inf"}. The update is rejected and \code{par} is
 rolled back before a downstream hook or callback can observe the candidate.
@@ -760,39 +756,19 @@ callback budget reached by that attempt takes precedence. A nonzero
 transition from a later optimizer stage is not classified as a no-step
 failure.
 
-Convergence is checked between specific iterations. How often is determined
-by the \code{check_conv_every} parameter, which specifies the number of
-iterations between each check. By default, this is set for every iteration.
-Line-search no-step failures are checked immediately, independently of this
-cadence.
+By default, checks run every iteration. With \code{check_conv_every = k},
+check every k iterations and at the final iteration. A line search that
+selects no step is assessed immediately. Set \code{check_conv_every = NULL}
+to skip periodic checks and initial observations. Final reporting can
+still evaluate the objective and requested gradient norms.
 
-Be aware that if \code{abs_tol} or \code{rel_tol} are non-\code{NULL}, this
-requires the function to have been evaluated at the current position at the
-end of each iteration. If the function at that position has not been
-calculated, it will be calculated only if no evaluation-budget termination
-is already active and neither \code{max_fn} nor \code{max_fg} prevents the callback.
-It will contribute to \code{nf} in the return value. The calculated function value
-is cached for use by the optimizer in the next iteration, so if the optimizer
-would have needed to calculate the function anyway (e.g. use of the strong
-Wolfe line search methods), there is no significant cost accrued by
-calculating it earlier for convergence calculations. However, for methods
-that don't use the function value at that location, this could represent a
-lot of extra function evaluations. On the other hand, not checking
-convergence could result in a lot of extra unnecessary iterations.
-Similarly, if \code{grad_tol} or \code{ginf_tol} is non-\code{NULL}, then
-the gradient will be calculated if needed, no evaluation-budget termination
-is already active, and neither \code{max_gr} nor \code{max_fg} prevents the callback.
-
-If extra function or gradient evaluations is an issue, set
-\code{check_conv_every} to a higher value, but be aware that this can cause
-convergence limits to be exceeded by a greater amount.
-
-Note also that if the \code{verbose} parameter is \code{TRUE}, then a summary
-of the results so far will be logged to the console whenever a convergence
-check is carried out. If the \code{store_progress} parameter is \code{TRUE},
-then progress summaries and available method-specific diagnostics will be
-returned as a data frame. For a long optimization this could be a lot of
-data, so by default it is not stored.
+Objective tolerances request a function value at each check. Gradient
+tolerances request a gradient. Cached values are reused and new calls
+count toward the hard budgets. Increasing the interval can save calls
+for methods that would otherwise omit these evaluations, at the cost
+of later detection. With both objective tolerances disabled, DBD uses
+the gradient-only fallback for \code{step0 = "hz"} at the origin unless the
+objective is already available.
 
 Other ways for the optimization to terminate are if an iteration generates
 a non-finite (i.e. \code{Inf}, \code{NaN}, or \code{NA}) candidate parameter vector,
@@ -808,17 +784,8 @@ Unlike the convergence criteria, the optimization will detect these error
 conditions and terminate even if a convergence check would not be carried
 out for this iteration.
 
-The value of \code{par} in the return value should be the parameters which
-correspond to the lowest value of the function that has been calculated
-during the optimization. As discussed above however, determining which set
-of parameters may require a function evaluation at the end of each iteration,
-which only happens if either the optimization method calculates it as part
-of its own operation or if a convergence check is being carried out during
-this iteration, subject to the budget behavior described above.
-Therefore, if your method does not carry out function
-evaluations and \code{check_conv_every} is set to be so large that no
-convergence calculation is carried out before \code{max_iter} is reached,
-then the returned value of \code{par} is the last value encountered.
+A method can visit points between checks without evaluating the
+comparison criterion there. Those points cannot win the comparison.
 }
 
 \examples{

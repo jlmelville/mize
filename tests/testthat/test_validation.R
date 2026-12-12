@@ -1981,3 +1981,36 @@ test_that("mize rejects invalid configuration before callbacks", {
     expect_identical(c(calls$fn, calls$gr), c(0, 0), info = case$argument)
   }
 })
+
+test_that("only active step and scaling controls require valid values", {
+  for (invalid in c(0, -1, Inf, NaN)) {
+    expect_error(make_mize(line_search = "back", step0 = invalid), "step0")
+  }
+  for (factor in c(0, 1)) {
+    expect_error(
+      make_mize(line_search = "back", step_down = factor),
+      "step_down"
+    )
+  }
+  for (method in c("BFGS", "L-BFGS", "SR1")) {
+    expect_error(make_mize(method, scale_hess = 1), "scale_hess")
+  }
+  expect_error(make_mize("SD", try_newton_step = NA), "try_newton_step")
+  expect_error(
+    make_mize("SD", step0 = 1, step_next_init = "QUAD", try_newton_step = NA),
+    "try_newton_step"
+  )
+  expect_no_error(make_mize(
+    "SD",
+    step0 = 1,
+    step_next_init = "hz",
+    try_newton_step = NA
+  ))
+  expect_no_error(make_mize(
+    "SD",
+    line_search = "constant",
+    step0 = 0,
+    scale_hess = NA,
+    try_newton_step = NA
+  ))
+})

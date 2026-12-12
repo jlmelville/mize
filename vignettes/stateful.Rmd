@@ -240,7 +240,7 @@ summary_schema <- data.frame(
     "Momentum"
   ),
   Examples = c(
-    "`iter`, `nf`, `ng`, `nh`, `nhi`, `step`",
+    "`iter`, `nf`, `ng`, `nh`, `nhi`",
     "`f`, `g2n`, `ginfn`",
     "`alpha`, `ls_reason`, `ls_outcome`, `ls_nf`, `ls_ng`",
     "`direction_reason`",
@@ -257,6 +257,11 @@ summary_schema <- data.frame(
 )
 knitr::kable(summary_schema)
 ```
+
+Supply `par_old` to measure `step` and use the step tolerance. The initial
+summary has no displacement, so the example records `NA`. A search that
+selects no step also records the full displacement to distinguish a failed
+iteration from one where momentum still moved the parameters.
 
 Line searches may also report initialization diagnostics such as `alpha_init` and `slope_init`. See
 `?mize_step_summary` for the complete field definitions, and test optional names before application
@@ -293,7 +298,7 @@ progress_record <- function(step_info) {
     ng = as.integer(step_info$ng),
     nh = as.integer(step_info$nh),
     nhi = as.integer(step_info$nhi),
-    step = as.numeric(step_info$step),
+    step = numeric_or_na(step_info$step),
     alpha = numeric_or_na(step_info$alpha),
     ls_outcome = character_or_na(step_info$ls_outcome)
   )
@@ -371,7 +376,7 @@ advance_stateful <- function(state, fg, max_steps = Inf) {
     }
 
     if (!is.null(step_info$f) && is.finite(step_info$f)) {
-      if (step_info$f < state$best_f) {
+      if (step_info$f <= state$best_f) {
         state$best_f <- step_info$f
         state$best_par <- state$par
       }
@@ -513,7 +518,9 @@ Keep direct callback calls outside hard-budget workflows.
 
 Checkpoint the complete caller-owned state needed to continue. Here that means the optimizer and
 parameters, plus the best observation and progress log. Supply the callbacks again after
-restoration, using the same data.
+restoration, using the same data. A custom momentum schedule is part of the
+optimizer. If it closes over a large data set, serializing the optimizer can
+include that data.
 
 ```{r checkpoint-and-resume}
 partial <- advance_stateful(

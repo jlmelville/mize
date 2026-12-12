@@ -382,6 +382,27 @@ test_that("reinitialization resets algorithm state and preserves custom hooks", 
   )
 })
 
+test_that("restart_wait skips exactly the requested number of validations", {
+  fg <- state_hook_quadratic()
+  opt <- make_mize(
+    "Momentum",
+    line_search = "constant",
+    step0 = 1.5,
+    mom_schedule = 0.5,
+    restart = "fn",
+    restart_wait = 1,
+    par = 1,
+    fg = fg
+  )
+
+  # Each gradient step alone doubles the distance from the minimum.
+  # Veto the first proposal, allow one step, then resume validation.
+  first <- mize_step(opt, 1, fg)
+  second <- mize_step(first$opt, first$par, fg)
+  third <- mize_step(second$opt, second$par, fg)
+  expect_equal(c(first$par, second$par, third$par), c(1, -2, -2))
+})
+
 test_that("reinitialization clears adaptive restart timing", {
   fg <- state_hook_quadratic()
   opt <- make_mize(

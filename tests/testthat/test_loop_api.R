@@ -442,3 +442,71 @@ test_that("stateful DBD rolls back non-finite candidate parameters", {
   expect_length(callback_parameters, 1L)
   expect_true(all(is.finite(callback_parameters[[1L]])))
 })
+
+test_that("reinitialization matches a fresh optimizer on another problem", {
+  fg <- list(fn = function(x) sum(seq_along(x) * x^2) / 2, gr = function(x) {
+    seq_along(x) * x
+  })
+  for (args in list(
+    list(method = "DBD", step0 = "hz"),
+    list(method = "TN", tn_init = "previous"),
+    list(method = "TN", preconditioner = "l-bfgs"),
+    list(method = "CG", preconditioner = "l-bfgs")
+  )) {
+    make <- function(x) {
+      do.call(
+        make_mize,
+        c(
+          args,
+          list(
+            par = x,
+            fg = fg,
+            line_search = "constant"
+          ),
+          if (args$method != "DBD") list(step0 = 0.5)
+        )
+      )
+    }
+    p <- c(1, 2)
+    old <- rep(4, 4)
+    used <- mize_step(make(old), old, fg)$opt
+    reset <- mize_init(used, p, fg)
+    expect_equal(reset$counts, used$counts)
+    fresh <- make(p)
+    for (i in 1:2) {
+      s <- mize_step(reset, p, fg)
+      t <- mize_step(fresh, p, fg)
+      expect_equal(s$par, t$par, info = args$method)
+      expect_equal(s$ng - used$counts$gr, t$ng)
+      reset <- s$opt
+      fresh <- t$opt
+      p <- t$par
+    }
+    if (!is.null(args$preconditioner)) {
+      # Resetting cannot retain a chain of previous direction objects.
+      history <- reset$stages$gradient_descent$direction$preconditioner
+      expect_null(history$preconditioner)
+    }
+  }
+})
+
+test_that("iteration zero has no diagnostics from the previous search", {
+  fg <- list(fn = function(x) x^2 / 2, gr = function(x) x, hs = function(x) {
+    matrix(1)
+  })
+  opt <- make_mize("NEWTON", line_search = "bold", par = 1, fg = fg)
+  used <- mize_step(opt, 1, fg)$opt
+  info <- mize_step_summary(mize_init(used, 2, fg), 2, fg)
+  expect_false(any(
+    c(
+      "direction_reason",
+      "alpha_init",
+      "slope_init",
+      "ls_reason",
+      "ls_outcome",
+      "ls_nf",
+      "ls_ng"
+    ) %in%
+      names(info)
+  ))
+})

@@ -33,7 +33,7 @@ A list with components:
 \itemize{
 \item \code{par}: Parameter vector checked.
 \item \code{method}: Finite-difference method used.
-\item \code{step}: Per-coordinate finite-difference steps.
+\item \code{step}: Requested per-coordinate finite-difference steps.
 \item \code{fn}: Function value at \code{par}.
 \item \code{gr}: Gradient returned by \code{fg$gr(par)}.
 \item \code{gr_fd}: Finite-difference gradient approximation.
@@ -66,7 +66,8 @@ separate \code{fn} and \code{gr} functions at \code{par}.
 The finite-difference step for each coordinate is
 \code{abs_eps + rel_eps * pmax(abs(par), 1)}. Central differences are usually
 more accurate and use twice as many function evaluations as forward
-differences.
+differences. The denominator uses the actual distance between the
+representable probe coordinates after rounding.
 Each required perturbed coordinate must be finite and representably distinct
 from its original value. An unusable perturbation raises an error identifying
 the coordinate; the checker does not enlarge the requested step. Callback

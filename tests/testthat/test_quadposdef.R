@@ -5,6 +5,7 @@ test_that("can solve Ax = b", {
   # The eigenvalues of A are between 0.001 and 1.
   # The vector b is generated as i. i. d. Gaussian random variables with mean 0 and variance 25.
 
+  set.seed(42)
   posdef_quad_fg <- function(
     n = 500,
     min_eig = 0.001,

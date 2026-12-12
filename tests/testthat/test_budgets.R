@@ -756,8 +756,8 @@ test_that("Schmidt Armijo rejects an Armijo trial at overflowed parameters", {
     step_tol = NULL
   )
 
-  expect_equal(witness$fn_par(), c(1e308, Inf))
-  expect_equal(witness$gr_par(), c(1e308, Inf))
+  expect_equal(witness$fn_par(), c(1e308, 1.5e308))
+  expect_equal(witness$gr_par(), c(1e308, 1.5e308))
   expect_budget_counts(result, witness)
   expect_true(is.finite(result$par))
   expect_equal(result$par, 1e308)
@@ -798,8 +798,8 @@ test_that("Wolfe searches reject condition-satisfying overflowed parameters", {
     expect_equal(result$g, -1, info = name)
     expect_identical(witness$counts(), c(fn = 2L, gr = 2L), info = name)
     expect_budget_counts(result, witness)
-    expect_equal(witness$fn_par(), c(1e308, Inf), info = name)
-    expect_equal(witness$gr_par(), c(1e308, Inf), info = name)
+    expect_equal(witness$fn_par(), c(1e308, 1.5e308), info = name)
+    expect_equal(witness$gr_par(), c(1e308, 1.5e308), info = name)
   }
 })
 
@@ -1818,4 +1818,97 @@ test_that("Hager-Zhang initializer recovers from a nonfinite objective probe", {
   expect_equal(witness$fn_par(), c(1, 0.9, 0.891, 0.72))
   expect_equal(witness$gr_par(), c(1, 0.9, 0.72))
   expect_budget_counts(second, witness)
+})
+
+test_that("HZ probes share the remaining allowance with each search", {
+  for (search in c(
+    "mt",
+    "hz",
+    "schmidt",
+    "rasmussen",
+    "backtracking",
+    "fixed"
+  )) {
+    fixed <- search == "fixed"
+    for (combined in c(FALSE, TRUE)) {
+      for (budget in c("ls_max_fn", "ls_max_fg")) {
+        calls <- c(fn = 0, gr = 0)
+        fn <- function(x) {
+          calls["fn"] <<- calls["fn"] + 1
+          sum(c(1, 2) * x^2) / 2
+        }
+        gr <- function(x) {
+          calls["gr"] <<- calls["gr"] + 1
+          c(1, 2) * x
+        }
+        fg <- list(fn = fn, gr = gr)
+        if (combined) {
+          fg$fg <- function(x) list(fn = fn(x), gr = gr(x))
+        }
+        args <- list(
+          par = c(1, 1),
+          fg = fg,
+          method = "SD",
+          step0 = 0.4,
+          line_search = if (fixed) "back" else search,
+          step_next_init = "hz",
+          max_iter = 2,
+          store_progress = TRUE
+        )
+        if (fixed) {
+          args$step_down <- 0.5
+          args$ls_max_gr <- 0
+        }
+        args[[budget]] <- if (budget == "ls_max_fn" || fixed) 1 else 2
+        z <- do.call(mize, args)
+        expect_equal(z$progress["2", "ls_nf"], 1, info = search)
+        expect_equal(
+          z$progress["2", "ls_ng"],
+          as.numeric(!fixed),
+          info = search
+        )
+        expect_equal(c(fn = z$nf, gr = z$ng), calls)
+      }
+    }
+  }
+})
+
+test_that("overflow recovery charges only finite callback arguments", {
+  for (search in c("bold", "back", "mt", "hz", "schmidt", "rasmussen")) {
+    witness <- make_combined_wolfe_witness(
+      function(x) {
+        stopifnot(all(is.finite(x)))
+        x^2
+      },
+      function(x) {
+        stopifnot(all(is.finite(x)))
+        2 * x
+      }
+    )
+    result <- mize(
+      1,
+      witness$fg,
+      method = "SD",
+      line_search = search,
+      step0 = 1e308,
+      max_iter = 1,
+      ls_max_fn = 2
+    )
+    expect_budget_counts(result, witness)
+    expect_true(is.finite(result$par))
+  }
+  witness <- make_wolfe_witness(function(x) -x, function(x) {
+    stopifnot(is.finite(x))
+    -1
+  })
+  result <- mize(
+    .Machine$double.xmax,
+    witness$fg,
+    method = "TN",
+    line_search = "constant",
+    step0 = 1,
+    max_iter = 1
+  )
+  expect_budget_counts(result, witness)
+  expect_equal(result$ng, 1)
 })

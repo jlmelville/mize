@@ -627,55 +627,6 @@ recover_hager_zhang_bracketed_point <- function(
   max_evaluations = Inf
 ) {
   recovery_lower_bound <- hager_zhang_bracket_lower_alpha(bracket)
-  evaluator_state <- environment(evaluator)
-  parameter_projection_witness <- if (
-    isTRUE(evaluator_state$parameter_projection_witness_initialized)
-  ) {
-    evaluator_state$parameter_projection_witness
-  } else {
-    NULL
-  }
-  proposal_is_definitely_novel <- FALSE
-  if (
-    !is.null(parameter_projection_witness) &&
-      parameter_projection_witness$index <=
-        length(bracket$lower_endpoint$parameters) &&
-      parameter_projection_witness$index <=
-        length(bracket$upper_endpoint$parameters)
-  ) {
-    witness_index <- parameter_projection_witness$index
-    projected_witness <- parameter_projection_witness$initial_parameter +
-      alpha * parameter_projection_witness$direction
-    proposal_is_definitely_novel <- is.finite(projected_witness) &&
-      projected_witness != bracket$lower_endpoint$parameters[[witness_index]] &&
-      projected_witness != bracket$upper_endpoint$parameters[[witness_index]]
-  }
-  if (proposal_is_definitely_novel) {
-    recovery <- recover_finite_line_point(
-      evaluator,
-      alpha,
-      min_alpha = alpha,
-      max_evaluations = 1
-    )
-    if (recovery$succeeded) {
-      recovery$accepted <- FALSE
-      recovery$termination_reason <- NULL
-      return(recovery)
-    }
-    return(continue_bracketed_line_recovery(
-      evaluator = evaluator,
-      recovery = recovery,
-      failed_alpha = alpha,
-      min_alpha = recovery_lower_bound,
-      first_endpoint = bracket$lower_endpoint,
-      second_endpoint = bracket$upper_endpoint,
-      initial_point = initial_point,
-      condition_policy = condition_policy,
-      search_direction = search_direction,
-      max_evaluations = max_evaluations
-    ))
-  }
-
   recover_bracketed_line_point(
     evaluator = evaluator,
     alpha = alpha,

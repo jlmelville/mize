@@ -50,7 +50,13 @@ test_that("can do MMDS with eurodist", {
     step_next_init = "quad"
   )
 
-  # coordinates are abritrary, but hopefully repeatable thanks to set.seed
+  # Check the fitted geometry independently of translation and rotation.
+  distances <- as.numeric(stats::dist(matrix(res$par, ncol = 2, byrow = TRUE)))
+  target <- as.numeric(datasets::eurodist)
+  expect_equal(sum((distances - target)^2), res$f)
+  expect_gt(stats::cor(distances, target), 0.98)
+
+  # The fixed start also makes the coordinates reproducible.
   coords <- c(
     1735,
     2143,

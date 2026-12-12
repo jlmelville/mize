@@ -1,8 +1,8 @@
 # Life Cycle ------------------------------------------------------
 # Maintainer state contract:
-# - make_mize() constructs stages and registers their hooks. mize_init() resets
-#   iteration state and caches and runs initialization hooks; lifetime callback
-#   counts persist across reinitialization.
+# - make_mize() constructs stages. mize_init() registers hooks, resets
+#   iteration state and caches, then runs initialization hooks. Lifetime
+#   callback counts persist across reinitialization.
 # - mize_step() runs before-step hooks, then each stage's before/during/after
 #   hooks in order. A stage calculates its direction before its step size.
 #   Eager updates let later stages observe preceding parameter changes.
@@ -240,6 +240,8 @@ store_handler <- function(opt, join_point, advice_type, handler) {
 # stage_type can be "gradient_descent", "momentum" etc., but also "stage"
 # if it should be fired for every stage.
 wrap_stage_hook <- function(stage_hook, stage_type) {
+  # Resolve names now so wrappers do not retain the registering optimizer.
+  force(stage_type)
   callback <- stage_hook
   function(opt, par, fg, iter, ...) {
     if (stage_type == "stage") {
@@ -269,6 +271,8 @@ wrap_stage_hook <- function(stage_hook, stage_type) {
 # if it should be fired for every stage.
 # sub_stage should be one of "direction" or "step_size"
 wrap_sub_stage_hook <- function(sub_stage_hook, stage_type, sub_stage_type) {
+  force(stage_type)
+  force(sub_stage_type)
   callback <- sub_stage_hook
   function(opt, par, fg, iter, ...) {
     if (stage_type == "stage") {

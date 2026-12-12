@@ -107,9 +107,9 @@ validate_hessian <- function(
 # The Broyden Fletcher Goldfarb Shanno method
 # scale_inverse - if TRUE, scale the inverse Hessian approximation on the first
 #   step.
-bfgs_direction <- function(eps = .Machine$double.eps, scale_inverse = FALSE) {
+bfgs_direction <- function(scale_inverse = FALSE) {
+  force(scale_inverse)
   make_direction(list(
-    eps = eps,
     init = function(opt, stage, sub_stage, par, fg, iter) {
       n <- length(par)
       sub_stage$value <- rep(0, n)
@@ -143,15 +143,12 @@ bfgs_direction <- function(eps = .Machine$double.eps, scale_inverse = FALSE) {
 
         ym <- gm - gm_old
 
-        # Nocedal suggests this heuristic for scaling the first
-        # approximation in Chapter 6 Section "Implementation"
-        # Also used in the definition of L-BFGS
-        if (iter == 2 && scale_inverse && has_bfgs_curvature(ym, sm)) {
-          gamma <- dot(sm, ym) / dot(ym)
-          hm <- gamma * hm
-        }
-
-        sub_stage$hm <- bfgs_update(hm, sm, ym, eps = sub_stage$eps)
+        sub_stage$hm <- bfgs_update(
+          hm,
+          sm,
+          ym,
+          scale_inverse = iter == 2 && scale_inverse
+        )
       }
       pm <- as.vector(-sub_stage$hm %*% gm)
 
@@ -170,29 +167,51 @@ bfgs_direction <- function(eps = .Machine$double.eps, scale_inverse = FALSE) {
 # H - inverse Hessian
 # s - difference in iterates x
 # y - difference in gradient of x
-bfgs_update <- function(hm, sm, ym, eps, eps_curv = 1e-8) {
-  # Nocedal & Wright caution that skipping can discard useful curvature
-  # information and prefer damped BFGS for this situation. This guard is a
-  # narrow fallback for steps that do not satisfy Wolfe curvature.
-  if (!has_bfgs_curvature(ym, sm, eps_curv)) {
+bfgs_update <- function(hm, sm, ym, scale_inverse = FALSE) {
+  pair <- bfgs_pair(sm, ym)
+  if (is.null(pair)) {
     return(hm)
   }
 
-  rho <- 1 / (dot(ym, sm) + eps)
+  previous <- hm
+  sm <- pair$s
+  ym <- pair$y
+  rho <- pair$rho
+  if (scale_inverse) {
+    hm <- pair$gamma * hm
+  }
   hym <- as.vector(hm %*% ym)
   yhy <- dot(ym, hym)
 
-  hm -
+  updated <- hm -
     rho * (outer(hym, sm) + outer(sm, hym)) +
-    (rho + rho^2 * yhy) * outer(sm, sm)
+    rho * (1 + rho * yhy) * outer(sm, sm)
+  if (all(is.finite(updated))) updated else previous
 }
 
-# Check if the curvature condition is satisfied for BFGS updates.
-has_bfgs_curvature <- function(ym, sm, eps_curv = 1e-8) {
+# Multiplying both vectors by a common factor leaves the secant equation
+# unchanged. Keep extreme pairs in range for products of dot products.
+bfgs_pair <- function(sm, ym, eps_curv = 1e-8) {
+  scale <- max(abs(sm), abs(ym))
+  if (!is.finite(scale) || scale == 0) {
+    return(NULL)
+  }
+  if (scale < .Machine$double.xmin^0.25 || scale > .Machine$double.xmax^0.25) {
+    sm <- sm / scale
+    ym <- ym / scale
+  }
   ys <- dot(ym, sm)
-  curvature_scale <- eps_curv * norm2(ym) * norm2(sm)
+  if (!is.finite(ys) || ys <= eps_curv * norm2(ym) * norm2(sm)) {
+    return(NULL)
+  }
 
-  is.finite(ys) && is.finite(curvature_scale) && ys > curvature_scale
+  # An absolute epsilon here can dominate a valid small curvature pair.
+  rho <- 1 / ys
+  gamma <- ys / dot(ym)
+  if (!is.finite(rho) || !is.finite(gamma) || gamma <= 0) {
+    return(NULL)
+  }
+  list(s = sm, y = ym, rho = rho, gamma = gamma)
 }
 
 # SR1 ---------------------------------------------------------------------
@@ -212,14 +231,13 @@ has_bfgs_curvature <- function(ym, sm, eps_curv = 1e-8) {
 #  line search. Here we simply replace the SR1 update with the BFGS version to
 #  ensure a descent direction.
 sr1_direction <- function(
-  eps = .Machine$double.eps,
   scale_inverse = FALSE,
   skip_bad_update = TRUE,
   tol = 1e-8,
   try_bfgs = TRUE
 ) {
+  force(scale_inverse)
   make_direction(list(
-    eps = eps,
     init = function(opt, stage, sub_stage, par, fg, iter) {
       n <- length(par)
       sub_stage$value <- rep(0, n)
@@ -254,16 +272,9 @@ sr1_direction <- function(
 
         ym <- gm - gm_old
 
-        if (
-          iter == 2 &&
-            scale_inverse &&
-            has_bfgs_curvature(ym, sm)
-        ) {
-          # Nocedal suggests this heuristic for scaling the first
-          # approximation in Chapter 6 Section "Implementation" for BFGS
-          # Also used in the definition of L-BFGS
-          gamma <- dot(sm, ym) / dot(ym)
-          hm <- gamma * hm
+        if (iter == 2 && scale_inverse) {
+          pair <- bfgs_pair(sm, ym)
+          if (!is.null(pair)) hm <- pair$gamma * hm
         }
 
         shy <- as.vector(sm - hm %*% ym)
@@ -285,7 +296,7 @@ sr1_direction <- function(
       if (!is.finite(descent) || descent >= 0) {
         if (try_bfgs && has_secant_pair) {
           # message("SR1 iter ", iter, " not a descent direction, trying BFGS")
-          hm_bfgs <- bfgs_update(hm, sm, ym, sub_stage$eps)
+          hm_bfgs <- bfgs_update(hm, sm, ym)
           pm <- as.vector(-hm_bfgs %*% gm)
           descent <- dot(gm, pm)
           if (!is.finite(descent) || descent >= 0) {
@@ -309,6 +320,12 @@ sr1_direction <- function(
 
 # L-BFGS ------------------------------------------------------------------
 
+# CG and TN need only the curvature pairs and memory limit. The enclosing
+# direction owns its own hooks, previous gradient and accepted update.
+lbfgs_history <- function(memory) {
+  list(memory = memory, rhos = NULL, sms = NULL, yms = NULL)
+}
+
 lbfgs_init <- function(opt, stage, sub_stage, par, fg, iter) {
   opt$cache$gr_curr <- NULL
   opt$cache$gr_old <- NULL
@@ -328,7 +345,7 @@ lbfgs_init <- function(opt, stage, sub_stage, par, fg, iter) {
 # (although if it's dense that's not a great idea), or a vector representing a
 # diagonal matrix.
 # Or you can set scale_inverse to TRUE and the usual L-BFGS guess for H as
-# given by Nocedal and Wright is used. rho and eps may not be NULL in that case.
+# given by Nocedal and Wright is used. rho and ym may not be NULL in that case.
 # Or you can set scale_inverse = FALSE and you will get q back directly, i.e.
 # Assume use H = I, which is also used when scale_inverse = TRUE on the first
 # iteration anyway
@@ -337,7 +354,6 @@ lbfgs_guess <- function(
   scale_inverse = TRUE,
   rho = NULL,
   ym = NULL,
-  eps = NULL,
   hi = NULL
 ) {
   # User-defined Hessian inverse approximations
@@ -353,7 +369,7 @@ lbfgs_guess <- function(
     # The usual L-BFGS guess
     if (!is.null(rho) && !is.null(ym) && scale_inverse) {
       # Eqn 7.20 in Nocedal & Wright
-      gamma <- 1 / (rho * (dot(ym) + eps))
+      gamma <- (1 / rho) / dot(ym)
       pm <- gamma * qm
     } else {
       # Effectively H = I
@@ -373,7 +389,6 @@ lbfgs_solve <- function(
   qm,
   lbfgs_state,
   scale_inverse,
-  eps,
   hi = NULL
 ) {
   sms <- lbfgs_state$sms
@@ -384,7 +399,6 @@ lbfgs_solve <- function(
     return(lbfgs_guess(
       qm,
       scale_inverse = scale_inverse,
-      eps = eps,
       hi = hi
     ))
   }
@@ -402,7 +416,6 @@ lbfgs_solve <- function(
     scale_inverse,
     rhos[[length(rhos)]],
     yms[[length(yms)]],
-    eps,
     hi
   )
 
@@ -418,21 +431,20 @@ lbfgs_solve <- function(
 # Update lbfgs_state with new ym, sm, rho, removing old values if we've
 # reached the memory limit
 # One real calculation (rho), otherwise just lots of boring housekeeping
-lbfgs_memory_update <- function(lbfgs_state, ym, sm, eps, eps_curv = 1e-8) {
-  if (!has_bfgs_curvature(ym, sm, eps_curv)) {
+lbfgs_memory_update <- function(lbfgs_state, ym, sm) {
+  pair <- bfgs_pair(sm, ym)
+  if (is.null(pair)) {
     return(lbfgs_state)
   }
-
-  rho <- 1 / (dot(ym, sm) + eps)
 
   rhos <- lbfgs_state$rhos
   sms <- lbfgs_state$sms
   yms <- lbfgs_state$yms
 
   # append latest values to memory
-  sms <- c(sms, list(sm))
-  yms <- c(yms, list(ym))
-  rhos <- c(rhos, list(rho))
+  sms <- c(sms, list(pair$s))
+  yms <- c(yms, list(pair$y))
+  rhos <- c(rhos, list(pair$rho))
 
   # discard oldest values if we've exceeded the memory limit
   if (length(sms) > lbfgs_state$memory) {
@@ -455,16 +467,15 @@ lbfgs_memory_update <- function(lbfgs_state, ym, sm, eps, eps_curv = 1e-8) {
 # scale_inverse - if TRUE, scale the inverse Hessian approximation at each step.
 lbfgs_direction <- function(
   memory = 5,
-  scale_inverse = FALSE,
-  eps = .Machine$double.eps
+  scale_inverse = FALSE
 ) {
+  force(scale_inverse)
   if (memory < 1) {
     stop("memory must be > 0")
   }
   make_direction(list(
     memory = memory,
     k = 0,
-    eps = eps,
     init = lbfgs_init,
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
       gm <- get_gr_curr(opt, iter)
@@ -486,7 +497,7 @@ lbfgs_direction <- function(
         # y_{k-1}, s_{k-1} using notation in Nocedal and Wright
         ym <- gm - gm_old
         sm <- opt$cache$update_old
-        sub_stage <- lbfgs_memory_update(sub_stage, ym, sm, sub_stage$eps)
+        sub_stage <- lbfgs_memory_update(sub_stage, ym, sm)
 
         # Solve Bp = -g with updated memory
         # lbfgs_solve returns Hg, so take negative of result
@@ -494,7 +505,6 @@ lbfgs_direction <- function(
           gm,
           sub_stage,
           scale_inverse,
-          sub_stage$eps,
           hi = hi
         )
       }

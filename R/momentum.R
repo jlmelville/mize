@@ -35,6 +35,7 @@ make_momentum_step <- function(
   use_init_mom = FALSE,
   verbose = FALSE
 ) {
+  force(use_init_mom)
   make_step_size(list(
     name = "momentum_step",
     init = function(opt, stage, sub_stage, par, fg, iter) {
@@ -64,7 +65,9 @@ make_momentum_step <- function(
       list(sub_stage = sub_stage)
     },
     after_step = function(opt, stage, sub_stage, par, fg, iter, par0, update) {
-      sub_stage$t <- sub_stage$t + 1
+      if (opt$ok) {
+        sub_stage$t <- sub_stage$t + 1
+      }
 
       list(sub_stage = sub_stage)
     },
@@ -100,6 +103,9 @@ make_switch <- function(
   final_value = 0.8,
   switch_iter = 250
 ) {
+  force(init_value)
+  force(final_value)
+  force(switch_iter)
   function(iter, max_iter) {
     if (iter >= switch_iter) {
       return(final_value)
@@ -120,6 +126,9 @@ make_switch <- function(
 # ignored or the value overridden and set to zero anyway. Stops a larger than
 # expected jump on iteration 2.
 make_ramp <- function(init_value = 0, final_value = 0.9, wait = 0) {
+  force(init_value)
+  force(final_value)
+  force(wait)
   function(iter, max_iter) {
     # actual number of iterations
     iters <- max_iter - 1 - wait
@@ -137,6 +146,7 @@ make_ramp <- function(init_value = 0, final_value = 0.9, wait = 0) {
 
 # A function that returns a constant momentum value
 make_constant <- function(value) {
+  force(value)
   function(iter, max_iter) {
     value
   }
@@ -177,6 +187,9 @@ momentum_correction_step <- function() {
       mom_stage <- opt$stages[["momentum"]]
       mom_step <- mom_stage$step_size$value
 
+      if (identical(mom_stage$direction$name, "nesterov")) {
+        mom_step <- mom_step^2
+      }
       sub_stage$value <- grad_step * mom_step
       list(sub_stage = sub_stage)
     }

@@ -22,14 +22,11 @@ more_thuente_ls <- function(
   strong_curvature = TRUE,
   safeguard_cubic = FALSE
 ) {
-  max_line_evaluations <- min(max_fn, max_gr, floor(max_fg / 2))
-
   line_search(
     make_wolfe_line_search(
       core = more_thuente_core,
       armijo_constant = c1,
       curvature_constant = c2,
-      max_evaluations = max_line_evaluations,
       strong_curvature = strong_curvature,
       approximate_armijo = approx_armijo,
       method_policy = make_more_thuente_policy(
@@ -41,6 +38,9 @@ more_thuente_ls <- function(
     max_alpha_mult = max_alpha_mult,
     initializer = initializer,
     initial_step_length = initial_step_length,
+    local_function_evaluation_limit = max_fn,
+    local_gradient_evaluation_limit = max_gr,
+    local_combined_evaluation_limit = max_fg,
     try_newton_step = try_newton_step
   )
 }
@@ -64,13 +64,10 @@ rasmussen_ls <- function(
   strong_curvature = TRUE,
   approx_armijo = FALSE
 ) {
-  max_line_evaluations <- min(max_fn, max_gr, floor(max_fg / 2))
-
   line_search(
     make_rasmussen_wolfe_search(
       armijo_constant = c1,
       curvature_constant = c2,
-      max_evaluations = max_line_evaluations,
       strong_curvature = strong_curvature,
       approximate_armijo = approx_armijo,
       interior_fraction = interior_fraction,
@@ -80,6 +77,9 @@ rasmussen_ls <- function(
     max_alpha_mult = max_alpha_mult,
     initializer = initializer,
     initial_step_length = initial_step_length,
+    local_function_evaluation_limit = max_fn,
+    local_gradient_evaluation_limit = max_gr,
+    local_combined_evaluation_limit = max_fg,
     try_newton_step = try_newton_step,
     eps = eps
   )
@@ -102,13 +102,10 @@ schmidt_ls <- function(
   strong_curvature = TRUE,
   approx_armijo = FALSE
 ) {
-  max_line_evaluations <- min(max_fn, max_gr, floor(max_fg / 2))
-
   line_search(
     make_schmidt_wolfe_search(
       armijo_constant = c1,
       curvature_constant = c2,
-      max_evaluations = max_line_evaluations,
       strong_curvature = strong_curvature,
       approximate_armijo = approx_armijo
     ),
@@ -116,6 +113,9 @@ schmidt_ls <- function(
     max_alpha_mult = max_alpha_mult,
     initializer = initializer,
     initial_step_length = initial_step_length,
+    local_function_evaluation_limit = max_fn,
+    local_gradient_evaluation_limit = max_gr,
+    local_combined_evaluation_limit = max_fg,
     try_newton_step = try_newton_step,
     eps = eps
   )
@@ -134,22 +134,19 @@ schmidt_armijo_ls <- function(
   max_gr = Inf,
   max_fg = Inf
 ) {
-  max_line_evaluations <- if (is.null(step_down)) {
-    min(max_fn, max_gr, floor(max_fg / 2))
-  } else {
-    min(max_fn, max_fg)
-  }
-
   line_search(
     make_schmidt_armijo_search(
       armijo_constant = c1,
-      max_evaluations = max_line_evaluations,
       step_down = step_down
     ),
     name = "schmidt_armijo",
+    trial_needs_gradient = is.null(step_down),
     max_alpha_mult = max_alpha_mult,
     initializer = initializer,
     initial_step_length = initial_step_length,
+    local_function_evaluation_limit = max_fn,
+    local_gradient_evaluation_limit = max_gr,
+    local_combined_evaluation_limit = max_fg,
     try_newton_step = try_newton_step,
     eps = eps
   )
@@ -172,13 +169,10 @@ hager_zhang_ls <- function(
   strong_curvature = FALSE,
   approx_armijo = TRUE
 ) {
-  max_line_evaluations <- min(max_fn, max_gr, floor(max_fg / 2))
-
   line_search(
     make_hager_zhang_search(
       armijo_constant = c1,
       curvature_constant = c2,
-      max_evaluations = max_line_evaluations,
       strong_curvature = strong_curvature,
       approximate_armijo = approx_armijo
     ),
@@ -202,12 +196,22 @@ line_search <- function(
   initializer = "slope ratio",
   try_newton_step = FALSE,
   initial_step_length = 1,
+  trial_needs_gradient = TRUE,
   local_function_evaluation_limit = Inf,
   local_gradient_evaluation_limit = Inf,
   local_combined_evaluation_limit = Inf,
   max_alpha_mult = Inf,
   eps = .Machine$double.eps
 ) {
+  # Resolve configuration promises before storing the search closure.
+  # Otherwise the factory frame can keep the problem callbacks alive.
+  force(search_line)
+  force(try_newton_step)
+  force(local_function_evaluation_limit)
+  force(local_gradient_evaluation_limit)
+  force(local_combined_evaluation_limit)
+  force(max_alpha_mult)
+  force(trial_needs_gradient)
   if (!is.numeric(initializer)) {
     initializer <- match.arg(
       tolower(initializer),
@@ -235,6 +239,11 @@ line_search <- function(
   } else {
     first_alpha_initializer <- initial_step_length
   }
+  if (
+    !is.numeric(first_alpha_initializer) || identical(initializer, "quadratic")
+  ) {
+    mize_validate_flag(try_newton_step, "try_newton_step")
+  }
 
   make_step_size(list(
     name = name,
@@ -253,22 +262,13 @@ line_search <- function(
       sub_stage$previous_slope <- NULL
       sub_stage$previous_value <- NULL
       sub_stage$gradient <- NULL
-      sub_stage$alpha_init <- NULL
-      sub_stage$slope_init <- NULL
-      sub_stage$ls_reason <- NULL
-      sub_stage$ls_outcome <- NULL
-      sub_stage$ls_nf <- NULL
-      sub_stage$ls_ng <- NULL
+      sub_stage$gradient_is_current <- NULL
+      sub_stage <- clear_search_diagnostics(sub_stage)
 
       list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
-      sub_stage$alpha_init <- NULL
-      sub_stage$slope_init <- NULL
-      sub_stage$ls_reason <- NULL
-      sub_stage$ls_outcome <- NULL
-      sub_stage$ls_nf <- NULL
-      sub_stage$ls_ng <- NULL
+      sub_stage <- clear_search_diagnostics(sub_stage)
 
       search_direction <- stage$direction$value
       # Only an exactly zero direction stays zero for every finite alpha.
@@ -341,7 +341,7 @@ line_search <- function(
       probe_function_evaluations <- 0L
       previous_alpha_is_zero <- !is.null(previous_alpha) &&
         isTRUE(previous_alpha == 0)
-      if (is.numeric(initializer)) {
+      if (is.numeric(initializer) && !is.null(previous_alpha)) {
         proposed_initial_alpha <- initializer
       } else if (
         initializer == "slope ratio" &&
@@ -373,8 +373,8 @@ line_search <- function(
       ) {
         probe_is_affordable <-
           remaining_function_evaluations >= 2 &&
-          remaining_gradient_evaluations >= 1 &&
-          remaining_combined_evaluations >= 3
+          remaining_gradient_evaluations >= as.integer(trial_needs_gradient) &&
+          remaining_combined_evaluations >= 2 + as.integer(trial_needs_gradient)
         initial_alpha_result <- propose_next_hager_zhang_alpha(
           evaluate_line,
           previous_alpha,
@@ -499,7 +499,20 @@ make_line_function <- function(
 ) {
   # LS functions are responsible for updating fn and gr count
   function(alpha, calc_gradient = calc_gradient_default) {
-    trial_parameters <- parameters + (alpha * search_direction)
+    trial_parameters <- project_line_parameters(
+      parameters,
+      alpha,
+      search_direction
+    )
+    if (any(!is.finite(trial_parameters))) {
+      # No callback was made. Let the search contract this proposal.
+      return(list(
+        alpha = alpha,
+        parameters = trial_parameters,
+        value = Inf,
+        projection_failed = TRUE
+      ))
+    }
 
     if (!is.null(fg$fg) && calc_gradient) {
       fg_res <- mize_validate_combined_result(
@@ -771,7 +784,7 @@ propose_next_hager_zhang_alpha <- function(
       previous_alpha * quadratic_probe_fraction,
       calc_gradient = FALSE
     )
-    function_evaluations <- 1L
+    function_evaluations <- as.integer(!isTRUE(probe_point$projection_failed))
     if (
       isTRUE(is.finite(probe_point$value)) &&
         isTRUE(probe_point$value <= initial_point$value)

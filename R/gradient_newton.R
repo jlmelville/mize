@@ -5,7 +5,8 @@ newton_direction <- function(try_safe_chol = FALSE) {
   make_direction(list(
     init = function(opt, stage, sub_stage, par, fg, iter) {
       opt$cache$gr_curr <- NULL
-      list(opt = opt)
+      sub_stage$direction_reason <- NULL
+      list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
       gm <- get_gr_curr(opt, iter)
@@ -179,18 +180,23 @@ tn_direction <- function(
   init = 0,
   exit_criterion = "curvature",
   preconditioner = "",
-  memory = 5,
-  eps = .Machine$double.eps
+  memory = 5
 ) {
+  force(init)
+  force(exit_criterion)
+  if (preconditioner == "l-bfgs") {
+    force(memory)
+  } else {
+    memory <- NULL
+  }
   tn <- make_direction(list(
     init = function(opt, stage, sub_stage, par, fg, iter) {
       if (preconditioner == "l-bfgs") {
-        res <- lbfgs_init(opt, stage, sub_stage, par, fg, iter)
-        res$sub_stage$memory <- memory
-        res$sub_stage$eps <- eps
-        sub_stage$preconditioner <- res$sub_stage
+        sub_stage$preconditioner <- lbfgs_history(memory)
       }
 
+      # The previous inner solution and curvature history belong to this run.
+      sub_stage$value <- NULL
       list(sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
@@ -205,11 +211,11 @@ tn_direction <- function(
         lbfgs <- sub_stage$preconditioner
         ym <- gm - opt$cache$gr_old
         sm <- opt$cache$update_old
-        lbfgs <- lbfgs_memory_update(lbfgs, ym, sm, lbfgs$eps)
+        lbfgs <- lbfgs_memory_update(lbfgs, ym, sm)
         precondition_fn <- function(rm) {
           # This solves Bp = r for p => p = Hr which is what we want,
           # so don't take negative (as needed for L-BFGS solution of pm)
-          lbfgs_solve(rm, lbfgs, scale_inverse = TRUE, eps = lbfgs$eps)
+          lbfgs_solve(rm, lbfgs, scale_inverse = TRUE)
         }
 
         sub_stage$preconditioner <- lbfgs
@@ -431,7 +437,8 @@ bd_approx <- function(
   }
 
   step <- h * dm
-  if (any(!is.finite(step))) {
+  trial <- par + step
+  if (any(!is.finite(trial))) {
     return(list(
       value = rep(0, length(dm)),
       gr_evaluated = FALSE
@@ -439,7 +446,7 @@ bd_approx <- function(
   }
 
   g_fwd <- mize_validate_gradient_result(
-    fg$gr(par + step),
+    fg$gr(trial),
     length(par),
     "fg$gr(par)"
   )

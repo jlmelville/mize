@@ -1,5 +1,5 @@
-literal_inverse_bfgs_update <- function(hm, sm, ym, eps) {
-  rho <- 1 / (dot(ym, sm) + eps)
+literal_inverse_bfgs_update <- function(hm, sm, ym) {
+  rho <- 1 / dot(ym, sm)
   im <- diag(1, nrow(hm))
 
   (im - rho * outer(sm, ym)) %*%
@@ -13,14 +13,12 @@ bfgs_update_cases <- function() {
     identity = list(
       hm = diag(2),
       sm = c(1, 0.5),
-      ym = c(2, 1),
-      eps = 0
+      ym = c(2, 1)
     ),
     non_diagonal = list(
       hm = matrix(c(2, 0.4, 0.4, 1.5), nrow = 2),
       sm = c(0.5, -1),
-      ym = c(1, -2),
-      eps = 1e-6
+      ym = c(1, -2)
     ),
     three_dimensional = list(
       hm = matrix(
@@ -38,8 +36,7 @@ bfgs_update_cases <- function() {
         nrow = 3
       ),
       sm = c(0.75, -0.5, 1.25),
-      ym = c(1.5, -0.25, 0.8),
-      eps = .Machine$double.eps
+      ym = c(1.5, -0.25, 0.8)
     )
   )
 }
@@ -139,11 +136,11 @@ test_that("BFGS update skips bad curvature pairs", {
   hm <- matrix(c(2, 0.25, 0.25, 1), nrow = 2)
 
   expect_identical(
-    bfgs_update(hm, sm = c(1, 0), ym = c(-1, 0), eps = 0),
+    bfgs_update(hm, sm = c(1, 0), ym = c(-1, 0)),
     hm
   )
   expect_identical(
-    bfgs_update(hm, sm = c(1, 0), ym = c(1e-12, 1), eps = 0),
+    bfgs_update(hm, sm = c(1, 0), ym = c(1e-12, 1)),
     hm
   )
 })
@@ -159,10 +156,9 @@ test_that("BFGS update agrees with the literal inverse formula", {
     expected <- literal_inverse_bfgs_update(
       case$hm,
       case$sm,
-      case$ym,
-      case$eps
+      case$ym
     )
-    actual <- bfgs_update(case$hm, case$sm, case$ym, case$eps)
+    actual <- bfgs_update(case$hm, case$sm, case$ym)
 
     expect_equal(
       actual,
@@ -176,7 +172,7 @@ test_that("BFGS update agrees with the literal inverse formula", {
 test_that("accepted BFGS updates remain numerically symmetric", {
   for (case_name in names(bfgs_update_cases())) {
     case <- bfgs_update_cases()[[case_name]]
-    updated <- bfgs_update(case$hm, case$sm, case$ym, case$eps)
+    updated <- bfgs_update(case$hm, case$sm, case$ym)
 
     expect_equal(updated, t(updated), tolerance = 1e-14, info = case_name)
   }
@@ -187,8 +183,7 @@ test_that("a positive-definite BFGS update gives a descent direction", {
   updated <- bfgs_update(
     hm,
     sm = c(0.5, -1),
-    ym = c(1, -2),
-    eps = 1e-6
+    ym = c(1, -2)
   )
   gm <- c(2, -1)
   direction <- as.vector(-updated %*% gm)
@@ -204,7 +199,7 @@ test_that("L-BFGS memory trimming keeps only the newest updates", {
     rhos = list(0.5)
   )
 
-  state <- lbfgs_memory_update(state, ym = c(0, 2), sm = c(0, 1), eps = 0)
+  state <- lbfgs_memory_update(state, ym = c(0, 2), sm = c(0, 1))
 
   expect_length(state$sms, 1)
   expect_equal(state$sms[[1]], c(0, 1))
@@ -218,7 +213,7 @@ test_that("L-BFGS memory trimming keeps only the newest updates", {
     rhos = list(0.5, 0.5)
   )
 
-  state <- lbfgs_memory_update(state, ym = c(2, 2), sm = c(1, 1), eps = 0)
+  state <- lbfgs_memory_update(state, ym = c(2, 2), sm = c(1, 1))
 
   expect_length(state$sms, 2)
   expect_equal(state$sms[[1]], c(0, 1))
@@ -238,11 +233,11 @@ test_that("L-BFGS memory update skips bad curvature pairs", {
   )
 
   expect_equal(
-    lbfgs_memory_update(state, ym = c(-1, 0), sm = c(1, 0), eps = 0),
+    lbfgs_memory_update(state, ym = c(-1, 0), sm = c(1, 0)),
     state
   )
   expect_equal(
-    lbfgs_memory_update(state, ym = c(1e-12, 1), sm = c(1, 0), eps = 0),
+    lbfgs_memory_update(state, ym = c(1e-12, 1), sm = c(1, 0)),
     state
   )
 })
@@ -770,4 +765,32 @@ test_that("verbose requires convergence checks to define logging cadence", {
     ),
     "check_conv_every must be non-NULL if verbose is TRUE"
   )
+})
+
+test_that("BFGS and L-BFGS recover the same inverse curvature across scales", {
+  fg <- list(fn = function(x) 50 * x^2, gr = function(x) 100 * x)
+  for (method in c("BFGS", "L-BFGS")) {
+    for (scale in c(TRUE, FALSE)) {
+      for (x in c(1, 1e-10, 1e-85, 1e-150, 1e140)) {
+        opt <- make_mize(
+          method,
+          par = x,
+          fg = fg,
+          line_search = "constant",
+          step0 = 0.005,
+          scale_hess = scale
+        )
+        first <- mize_step(opt, x, fg)
+        second <- mize_step(first$opt, first$par, fg)
+        # y = 100 s fixes the inverse secant uniquely, so p = -x.
+        ratio <- (second$par - first$par) / (-0.005 * first$par)
+        expect_equal(
+          ratio,
+          1,
+          tolerance = 1e-11,
+          info = paste(method, scale, x)
+        )
+      }
+    }
+  }
 })

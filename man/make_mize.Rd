@@ -69,8 +69,8 @@ scaling before the first quasi-Newton update if it has positive curvature;
 L-BFGS applies it at every iteration with stored curvature history. Ignored
 otherwise.}
 
-\item{memory}{The number of updates to store if using the \code{L-BFGS}
-method. Ignored otherwise. Must be a positive integer.}
+\item{memory}{Number of curvature pairs to store for L-BFGS or its use as a
+CG or TN preconditioner. Must be a positive integer.}
 
 \item{cg_update}{Type of update to use for the \code{"CG"} method. For
 details see the "CG" subsection of the "Optimization Methods" section.
@@ -96,15 +96,14 @@ if \code{method = "TN"}, ignored otherwise.}
 
 \item{nest_q}{NAG momentum parameter. Must take a value between 0 (largest
 momentum) and 1 (zero momentum, giving steepest descent). Ignored unless
-the \code{method} is \code{"NAG"} and \code{nest_convex_approx} is \code{FALSE}.}
+using the exact \code{"nsconvex"} schedule.}
 
 \item{nest_convex_approx}{If \code{TRUE}, then use an approximation due to
 Sutskever for calculating the momentum parameter in the NAG method. Only
-applies if \code{method} is \code{"NAG"}.}
+applies with the \code{"nsconvex"} schedule.}
 
 \item{nest_burn_in}{Number of iterations to wait before using a non-zero
-momentum. Only applies if using the \code{"NAG"} method or setting the
-\code{momentum_type} to "Nesterov".}
+momentum with the \code{"nsconvex"} schedule.}
 
 \item{step_up}{Value by which to increase the step size for the \code{"bold"}
 step size method or the \code{"DBD"} method.}
@@ -134,14 +133,11 @@ searches. Should be a value between \code{c1} and 1.}
 \item{step0}{Initial value for the line search on the first step. See
 'Details' of \code{\link[=mize]{mize()}}.}
 
-\item{step_next_init}{For Wolfe-type line searches only, how to initialize
-the line search on iterations after the first. See 'Details' of
-\code{\link[=mize]{mize()}}.}
+\item{step_next_init}{Initial step for subsequent Wolfe or backtracking
+searches. See \code{\link[=mize]{mize()}} for the available rules.}
 
-\item{try_newton_step}{For Wolfe-type line searches only, try the line step
-value of 1 as the initial step size whenever \code{step_next_init} suggests
-a step size > 1. Defaults to \code{TRUE} for quasi-Newton methods such as
-BFGS and L-BFGS, \code{FALSE} otherwise.}
+\item{try_newton_step}{Adjust calculated initial steps toward a unit step.
+See the line search defaults in \code{\link[=mize]{mize()}}.}
 
 \item{ls_max_fn}{Maximum number of function evaluations allowed during a line
 search.}
@@ -187,15 +183,15 @@ condition in Wolfe line search. See the 'Line Search' section of
 \item{mom_switch_iter}{For \code{mom_schedule} \code{"switch"} only, the
 iteration when \code{mom_init} is changed to \code{mom_final}.}
 
-\item{mom_linear_weight}{If \code{TRUE}, the gradient contribution to the
-update is weighted using momentum contribution.}
+\item{mom_linear_weight}{Multiply the gradient step by one minus the
+current momentum coefficient.}
 
-\item{use_init_mom}{If \code{TRUE}, then the momentum coefficient on the
-first iteration is non-zero. Otherwise, it's zero. Only applies if using a
-momentum schedule.}
+\item{use_init_mom}{Use the scheduled coefficient on the first step and
+after a restart instead of forcing it to zero. The exact NAG schedule
+determines its own starting coefficient.}
 
-\item{restart}{Momentum restart type. Can be one of "fn" or "gr". See
-'Details' of \code{\link[=mize]{mize()}}.}
+\item{restart}{Momentum restart rule, one of \code{"none"}, \code{"fn"}, \code{"gr"}, or
+\code{"speed"}. Requires an active momentum schedule for a restart.}
 
 \item{restart_wait}{Number of iterations to wait between restarts. Ignored if
 \code{restart} is \code{NULL}.}

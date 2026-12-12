@@ -245,6 +245,7 @@ make_schmidt_armijo_search <- function(
   step_down = NULL,
   max_evaluations = Inf
 ) {
+  force(armijo_constant)
   fixed_reduction_factor <- step_down
   evaluates_gradient <- is.null(fixed_reduction_factor)
 
@@ -330,6 +331,15 @@ run_schmidt_armijo_search <- function(
       trial_alpha,
       calc_gradient = evaluates_gradient
     )
+    if (isTRUE(trial_point$projection_failed)) {
+      # Shrink overflowed projections before considering Armijo conditions.
+      trial_alpha <- trial_alpha / 2
+      if (trial_alpha == 0) {
+        termination_reason <- "rounding_stagnation"
+        break
+      }
+      next
+    }
     function_evaluations <- function_evaluations + 1L
     if (evaluates_gradient) {
       gradient_evaluations <- gradient_evaluations + 1L
@@ -373,10 +383,14 @@ run_schmidt_armijo_search <- function(
       trial_point = trial_point,
       fixed_reduction_factor = fixed_reduction_factor
     )
-    next_trial_alpha <- safeguard_schmidt_armijo_alpha(
-      proposed_alpha,
-      previous_alpha = trial_alpha
-    )
+    next_trial_alpha <- if (is.null(fixed_reduction_factor)) {
+      safeguard_schmidt_armijo_alpha(
+        proposed_alpha,
+        previous_alpha = trial_alpha
+      )
+    } else {
+      proposed_alpha
+    }
     if (
       !isTRUE(is.finite(next_trial_alpha)) ||
         !isTRUE(next_trial_alpha > 0) ||

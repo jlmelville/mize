@@ -11,15 +11,17 @@ cg_direction <- function(
   memory = 5,
   eps = .Machine$double.eps
 ) {
+  if (preconditioner == "l-bfgs") {
+    force(memory)
+  } else {
+    memory <- NULL
+  }
   cg <- make_direction(list(
     cg_update = cg_update,
     eps = eps,
     init = function(opt, stage, sub_stage, par, fg, iter) {
       if (preconditioner == "l-bfgs") {
-        res <- lbfgs_init(opt, stage, sub_stage, par, fg, iter)
-        res$sub_stage$memory <- memory
-        res$sub_stage$eps <- eps
-        sub_stage$preconditioner <- res$sub_stage
+        sub_stage$preconditioner <- lbfgs_history(memory)
       }
       sub_stage$value <- rep(0, length(par))
       sub_stage$pm_old <- rep(0, length(par))
@@ -44,9 +46,9 @@ cg_direction <- function(
           lbfgs <- sub_stage$preconditioner
           ym <- gm - opt$cache$gr_old
           sm <- opt$cache$update_old
-          lbfgs <- lbfgs_memory_update(lbfgs, ym, sm, lbfgs$eps)
+          lbfgs <- lbfgs_memory_update(lbfgs, ym, sm)
           precondition_fn <- function(rm) {
-            lbfgs_solve(rm, lbfgs, scale_inverse = TRUE, eps = lbfgs$eps)
+            lbfgs_solve(rm, lbfgs, scale_inverse = TRUE)
           }
           wm <- precondition_fn(gm)
           # p <- -Pg

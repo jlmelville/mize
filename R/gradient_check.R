@@ -11,7 +11,8 @@
 #' The finite-difference step for each coordinate is
 #' `abs_eps + rel_eps * pmax(abs(par), 1)`. Central differences are usually
 #' more accurate and use twice as many function evaluations as forward
-#' differences.
+#' differences. The denominator uses the actual distance between the
+#' representable probe coordinates after rounding.
 #' Each required perturbed coordinate must be finite and representably distinct
 #' from its original value. An unusable perturbation raises an error identifying
 #' the coordinate; the checker does not enlarge the requested step. Callback
@@ -30,7 +31,7 @@
 #'
 #' * `par`: Parameter vector checked.
 #' * `method`: Finite-difference method used.
-#' * `step`: Per-coordinate finite-difference steps.
+#' * `step`: Requested per-coordinate finite-difference steps.
 #' * `fn`: Function value at `par`.
 #' * `gr`: Gradient returned by `fg$gr(par)`.
 #' * `gr_fd`: Finite-difference gradient approximation.
@@ -205,9 +206,9 @@ mize_fd_gradient <- function(par, fn, f0, step, method, ...) {
     if (method == "central") {
       par_minus[i] <- par_minus[i] - step[i]
     }
+    span <- par_plus[i] - par_minus[i]
     if (
-      !is.finite(step[i]) ||
-        (method == "central" && !is.finite(2 * step[i])) ||
+      !is.finite(span) ||
         !is.finite(par_plus[i]) ||
         par_plus[i] == par[i] ||
         (method == "central" &&
@@ -230,9 +231,9 @@ mize_fd_gradient <- function(par, fn, f0, step, method, ...) {
         fn(par_minus, ...),
         paste0("fg$fn(par - step)[", i, "]")
       )
-      fd[i] <- (fplus - fminus) / (2 * step[i])
+      fd[i] <- (fplus - fminus) / span
     } else {
-      fd[i] <- (fplus - f0) / step[i]
+      fd[i] <- (fplus - f0) / span
     }
     if (!is.finite(fd[i])) {
       stop(

@@ -12,8 +12,7 @@ attr(require_validate_fn, "event") <- "during validation"
 attr(require_validate_fn, "depends") <- "fn_new fn_curr save_cache_on_failure"
 
 # Checks that the gradient is a descent direction
-# This relies on the gradient being calculated in the "classical" location
-# i.e. not using the implementation of Nesterov Acceleration
+# Both public momentum variants evaluate the gradient at the starting par.
 require_validate_gr <- function(opt, par, fg, iter, par0, update) {
   if (can_restart(opt, iter)) {
     opt$ok <- isTRUE(dot(get_gr_curr(opt, iter), update) < 0)
@@ -70,9 +69,8 @@ attr(require_update_fn_cache, "event") <- "after step"
 
 # Keep the old cached values around in the event of failure
 require_save_cache_on_failure <- function(opt, par, fg, iter, par0, update) {
-  # not safe to re-use gr_curr and fn_curr unless gradient calc is the first
-  # stage: Nesterov results in moving par via momentum before grad calc.
-  # Different result will occur after restart
+  # Reuse observations only if they describe the restored starting point.
+  # Both public momentum schemes run the gradient stage first.
   if (!opt$ok && opt$stages[[1]]$type == "gradient_descent") {
     cache <- opt$cache
     for (name in names(cache)) {

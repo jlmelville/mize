@@ -196,9 +196,9 @@ test_that("BFGS with More-Thuente LS and fixed initial alpha guess", {
     scale_hess = FALSE,
     grad_tol = 1e-5
   )
-  # Get to the same result as without step_next_init but more evaluations
-  expect_equal(res$nf, 21)
-  expect_equal(res$ng, 21)
+  # The SciPy initializer applies on the first iteration only.
+  expect_equal(res$nf, 19)
+  expect_equal(res$ng, 19)
   expect_equal(res$f, 3.53, tolerance = 1e-3)
   expect_equal(res$g2n, 24.98, tolerance = 1e-3)
   expect_equal(res$par, c(-0.785, 0.558), tolerance = 1e-3)
@@ -412,7 +412,7 @@ test_that("bold driver SD and classical momentum", {
   )
 
   expect_equal(res$nf, 12)
-  expect_equal(res$ng, 5) # extra grad eval needed to get data for best found
+  expect_equal(res$ng, 4) # the winning gradient is already available
   expect_equal(res$f, 4.38, tolerance = 1e-3)
   expect_equal(res$g2n, 23.21, tolerance = 1e-3)
   expect_equal(res$par, c(-1.006, 1.071), tolerance = 1e-3)
@@ -434,7 +434,7 @@ test_that("bold driver SD and nesterov momentum", {
   )
 
   expect_equal(res$nf, 13)
-  expect_equal(res$ng, 5)
+  expect_equal(res$ng, 4)
   expect_equal(res$f, 4.16, tolerance = 1e-3)
   expect_equal(res$g2n, 9.70, tolerance = 1e-3)
   expect_equal(res$par, c(-1.035, 1.058), tolerance = 1e-3)
@@ -691,8 +691,8 @@ test_that("max_fn with DBD", {
   expect_equal(res$terminate$what, "max_fn")
   expect_equal(res$terminate$val, 30)
   expect_equal(res$nf, 30)
-  expect_equal(res$ng, 30)
-  expect_equal(res$f, 4.133, tolerance = 1e-3)
+  expect_equal(res$ng, 29) # iteration zero uses one objective evaluation
+  expect_equal(res$f, 4.141, tolerance = 1e-3)
 })
 
 test_that("max_fg with DBD", {
@@ -701,7 +701,7 @@ test_that("max_fg with DBD", {
   expect_equal(res$terminate$val, 30)
   expect_equal(res$nf, 15)
   expect_equal(res$ng, 15)
-  expect_equal(res$f, 7.914, tolerance = 1e-3)
+  expect_equal(res$f, 8.71, tolerance = 1e-3)
 })
 
 test_that("local line-search exhaustion is not reported as convergence", {

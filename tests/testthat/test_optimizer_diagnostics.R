@@ -508,6 +508,23 @@ test_that("a no-step substage does not cancel a realized momentum transition", {
   expect_identical(final_progress$ls_outcome, "no_step")
   expect_equal(final_progress$alpha, 0)
   expect_equal(final_progress$step, 1.8)
+
+  par <- rep(sqrt(8), 2)
+  opt <- make_mize(
+    "MOM",
+    par = par,
+    fg = fg,
+    line_search = "Rasmussen",
+    step0 = 1 / sqrt(10),
+    mom_schedule = 0.9,
+    ls_max_fn = 1,
+    step_tol = 1e-8
+  )
+  first <- mize_step(opt, par, fg)
+  second <- mize_step(first$opt, first$par, fg)
+  info <- mize_step_summary(second$opt, second$par, fg)
+  expect_equal(info$step, 1.8)
+  expect_false(check_mize_convergence(info)$is_terminated)
   expect_identical(result$terminate$what, "max_iter")
   expect_identical(result$status, "budget_exhausted")
   expect_false(result$converged)

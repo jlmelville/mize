@@ -60,9 +60,10 @@ delta_bar_delta <- function(
     phi = phi,
     min_eps = min_eps,
     theta = theta,
-    epsilon = epsilon,
+    initial_epsilon = epsilon,
     use_momentum = use_momentum,
     init = function(opt, stage, sub_stage, par, fg, iter) {
+      sub_stage$epsilon <- sub_stage$initial_epsilon
       sub_stage$delta_bar_old <- rep(0, length(par))
       sub_stage$gamma_old <- rep(1, length(par))
       if (is.numeric(sub_stage$epsilon)) {
@@ -94,7 +95,7 @@ delta_bar_delta <- function(
         )
       }
 
-      if (use_momentum && !is.null(opt$cache$update_old)) {
+      if (sub_stage$use_momentum) {
         # previous update includes -eps*grad_old, so reverse sign
         delta_bar_old <- -opt$cache$update_old
       } else {
@@ -124,7 +125,7 @@ delta_bar_delta <- function(
         sub_stage$epsilon * gamma,
         min_val = sub_stage$min_eps
       )
-      if (!use_momentum || is.null(opt$cache$update_old)) {
+      if (!sub_stage$use_momentum) {
         theta <- sub_stage$theta
         sub_stage$delta_bar_old <- ((1 - theta) * delta) +
           (theta * delta_bar_old)
@@ -132,6 +133,7 @@ delta_bar_delta <- function(
       sub_stage$gamma_old <- gamma
       list(opt = opt, sub_stage = sub_stage)
     },
-    depends = c("gradient")
+    # Both momentum variants compare against the last complete update.
+    depends = c("gradient", if (use_momentum) "update_old")
   ))
 }

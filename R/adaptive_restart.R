@@ -12,8 +12,7 @@
 # direction (gradient-based validation), or by comparing function evaluation
 # before and after the step (function-based validation). Normally, the gradient
 # based validation is cheaper, because the gradient has to be calculated
-# anyway, but if using the momentum-version of NAG, this isn't available,
-# because the gradient is calculated at the wrong position. If using a
+# anyway, including at the extrapolated point for NAG. If using a
 # line search that calculates the function, then you probably get the function
 # based validation for free.
 #
@@ -26,8 +25,8 @@ adaptive_restart <- function(opt, validation_type, wait = 1) {
   if (!("momentum" %in% stage_names)) {
     stop("Adaptive restart is only applicable to optimizers which use momentum")
   }
-  if (stage_names[[2]] != "momentum" && validation_type == "gr") {
-    stop("Can't use gradient-based adaptive restart with Nesterov momentum")
+  if (!grad_is_first_stage(opt) && validation_type == "gr") {
+    stop("Gradient restart requires a gradient-first optimizer")
   }
   opt$restart_wait <- wait
   append_depends(

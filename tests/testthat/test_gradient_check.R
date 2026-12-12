@@ -202,3 +202,16 @@ test_that("gradient checking shares optimizer callback shape contracts", {
     "finite"
   )
 })
+
+test_that("finite differences divide by the representable span", {
+  fg <- list(fn = function(x) x, gr = function(x) 1)
+  for (method in c("forward", "central")) {
+    result <- check_mize_gradient(
+      fg,
+      1,
+      method = method,
+      rel_eps = 1.25 * .Machine$double.eps
+    )
+    expect_equal(result$gr_fd, 1, tolerance = 0)
+  }
+})

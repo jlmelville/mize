@@ -1,34 +1,34 @@
 # Nesterov Accelerated Gradient ------------------------------------------------
 
-# This is the actual Nesterov Accelerated Gradient scheme, rather than
-# the version discussed by Sutskever and popular in the deep learning community,
-# although that is also available in Mize.
-#
-# NAG can be considered to be an optimization consisting of:
-# 1. A steepest descent step;
-# 2. A pseudo-momentum step, using a specific schedule, depending on how
-#    convex the function being optimized is.
-# The pseudo-momentum step is:
-# mu * [v + (v_grad - v_grad_old)]
-# where v is the update vector, and v_grad and v_grad_old are the
-# gradient components of the current and previous update, respectively.
-# Overall, it replaces the gradient component of the previous velocity with the
-# gradient velocity of the current iteration.
+# par is the extrapolated point. Store the last complete displacement minus
+# its gradient contribution. With damping, the current gradient contributes
+# (1 - mu^2) * s overall, supplied by the gradient and correction stages.
 nesterov_momentum_direction <- function() {
   make_direction(list(
     name = "nesterov",
     init = function(opt, stage, sub_stage, par, fg, iter) {
       sub_stage$value <- rep(0, length(par))
       sub_stage$update <- rep(0, length(par))
-      list(sub_stage = sub_stage)
+      # This init handler replaces the default momentum direction hooks.
+      # DBD and speed restart also read the previous complete displacement.
+      opt$cache$update_old <- sub_stage$update
+      list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
-      grad_update <- opt$stages[["gradient_descent"]]$result
-      sub_stage$value <- grad_update + sub_stage$update
+      sub_stage$value <- sub_stage$update
+      if (is.null(opt$stages$momentum_correction)) {
+        sub_stage$value <- opt$stages$gradient_descent$result + sub_stage$value
+      }
       list(sub_stage = sub_stage)
     },
     after_step = function(opt, stage, sub_stage, par, fg, iter, par0, update) {
-      sub_stage$update <- update - opt$stages[["gradient_descent"]]$result
+      if (opt$ok) {
+        gradient_step <- opt$stages$gradient_descent$result
+        if (!is.null(opt$stages$momentum_correction)) {
+          gradient_step <- (1 - stage$step_size$value) * gradient_step
+        }
+        sub_stage$update <- update - gradient_step
+      }
       list(sub_stage = sub_stage)
     }
   ))

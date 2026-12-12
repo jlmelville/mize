@@ -314,6 +314,9 @@ make_line_evaluator <- function(
       stop("line evaluator budget exhausted")
     }
     line_point <- evaluate_line(alpha, calc_gradient = calc_gradient)
+    if (is.list(line_point) && isTRUE(line_point$projection_failed)) {
+      return(line_point)
+    }
     evaluation_count <<- evaluation_count + 1L
     validate_wolfe_trial_point(line_point)
   }
@@ -743,11 +746,8 @@ make_wolfe_line_search <- function(
   strong_curvature = TRUE,
   method_policy = list()
 ) {
-  evaluator <- make_line_evaluator(
-    function(alpha, calc_gradient = TRUE) NULL,
-    max_evaluations = 0
-  )
-  evaluator_state <- environment(evaluator)
+  force(method_policy)
+  force(core)
   condition_policy <- make_line_condition_policy(
     armijo_constant = armijo_constant,
     curvature_constant = curvature_constant,
@@ -771,11 +771,12 @@ make_wolfe_line_search <- function(
       remaining_gradient_evaluations,
       floor(remaining_combined_evaluations / 2)
     )
-    evaluator_state$evaluate_line <- evaluate_line
-    evaluator_state$max_evaluations <- evaluation_limit
-    evaluator_state$initial_point <- initial_point
-    evaluator_state$evaluation_count <- 0L
-    evaluator_state$best_decreasing_point <- NULL
+    # Trial state and the user's objective live only for this search.
+    evaluator <- make_line_evaluator(
+      evaluate_line,
+      initial_point,
+      evaluation_limit
+    )
     initialize_line_evaluator_parameter_witness(
       evaluator,
       initial_point,

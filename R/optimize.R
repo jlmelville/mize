@@ -86,218 +86,92 @@ opt_loop <- function(
   }
 
   progress <- if (store_progress) make_progress() else NULL
-  step_info <- NULL
-  last_reported_iter <- NULL
-
-  if (verbose || store_progress) {
-    step_info <- mize_step_summary(opt, par, fg)
-    opt <- step_info$opt
-    opt <- check_mize_summary_observations(step_info)
-    if (store_progress) {
-      progress$add(step_info)
-    }
-    if (verbose) {
-      opt_report(step_info, print_time = TRUE, print_par = FALSE)
-      last_reported_iter <- opt$iter
-    }
-  }
-
-  best_crit <- NULL
-  best_fn <- Inf
-  best_grn <- Inf
-  best_par <- NULL
-  if (has_fn_curr(opt, opt$iter + 1)) {
-    best_crit <- "fn"
-    best_fn <- opt$cache$fn_curr
-    best_par <- par
-  } else if (has_gr_curr(opt, opt$iter + 1)) {
-    best_crit <- "gr"
-    best_grn <- norm_inf(opt$cache$gr_curr)
-    best_par <- par
-  }
-
+  best <- NULL
+  par0 <- NULL
   iter <- 0
-  par0 <- par
-  if (max_iter > 0 && is.null(opt$terminate)) {
-    for (iter in 1:max_iter) {
+  repeat {
+    if (iter > 0) {
       if (invalidate_cache) {
         opt <- opt_clear_cache(opt)
       }
-
       par0 <- par
-
-      step_res <- mize_step(opt, par, fg)
-      opt <- step_res$opt
-      par <- step_res$par
+      step <- mize_step(opt, par, fg)
+      par <- step$par
+      opt <- step$opt
       if (is.null(opt$terminate)) {
         opt <- terminate_on_budget(opt)
       }
+    }
 
-      line_search_selected_no_step <- identical(
-        opt$stages[["gradient_descent"]]$step_size$ls_outcome,
-        "no_step"
+    # Always finish the actual transition, including a partial check interval.
+    # A failed gradient sub-step can still be followed by momentum.
+    final <- iter == max_iter || opt$is_terminated
+    due <- !is.null(check_conv_every) &&
+      (final || iter %% check_conv_every == 0)
+    no_step <- identical(
+      opt$stages[["gradient_descent"]]$step_size$ls_outcome,
+      "no_step"
+    )
+    info <- NULL
+    if (due || final || no_step) {
+      info <- mize_step_summary(
+        opt,
+        par,
+        fg,
+        par0,
+        calc_fn = if (final) TRUE else NULL,
+        calc_gr = if (
+          final &&
+            identical(best$criterion, "gr") &&
+            !has_gr_curr(opt, opt$iter + 1)
+        ) {
+          TRUE
+        } else {
+          NULL
+        }
       )
-
+      opt <- info$opt
       if (
-        !is.null(opt$terminate) &&
-          !(opt$terminate$what %in% c("max_fn", "max_gr", "max_fg"))
+        is.null(opt$terminate) ||
+          opt$terminate$what %in% c("max_fn", "max_gr", "max_fg")
       ) {
-        break
+        opt <- classify_transition(
+          info,
+          check_tolerances = due && iter > 0,
+          check_gradient = due || final
+        )
       }
-
-      # Check termination conditions. A failed line search is checked
-      # immediately, independently of the ordinary convergence cadence.
-      convergence_check_due <-
-        !is.null(check_conv_every) && iter %% check_conv_every == 0
-      if (line_search_selected_no_step || convergence_check_due) {
-        step_info <- mize_step_summary(opt, par, fg, par0)
-        opt <- step_info$opt
-        opt <- terminate_on_budget(opt)
-        step_info$opt <- opt
-
-        if (convergence_check_due) {
-          opt <- check_mize_convergence(step_info)
-        } else if (is.null(opt$terminate)) {
-          line_search_termination <- line_search_no_step_termination(step_info)
-          if (!is.null(line_search_termination)) {
-            opt <- set_mize_termination(opt, line_search_termination)
-          }
-        }
-
-        if (store_progress && iter %% log_every == 0) {
-          progress$add(step_info)
-        }
-        if (verbose && iter %% log_every == 0) {
-          opt_report(step_info, print_time = TRUE, print_par = FALSE)
-          last_reported_iter <- iter
+      if (!final && opt$is_terminated && is.null(info$f)) {
+        # A gradient or step tolerance can end a run that never needed f.
+        # Observe the terminal point before logging or selecting a winner.
+        info <- mize_step_summary(opt, par, fg, par0, calc_fn = TRUE)
+        opt <- info$opt
+        if (isTRUE(opt$converged) && !is.null(info$f) && !is.finite(info$f)) {
+          opt <- set_mize_termination(opt, list(what = "fn_inf", val = info$f))
         }
       }
+      if (iter == 0) info$step <- 0
+    }
 
-      # might not have worked out which criterion to use on iteration 0
-      if (has_fn_curr(opt, iter + 1)) {
-        if (is.null(best_crit)) {
-          best_crit <- "fn"
-        }
-        if (
-          identical(best_crit, "fn") &&
-            isTRUE(opt$cache$fn_curr < best_fn)
-        ) {
-          best_fn <- opt$cache$fn_curr
-          best_par <- par
-        }
-      } else if (has_gr_curr(opt, iter + 1)) {
-        if (is.null(best_crit)) {
-          best_crit <- "gr"
-        }
-        current_grn <- norm_inf(opt$cache$gr_curr)
-        if (
-          identical(best_crit, "gr") &&
-            isTRUE(current_grn < best_grn)
-        ) {
-          best_grn <- current_grn
-          best_par <- par
-        }
+    best <- update_best(best, opt, par, iter, info, final)
+    # A gradient requested solely for ranking must not add unrequested norms.
+    if (final && identical(best$criterion, "gr")) {
+      if (is.null(opt$convergence$grad_tol)) {
+        info$g2n <- NULL
       }
-
-      if (!is.null(opt$terminate)) {
-        break
+      if (is.null(opt$convergence$ginf_tol)) info$ginfn <- NULL
+    }
+    final <- iter == max_iter || opt$is_terminated
+    if ((verbose || store_progress) && (final || iter %% log_every == 0)) {
+      if (store_progress) {
+        progress$add(info)
       }
+      if (verbose) opt_report(info, print_time = TRUE)
     }
-  }
-
-  last_par <- par
-  last_f <- NULL
-  if (
-    !is.null(step_info) &&
-      !is.null(step_info$iter) &&
-      step_info$iter == iter &&
-      !is.null(step_info$f)
-  ) {
-    last_f <- step_info$f
-  } else if (has_fn_curr(opt, iter + 1)) {
-    last_f <- opt$cache$fn_curr
-  }
-
-  restored_best <- FALSE
-
-  current_is_best <- FALSE
-  if (identical(best_crit, "fn")) {
-    if (has_fn_curr(opt, opt$iter + 1)) {
-      current_fn <- opt$cache$fn_curr
-    } else {
-      step_info <- mize_step_summary(opt, par, fg, par0, calc_fn = TRUE)
-      opt <- step_info$opt
-      current_fn <- step_info$f
-      last_f <- current_fn
+    if (final) {
+      break
     }
-    if (isTRUE(current_fn < best_fn)) {
-      best_fn <- current_fn
-      best_par <- par
-    }
-    current_is_best <- isTRUE(best_fn == current_fn)
-  } else if (identical(best_crit, "gr")) {
-    if (has_gr_curr(opt, opt$iter + 1)) {
-      current_grn <- norm_inf(opt$cache$gr_curr)
-    } else {
-      step_info <- mize_step_summary(opt, par, fg, par0, calc_gr = TRUE)
-      opt <- step_info$opt
-      current_grn <- step_info$ginfn
-      if (!is.null(step_info$f)) {
-        last_f <- step_info$f
-      }
-    }
-    if (isTRUE(current_grn < best_grn)) {
-      best_grn <- current_grn
-      best_par <- par
-    }
-    current_is_best <- isTRUE(best_grn == current_grn)
-  }
-
-  # If we were keeping track of the best result and that's not currently par:
-  if (
-    !is.null(best_par) &&
-      !current_is_best
-  ) {
-    restored_best <- TRUE
-    par <- best_par
-    opt <- opt_clear_cache(opt)
-    if (best_crit == "fn" || is.finite(best_fn)) {
-      opt <- set_fn_curr(opt, best_fn, iter + 1)
-    }
-    # recalculate result for this iteration
-    step_info <- mize_step_summary(opt, par, fg, par0)
-    opt <- step_info$opt
-    if (verbose) {
-      message("Returning best result found")
-    }
-  }
-
-  if (is.null(step_info) || step_info$iter != iter || is.null(step_info$f)) {
-    # Calculate the return value only when its budget remains.
-    step_info <- mize_step_summary(opt, par, fg, par0, calc_fn = TRUE)
-    opt <- step_info$opt
-  }
-  if (!restored_best) {
-    last_f <- step_info$f
-  } else if (is.null(last_f)) {
-    last_f <- NA_real_
-  }
-  if (verbose && !identical(last_reported_iter, iter)) {
-    opt_report(step_info, print_time = TRUE, print_par = FALSE)
-  }
-  if (store_progress && !progress$has_iteration(iter)) {
-    progress$add(step_info)
-  }
-
-  if (store_progress) {
-    step_info$progress <- progress$finish()
-  }
-
-  step_info$opt <- opt
-  if (is.null(opt$terminate) && !is.null(check_conv_every)) {
-    opt <- check_mize_convergence(step_info)
-  } else if (is.null(opt$terminate)) {
-    opt <- check_mize_summary_observations(step_info)
+    iter <- iter + 1
   }
 
   if (is.null(opt$terminate)) {
@@ -305,25 +179,85 @@ opt_loop <- function(
       opt,
       list(what = "max_iter", val = opt$convergence$max_iter)
     )
-  } else {
-    opt <- set_mize_termination(opt, opt$terminate)
   }
-  termination_summary <- mize_termination_summary(opt$terminate)
-  step_info$terminate <- opt$terminate
-  step_info$converged <- termination_summary$converged
-  step_info$status <- termination_summary$status
-  step_info$message <- termination_summary$message
-  step_info$par <- par
-  step_info$best_par <- par
-  step_info$best_f <- step_info$f
-  step_info$last_par <- last_par
-  step_info$last_f <- last_f
-  if (ret_opt) {
-    step_info$opt <- opt
-  } else {
-    step_info["opt"] <- NULL
+
+  # Only point-specific diagnostics change when returning an earlier iterate.
+  info$last_par <- par
+  info$last_f <- info$f
+  info$best_iter <- iter
+  info$best_criterion <- if (is.null(best)) NA_character_ else best$criterion
+  if (!is.null(best) && best$iter != iter) {
+    if (verbose) {
+      message("Returning best result found")
+    }
+    par <- best$par
+    info$best_iter <- best$iter
+    if (is.null(info$last_f)) {
+      info$last_f <- NA_real_
+    }
+    opt <- opt_clear_cache(opt)
+    if (!is.null(best$f)) {
+      opt <- set_fn_curr(opt, best$f, opt$iter + 1)
+    }
+    if (!is.null(best$g)) {
+      opt <- set_gr_curr(opt, best$g, opt$iter + 1)
+    }
+    # A remaining budget may allow a missing return value to be filled in.
+    # Never reclassify the transition using observations at a restored point.
+    result <- mize_step_summary(opt, par, fg, calc_fn = TRUE)
+    opt$counts <- result$opt$counts
+    opt$cache <- result$opt$cache
+    for (field in c("f", "g2n", "ginfn", "nf", "ng")) {
+      info[[field]] <- result[[field]]
+    }
   }
-  Filter(Negate(is.null), step_info)
+  info$par <- info$best_par <- par
+  info$best_f <- info$f
+  info$terminate <- opt$terminate
+  info$converged <- opt$converged
+  info$status <- opt$status
+  info$message <- opt$message
+  if (store_progress) {
+    info$progress <- progress$finish()
+  }
+  info$opt <- if (ret_opt) opt else NULL
+  info
+}
+
+# Compare like with like. The first available criterion fixes the ranking
+# for the run. Retain only the winning point and its known observations.
+update_best <- function(best, opt, par, iter, info, final) {
+  f <- if (has_fn_curr(opt, opt$iter + 1)) opt$cache$fn_curr
+  g <- if (has_gr_curr(opt, opt$iter + 1)) opt$cache$gr_curr
+  if (final && !is.null(best) && is.null(f)) {
+    f <- info$f
+  }
+  if ((!is.null(f) && !is.finite(f)) || any(!is.finite(g))) {
+    return(best)
+  }
+  criterion <- best$criterion
+  if (is.null(criterion)) {
+    criterion <- if (!is.null(f)) "fn" else "gr"
+  }
+  value <- if (criterion == "fn") {
+    f
+  } else if (!is.null(g)) {
+    norm_inf(g)
+  }
+  if (final && criterion == "gr" && is.null(value)) {
+    value <- info$ginfn
+  }
+  if (is.null(value) || (!is.null(best) && value > best$value)) {
+    return(best)
+  }
+  list(
+    par = par,
+    f = f,
+    g = g,
+    iter = iter,
+    criterion = criterion,
+    value = value
+  )
 }
 
 # Clears the cache. Results should be identical whether a cache is used or not.
@@ -422,9 +356,6 @@ make_progress <- function() {
       rows[[used]] <<- step_info[new_names]
       iterations[used] <<- step_info$iter
       invisible(NULL)
-    },
-    has_iteration = function(iter) {
-      iter %in% iterations[seq_len(used)]
     },
     finish = function() {
       if (used == 0L) {

@@ -17,7 +17,9 @@ of \code{\link[=mize_step]{mize_step()}}.}
 \code{\link[=mize]{mize()}}.}
 
 \item{par_old}{(Optional). Vector of parameters at the end of the previous
-iteration. Used to calculate step size.}
+iteration. Supply this to measure the step for \code{step_tol}. Without it,
+the displacement is omitted unless \code{\link[=mize_step]{mize_step()}} recorded it to classify
+a line search that selected no step.}
 
 \item{calc_fn}{(Optional). If \code{TRUE}, force calculation of function if
 not already cached in \code{opt}, even if it would not be needed for
@@ -42,7 +44,7 @@ counts).
 \item \code{nh}: Number of accepted Hessian callback evaluations so far.
 \item \code{nhi}: Number of accepted inverse-Hessian callback evaluations so far.
 \item \code{step}: Size of the step between \code{par_old} and \code{par},
-if \code{par_old} is provided.
+when known. An unmeasured displacement cannot satisfy \code{step_tol}.
 \item \code{alpha}: Step length selected for the completed gradient descent sub-step.
 Zero means that sub-step selected no movement; a later momentum stage can
 still produce a nonzero complete \code{step}. Before the first step, this is the

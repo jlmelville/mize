@@ -42,6 +42,7 @@ bold_driver <- function(
   max_step_size = NULL,
   max_fn = Inf
 ) {
+  force(max_fn)
   make_step_size(list(
     name = "bold_driver",
     init = function(opt, stage, sub_stage, par, fg, iter) {
@@ -53,6 +54,7 @@ bold_driver <- function(
       }
       sub_stage$value <- sub_stage$init_value
       sub_stage$completed_value <- NULL
+      sub_stage <- clear_search_diagnostics(sub_stage)
       list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
@@ -116,6 +118,15 @@ bold_driver <- function(
         if (line_parameters_have_same_values(para, par)) {
           termination_reason <- "rounding_stagnation"
           break
+        }
+        if (any(!is.finite(para))) {
+          alpha_new <- max(alpha / 2, sub_stage$min_value)
+          if (!isTRUE(alpha_new < alpha)) {
+            termination_reason <- "nonfinite_trial"
+            break
+          }
+          alpha <- alpha_new
+          next
         }
         if (
           !is.null(previous_parameters) &&
@@ -233,4 +244,14 @@ max_fn_per_ls <- function(opt, max_ls_fn = Inf) {
     )
   }
   max_fn
+}
+
+clear_search_diagnostics <- function(sub_stage) {
+  sub_stage$alpha_init <- NULL
+  sub_stage$slope_init <- NULL
+  sub_stage$ls_reason <- NULL
+  sub_stage$ls_outcome <- NULL
+  sub_stage$ls_nf <- NULL
+  sub_stage$ls_ng <- NULL
+  sub_stage
 }

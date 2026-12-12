@@ -366,3 +366,27 @@ test_that("Schmidt Armijo stops when safeguarded alpha cannot contract", {
     expect_identical(result$outcome, "no_step")
   }
 })
+
+test_that("a fixed contraction is independent of interpolation safeguards", {
+  seen <- numeric()
+  fg <- list(
+    fn = function(x) {
+      seen <<- c(seen, x)
+      x^2 / 2
+    },
+    gr = function(x) x
+  )
+  z <- mize(
+    1,
+    fg,
+    method = "SD",
+    line_search = "backtracking",
+    step0 = 3,
+    step_down = 0.9,
+    step_next_init = 0.5,
+    max_iter = 2,
+    store_progress = TRUE
+  )
+  expect_equal(z$progress$alpha_init[-1], c(3, 0.5))
+  expect_equal(seen[1:3], c(1, -2, -1.7))
+})

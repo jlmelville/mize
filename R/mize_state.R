@@ -235,6 +235,17 @@ mize_step <- function(opt, par, fg) {
     opt <- set_gr_curr(opt, starting_gradient, iter + 1)
   }
 
+  # A no-step search only fails if the entire update (including momentum)
+  # left the parameters unchanged. Preserve that evidence without par_old.
+  opt$no_step_displacement <- if (
+    identical(
+      opt$stages[["gradient_descent"]]$step_size$ls_outcome,
+      "no_step"
+    )
+  ) {
+    norm2(par - par0)
+  }
+
   res <- list(
     opt = opt,
     par = par,
@@ -397,6 +408,9 @@ mize_init <- function(
   opt$message <- NULL
   opt$ok <- NULL
   opt$restart_at <- NULL
+  opt$no_step_displacement <- NULL
+  opt$cache$update_old <- NULL
+  opt$cache$gr_old <- NULL
 
   if (is.null(opt$convergence)) {
     opt$convergence <- list()
