@@ -86,8 +86,7 @@ run_rasmussen_cg_oracle <- function(objective) {
           initial_step_length = "r",
           max_alpha_mult = 10
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   optimizer$count_res_fg <- FALSE

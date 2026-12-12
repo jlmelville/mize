@@ -10,9 +10,8 @@ momentum_direction <- function(normalize = FALSE) {
       if (sub_stage$normalize) {
         sub_stage$value <- normalize(sub_stage$value)
       }
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     },
-    depends = c("update_old"),
     normalize = normalize
   ))
 }
@@ -41,7 +40,7 @@ make_momentum_step <- function(
     init = function(opt, stage, sub_stage, par, fg, iter) {
       sub_stage$value <- 0
       sub_stage$t <- 1
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
       if (!use_init_mom && sub_stage$t <= 1) {
@@ -62,14 +61,14 @@ make_momentum_step <- function(
             max = sub_stage$max_value
           )
       }
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     },
-    after_step = function(opt, stage, sub_stage, par, fg, iter, par0, update) {
-      if (opt$ok) {
+    finish = function(sub_stage, step, stage) {
+      if (step$state == "accepted") {
         sub_stage$t <- sub_stage$t + 1
       }
 
-      list(sub_stage = sub_stage)
+      sub_stage
     },
     mu_fn = mu_fn,
     min_value = min_momentum,
@@ -171,7 +170,7 @@ momentum_correction_direction <- function() {
       grad_stage <- opt$stages[["gradient_descent"]]
       sub_stage$value <- -grad_stage$direction$value
 
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     }
   ))
 }
@@ -191,26 +190,7 @@ momentum_correction_step <- function() {
         mom_step <- mom_step^2
       }
       sub_stage$value <- grad_step * mom_step
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     }
   ))
 }
-
-# Momentum Dependencies ------------------------------------------------------------
-
-# Save this update for use in the next step
-require_update_old <- function(opt, par, fg, iter, par0, update) {
-  opt$cache$update_old <- update
-  opt
-}
-attr(require_update_old, "event") <- "after step"
-attr(require_update_old, "name") <- "update_old"
-attr(require_update_old, "depends") <- "update_old_init"
-
-# Initialize the old update vector
-require_update_old_init <- function(opt, stage, sub_stage, par, fg, iter) {
-  opt$cache$update_old <- rep(0, length(par))
-  list(opt = opt)
-}
-attr(require_update_old_init, "event") <- "init momentum direction"
-attr(require_update_old_init, "name") <- "update_old_init"

@@ -469,25 +469,7 @@ line_search <- function(
       }
 
       list(opt = opt, sub_stage = sub_stage)
-    },
-    after_step = function(opt, stage, sub_stage, par, fg, iter, par0, update) {
-      if (opt$ok && is_last_stage(opt, stage) && has_fn_new(opt, iter)) {
-        opt <- set_fn_curr(opt, opt$cache$fn_new, iter + 1)
-      }
-
-      # Armijo LS does not necessarily calculate gradients
-      if (
-        opt$ok &&
-          is_single_stage(opt) &&
-          (is.null(sub_stage$gradient_is_current) ||
-            sub_stage$gradient_is_current)
-      ) {
-        opt <- set_gr_curr(opt, sub_stage$gradient, iter + 1)
-      }
-
-      list(opt = opt)
-    },
-    depends = c("gradient")
+    }
   ))
 }
 

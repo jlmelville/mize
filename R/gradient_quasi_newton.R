@@ -129,9 +129,6 @@ bfgs_direction <- function(scale_inverse = FALSE) {
         sub_stage$hm <- diag(1, n)
       }
 
-      opt$cache$gr_curr <- NULL
-      opt$cache$gr_old <- NULL
-
       list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
@@ -158,9 +155,9 @@ bfgs_direction <- function(scale_inverse = FALSE) {
       }
 
       sub_stage$value <- pm
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     },
-    depends = c("gradient_old", "update_old")
+    uses_history = TRUE
   ))
 }
 
@@ -257,9 +254,6 @@ sr1_direction <- function(
         sub_stage$hm <- diag(1, n)
       }
 
-      opt$cache$gr_curr <- NULL
-      opt$cache$gr_old <- NULL
-
       list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
@@ -312,24 +306,21 @@ sr1_direction <- function(
       }
 
       sub_stage$value <- pm
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     },
-    depends = c("gradient_old", "update_old")
+    uses_history = TRUE
   ))
 }
 
 # L-BFGS ------------------------------------------------------------------
 
 # CG and TN need only the curvature pairs and memory limit. The enclosing
-# direction owns its own hooks, previous gradient and accepted update.
+# direction can manage its own history independently of the step rule.
 lbfgs_history <- function(memory) {
   list(memory = memory, rhos = NULL, sms = NULL, yms = NULL)
 }
 
 lbfgs_init <- function(opt, stage, sub_stage, par, fg, iter) {
-  opt$cache$gr_curr <- NULL
-  opt$cache$gr_old <- NULL
-
   n <- length(par)
   sub_stage$value <- rep(0, n)
 
@@ -517,6 +508,6 @@ lbfgs_direction <- function(
       sub_stage$value <- pm
       list(opt = opt, sub_stage = sub_stage)
     },
-    depends = c("gradient_old", "update_old")
+    uses_history = TRUE
   ))
 }

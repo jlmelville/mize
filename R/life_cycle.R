@@ -1,349 +1,423 @@
-# Life Cycle ------------------------------------------------------
-# Maintainer state contract:
-# - make_mize() constructs stages. mize_init() registers hooks, resets
-#   iteration state and caches, then runs initialization hooks. Lifetime
-#   callback counts persist across reinitialization.
-# - mize_step() runs before-step hooks, then each stage's before/during/after
-#   hooks in order. A stage calculates its direction before its step size.
-#   Eager updates let later stages observe preceding parameter changes.
-# - Hooks return opt, stage, or sub_stage components; dispatchers merge these
-#   back into the optimizer. Cache values are usable only with their matching
-#   iteration markers. Termination short-circuits further lifecycle hooks.
-# - Validation accepts or rolls back the complete update before after-step
-#   hooks prepare recurrence history and proposals for the next iteration.
-#   A zero gradient sub-step can coexist with a realized momentum update.
-# - mize_step_summary() runs after this transition. Bold Driver's step_size$value
-#   then holds the next proposal; completed_value preserves the selected alpha
-#   (zero if no step was selected). Summary alpha describes that sub-step, while
-#   summary step measures the complete parameter displacement. Keep diagnostics
-#   about completed work separate from fields mutated to prepare future work.
-# - Summary calls may evaluate callbacks and update caches/counters. Stateful
-#   callers must retain summary$opt before checking convergence or stepping again.
+# Optimizer state machine --------------------------------------------------
+#
+# Persistent state is derived from is_initialized and is_terminated.
+#   mize_init()         any -> ready or terminated (lifetime budget)
+#   mize_step()       ready -> ready or terminated
+#                terminated -> terminated (no callbacks)
+#   summary / check   ready -> ready or terminated
+#
+# Each attempted step also has a local state. These are the only edges.
+#   propose_step()     ready -> proposed | stopped
+#   decide_step()   proposed -> accepted | restarted | stopped
+#   finish_step()   accepted -> ready at candidate
+#                  restarted -> ready at start, momentum reset
+#                    stopped -> terminated at start, no recurrence work
+#
+# See tests/testthat/test_lifecycle.R for a direction with its own modes.
+# A method can change its private state without adding edges to this graph.
 
-# Calls all hooks registered with the phase firing this event
-life_cycle_hook <- function(phase, advice_type, opt, par, fg, iter, ...) {
-  if (!is.null(opt$terminate)) {
-    return(opt)
-  }
-
-  handler <- life_cycle_handler(phase, advice_type, opt)
-  if (is.null(handler)) {
-    opt <- default_handler(phase, advice_type, opt, par, fg, iter, ...)
-  } else {
-    opt <- handler(opt, par, fg, iter, ...)
-  }
-  opt
-}
-
-# Look for a handler function that will deal with this event
-life_cycle_handler <- function(phase, advice_type, opt) {
-  handlers <- opt$handlers
-  if (is.null(handlers)) {
-    return(NULL)
-  }
-  handlers <- handlers[[phase]]
-  if (is.null(handlers)) {
-    return(NULL)
-  }
-  handlers[[advice_type]]
-}
-
-# A default function to handle an event by just iterating over ever function
-# that was registered and invoke them in turn
-default_handler <- function(phase, advice_type, opt, par, fg, iter, ...) {
-  hooks <- opt$hooks
-  if (is.null(hooks)) {
-    return(opt)
-  }
-  hooks <- hooks[[phase]]
-  if (is.null(hooks)) {
-    return(opt)
-  }
-  hooks <- hooks[[advice_type]]
-  if (is.null(hooks)) {
-    return(opt)
-  }
-
-  for (name in names(hooks)) {
-    if (!is.null(opt$terminate)) {
-      break
-    }
-    hook <- hooks[[name]]
-    opt <- hook(opt, par, fg, iter, ...)
-  }
-  opt
-}
-
-# registers all hook functions:
-register_hooks <- function(opt) {
-  # Optimizer hook
-
-  for (name in names(opt)) {
-    if (!is.null(attr(opt[[name]], "event"))) {
-      opt <- register_hook(opt, opt[[name]])
-    }
-  }
-  if (!is.null(opt$depends)) {
-    opt <- depends_to_hooks(opt, opt)
-  }
-
-  # Stage hook
-  for (i in 1:length(opt$stages)) {
-    stage <- opt$stages[[i]]
-    for (stage_prop_name in names(stage)) {
-      stage_prop <- stage[[stage_prop_name]]
-      if (!is.null(attr(stage_prop, "event"))) {
-        opt <- register_hook(opt, stage_prop, stage$type)
-      }
-    }
-
-    if (!is.null(stage$depends)) {
-      opt <- depends_to_hooks(opt, stage)
-    }
-
-    # Sub stage hooks
-    for (sub_stage_type in c("direction", "step_size")) {
-      sub_stage <- stage[[sub_stage_type]]
-      for (sub_stage_prop_name in names(sub_stage)) {
-        sub_stage_prop <- sub_stage[[sub_stage_prop_name]]
-        if (!is.null(attr(sub_stage_prop, "event"))) {
-          opt <- register_hook(
-            opt,
-            sub_stage[[sub_stage_prop_name]],
-            stage$type,
-            sub_stage_type
-          )
-        }
-      }
-
-      if (!is.null(sub_stage$depends)) {
-        opt <- depends_to_hooks(opt, sub_stage)
-      }
-    }
-  }
-  opt
-}
-
-# An event is something like "before step"
-# Borrowing terminology from Aspect Oriented Programming:
-# The first part is the "advice type": before, after.
-# The second part is the "join point": the life cycle function that is going
-#  to fire.
-register_hook <- function(opt, hook, stage_type = NULL, sub_stage_type = NULL) {
-  name <- attr(hook, "name")
-  if (is.null(name)) {
-    stop("No 'name' attribute for function")
-  }
-  if (!is.null(sub_stage_type) && name != "handler") {
-    # Deambiguate the specific sub stage function by adding stage type
-    # e.g. could choose bold driver for both gradient descent and momentum
-    name <- paste0(stage_type, " ", name)
-  }
-
-  event <- attr(hook, "event")
-  if (is.null(event)) {
-    stop("hook function ", name, " no 'event' attribute")
-  }
-
-  event_tok <- strsplit(event, "\\s+")[[1]]
-
-  advice_type <- event_tok[1]
-  join_point <- event_tok[2]
-  if (
-    join_point == "stage" ||
-      join_point == "gradient_descent" ||
-      join_point == "momentum" && is.null(stage_type)
-  ) {
-    stage_type <- join_point
-  }
-
-  # Functions defined outside of the stage/sub stage constructors can
-  # define events completely e.g. "init momentum step_size"
-  # but functions defined inside a sub stage don't know the stage
-  # that they are defind for and only define e.g. "init step_size"
-  # For the free functions, temporarily redefine the join point to just be e.g.
-  # "step_size"
-  if (length(event_tok) == 3) {
-    stage_type <- event_tok[2]
-    sub_stage_type <- event_tok[3]
-    join_point <- sub_stage_type
-  }
-
-  if (!is.null(sub_stage_type)) {
-    if (is.null(stage_type)) {
-      stop("sub stage type '", sub_stage_type, "' but stage type is NULL")
-    }
-    if (join_point == "direction" || join_point == "step_size") {
-      join_point <- paste0(stage_type, " ", join_point)
-    }
-    hook <- wrap_sub_stage_hook(hook, stage_type, sub_stage_type)
-  } else if (!is.null(stage_type)) {
-    hook <- wrap_stage_hook(hook, stage_type)
-  }
-
-  if (name == "handler") {
-    opt <- store_handler(opt, join_point, advice_type, hook)
-  } else {
-    # store the hook
-    opt <- store_hook(opt, join_point, advice_type, name, hook)
-  }
-
-  depends <- attr(hook, "depends")
-  if (!is.null(depends)) {
-    depends <- strsplit(depends, "\\s+")[[1]]
-    for (depend in depends) {
-      # eventually recursively calls this function
-      opt <- depend_to_hook(opt, depend)
-    }
-  }
-
-  opt
-}
-
-# Puts hook in the correct sub list
-store_hook <- function(opt, join_point, advice_type, name, hook) {
-  if (is.null(opt$hooks[[join_point]])) {
-    opt$hooks[[join_point]] <- list()
-  }
-  join_point_hooks <- opt$hooks[[join_point]]
-
-  if (is.null(join_point_hooks[[advice_type]])) {
-    join_point_hooks[[advice_type]] <- list()
-  }
-  advice <- join_point_hooks[[advice_type]]
-
-  advice[[name]] <- hook
-  join_point_hooks[[advice_type]] <- advice
-  opt$hooks[[join_point]] <- join_point_hooks
-
-  opt
-}
-
-# Puts the handler in the correct sub list
-store_handler <- function(opt, join_point, advice_type, handler) {
-  if (is.null(opt$handlers[[join_point]])) {
-    opt$handlers[[join_point]] <- list()
-  }
-  join_point_handlers <- opt$handlers[[join_point]]
-
-  if (is.null(join_point_handlers[[advice_type]])) {
-    join_point_handlers[[advice_type]] <- list()
-  }
-
-  join_point_handlers[[advice_type]] <- handler
-  opt$handlers[[join_point]] <- join_point_handlers
-
-  opt
-}
-
-# Wraps a hook that should be fired for a specific stage
-# stage_type can be "gradient_descent", "momentum" etc., but also "stage"
-# if it should be fired for every stage.
-wrap_stage_hook <- function(stage_hook, stage_type) {
-  # Resolve names now so wrappers do not retain the registering optimizer.
-  force(stage_type)
-  callback <- stage_hook
-  function(opt, par, fg, iter, ...) {
-    if (stage_type == "stage") {
-      stage <- opt$stages[[opt$stage_i]]
-    } else {
-      stage <- opt$stages[[stage_type]]
-    }
-
-    res <- callback(opt, stage, par, fg, iter, ...)
-
-    if (!is.null(res$opt)) {
-      opt <- res$opt
-    }
-    if (!is.null(res$stage)) {
-      if (stage_type == "stage") {
-        opt$stages[[opt$stage_i]] <- res$stage
-      } else {
-        opt$stages[[stage_type]] <- res$stage
-      }
-    }
-    opt
-  }
-}
-
-# Wraps a hook that should be fired for a specific sub stage.
-# stage_type can be "gradient_descent", "momentum" etc., but also "stage"
-# if it should be fired for every stage.
-# sub_stage should be one of "direction" or "step_size"
-wrap_sub_stage_hook <- function(sub_stage_hook, stage_type, sub_stage_type) {
-  force(stage_type)
-  force(sub_stage_type)
-  callback <- sub_stage_hook
-  function(opt, par, fg, iter, ...) {
-    if (stage_type == "stage") {
-      stage <- opt$stages[[opt$stage_i]]
-    } else {
-      stage <- opt$stages[[stage_type]]
-    }
-
-    sub_stage <- stage[[sub_stage_type]]
-    res <- callback(opt, stage, sub_stage, par, fg, iter, ...)
-    if (!is.null(res$opt)) {
-      opt <- res$opt
-    }
-
-    if (!is.null(res$stage)) {
-      stage <- res$stage
-    }
-
-    if (!is.null(res$sub_stage)) {
-      sub_stage <- res$sub_stage
-    }
-
-    stage[[sub_stage_type]] <- sub_stage
-
-    if (stage_type == "stage") {
-      opt$stages[[opt$stage_i]] <- stage
-    } else {
-      opt$stages[[stage_type]] <- stage
-    }
-
-    opt
-  }
-}
-
-# Convert all functions named in the depends vector of a phase into a hook
-depends_to_hooks <- function(
-  opt,
-  phase,
-  stage_type = NULL,
-  sub_stage_type = NULL
-) {
-  if (is.null(phase$depends)) {
-    return(opt)
-  }
-
-  for (name in (phase$depends)) {
-    opt <- depend_to_hook(opt, name, stage_type, sub_stage_type)
-  }
-
-  opt
-}
-
-# Convert a specific named function (in depend) into a hook
-depend_to_hook <- function(
-  opt,
-  depend,
-  stage_type = NULL,
-  sub_stage_type = NULL
-) {
-  f_name <- paste0("require_", depend)
-  f <- get0(f_name, mode = "function")
-  if (is.null(f)) {
+check_optimizer_state <- function(opt, par, caller) {
+  if (!is.list(opt) || !isTRUE(opt$is_initialized)) {
     stop(
-      "Missing lifecycle dependency '",
-      depend,
-      "'; expected function ",
-      f_name,
-      "()",
+      caller,
+      "() requires an initialized optimizer. Call mize_init() first.",
       call. = FALSE
     )
   }
+  if (!identical(opt$is_terminated, !is.null(opt$terminate))) {
+    stop(
+      caller,
+      "() found inconsistent optimizer termination state",
+      call. = FALSE
+    )
+  }
+  if (is.null(opt$n_par)) {
+    stop("Incompatible optimizer. Recreate it with make_mize().", call. = FALSE)
+  }
+  if (
+    !is.numeric(par) || !is.null(dim(par)) || !identical(length(par), opt$n_par)
+  ) {
+    stop(
+      caller,
+      "() requires a numeric par vector of length ",
+      opt$n_par,
+      ". Call mize_init() to change dimensions.",
+      call. = FALSE
+    )
+  }
+}
 
-  register_hook(opt, f, stage_type, sub_stage_type)
+# Check the edge at the consumer so a skipped decision fails at finish,
+# even if the proposal happened to have a plausible numerical value.
+check_step_state <- function(step, allowed, caller) {
+  state <- step[["state"]]
+  if (
+    !is.character(state) ||
+      length(state) != 1L ||
+      !(state %in% allowed) ||
+      !identical(state == "stopped", step$opt$is_terminated)
+  ) {
+    stop(
+      caller,
+      "() expected ",
+      paste(allowed, collapse = " or "),
+      ", got ",
+      if (is.null(state)) "no step state" else state,
+      if (isTRUE(step$opt$is_terminated)) " (terminated)",
+      call. = FALSE
+    )
+  }
+}
+
+# Validate the entire composition before a PHESS, BFGS or SR1 initializer
+# can spend an evaluation. Classical momentum can precede the gradient.
+check_stages <- function(opt) {
+  stages <- opt$stages
+  stage_names <- names(stages)
+  if (
+    !is.list(stages) ||
+      !length(stages) ||
+      is.null(stage_names) ||
+      any(!nzchar(stage_names)) ||
+      anyDuplicated(stage_names)
+  ) {
+    stop("Expected uniquely named optimizer stages", call. = FALSE)
+  }
+  seen <- character()
+  for (name in stage_names) {
+    if (
+      name == "momentum_correction" &&
+        !all(c("gradient_descent", "momentum") %in% seen)
+    ) {
+      stop(
+        "momentum_correction requires earlier gradient_descent and momentum stages",
+        call. = FALSE
+      )
+    }
+    seen <- c(seen, name)
+    stage <- stages[[name]]
+    if (!is.list(stage) || !identical(stage$type, name)) {
+      stop("Invalid optimizer stage type for ", name, call. = FALSE)
+    }
+    for (part in c("direction", "step_size")) {
+      component <- stage[[part]]
+      if (!valid_component(component, part)) {
+        component_error(name, part, "requires calculate()")
+      }
+      if (!is.null(component$uses_history)) {
+        mize_validate_flag(
+          component$uses_history,
+          paste(name, part, "uses_history")
+        )
+      }
+      if (!is.null(component$depends) || !is.null(component$after_step)) {
+        component_error(
+          name,
+          part,
+          "uses obsolete hooks. Recreate the optimizer with make_mize()."
+        )
+      }
+      for (op in c("init", "finish")) {
+        if (!is.null(component[[op]]) && !is.function(component[[op]])) {
+          component_error(name, part, "requires a function for ", op)
+        }
+      }
+    }
+  }
+}
+
+valid_component <- function(component, part) {
+  is.list(component) &&
+    identical(component[["type"]], part) &&
+    is.function(component[["calculate"]])
+}
+
+component_error <- function(name, part, ...) {
+  stop(name, " ", part, " ", ..., call. = FALSE)
+}
+
+initialize_stages <- function(opt, par, fg) {
+  opt$uses_history <- FALSE
+  for (stage in opt$stages) {
+    if (
+      isTRUE(stage$direction$uses_history) ||
+        isTRUE(stage$step_size$uses_history)
+    ) {
+      opt$uses_history <- TRUE
+    }
+    opt$stages[[stage$type]]$result <- NULL
+    opt <- initialize_stage(opt, stage$type, par, fg)
+  }
+  opt
+}
+
+initialize_stage <- function(opt, name, par, fg) {
+  if (name == "momentum") {
+    opt$cache$update_old <- numeric(length(par))
+  }
+  for (part in c("direction", "step_size")) {
+    stage <- opt$stages[[name]]
+    component <- stage[[part]]
+    if (!is.null(component[["init"]])) {
+      result <- component$init(opt, stage, component, par, fg, opt$iter)
+      opt <- store_component(opt, name, part, result)
+    }
+  }
+  opt
+}
+
+# init() and calculate() return list(opt = opt, sub_stage = sub_stage).
+# The first carries evaluation work. Only the second can modify a component.
+# This prevents a stale copy of the enclosing stage from overwriting history.
+store_component <- function(opt, name, part, result) {
+  if (
+    !is.list(result) ||
+      length(result) != 2L ||
+      !is.list(result[["opt"]]) ||
+      !valid_component(result[["sub_stage"]], part)
+  ) {
+    component_error(
+      name,
+      part,
+      "must return list(opt = opt, sub_stage = sub_stage)"
+    )
+  }
+  if (!identical(result$opt$is_terminated, !is.null(result$opt$terminate))) {
+    component_error(
+      name,
+      part,
+      "returned inconsistent termination state. Use set_mize_termination()."
+    )
+  }
+  if (
+    !identical(result$opt$stages, opt$stages) ||
+      !identical(result$opt$iter, opt$iter)
+  ) {
+    component_error(
+      name,
+      part,
+      "cannot replace optimizer stages or change the iteration"
+    )
+  }
+  opt <- result$opt
+  opt$stages[[name]][[part]] <- result$sub_stage
+  opt
+}
+
+# A direction must span the parameters. A step size may also be scalar.
+# Numerical failures follow the ordinary termination path, including rollback.
+calculate_component <- function(opt, name, part, par, fg) {
+  stage <- opt$stages[[name]]
+  component <- stage[[part]]
+  result <- component$calculate(opt, stage, component, par, fg, opt$iter)
+  opt <- store_component(opt, name, part, result)
+  if (opt$is_terminated) {
+    return(opt)
+  }
+
+  value <- result$sub_stage[["value"]]
+  scalar <- part == "step_size" && length(value) == 1
+  if (
+    !is.numeric(value) ||
+      !is.null(dim(value)) ||
+      (!scalar && length(value) != length(par))
+  ) {
+    component_error(
+      name,
+      part,
+      "must produce ",
+      if (part == "step_size") "a scalar or ",
+      "a numeric vector of length ",
+      length(par),
+      ", got length ",
+      length(value)
+    )
+  }
+  opt
+}
+
+# A stage proposes one contribution. Only eager compositions pass an
+# intermediate point to the next stage (e.g. a momentum-first search).
+propose_stage <- function(opt, name, par, fg) {
+  if (name == "gradient_descent") {
+    opt <- prepare_gradient(opt, par, fg)
+  }
+  if (!opt$is_terminated) {
+    opt <- calculate_component(opt, name, "direction", par, fg)
+  }
+  if (!opt$is_terminated) {
+    opt <- calculate_component(opt, name, "step_size", par, fg)
+  }
+  if (!opt$is_terminated) {
+    stage <- opt$stages[[name]]
+    delta <- stage$direction$value * stage$step_size$value
+    opt$stages[[name]]$result <- delta
+    if (opt$eager_update) {
+      par <- par + delta
+      opt <- terminate_on_nonfinite_parameters(opt, par)
+    }
+  }
+  list(opt = opt, par = par)
+}
+
+# The standard proposal combines direction and step size, then any momentum
+# and correction stages. Keep the sum distinct from the gradient sub-step.
+propose_step <- function(opt, par, fg) {
+  opt$iter <- opt$iter + 1
+  par0 <- par
+  update <- NULL
+  if (identical(opt$restart_rule, "fn")) {
+    opt <- calc_fn_curr(opt, par, fg$fn, opt$iter)
+  }
+
+  for (name in names(opt$stages)) {
+    if (opt$is_terminated) {
+      break
+    }
+    result <- propose_stage(opt, name, par, fg)
+    opt <- result$opt
+    if (opt$is_terminated) {
+      break
+    }
+    par <- result$par
+    delta <- opt$stages[[name]]$result
+    update <- if (is.null(update)) delta else update + delta
+  }
+
+  if (!opt$is_terminated) {
+    # Preserve the legacy veto indicator. Only step$state governs completion.
+    opt$ok <- TRUE
+    if (!opt$eager_update) {
+      par <- par + update
+      opt <- terminate_on_nonfinite_parameters(opt, par)
+    }
+  }
+  list(
+    state = if (opt$is_terminated) "stopped" else "proposed",
+    opt = opt,
+    par0 = par0,
+    par = par,
+    update = update
+  )
+}
+
+# Validate the complete proposal. A restart rolls back the point and resets
+# momentum. Running out of budget stops the run before any recurrence work.
+decide_step <- function(step, fg) {
+  check_step_state(step, "proposed", "decide_step")
+  opt <- step$opt
+  iter <- opt$iter
+  rule <- opt$restart_rule
+  # Keep observing the candidate during the wait to seed the next iteration.
+  if (identical(rule, "fn") && !has_fn_new(opt, iter)) {
+    opt <- calc_fn_new(opt, step$par, fg$fn, iter)
+  }
+  if (opt$is_terminated) {
+    step$state <- "stopped"
+  } else {
+    accepted <- is.null(rule) ||
+      !can_restart(opt, iter) ||
+      passes_restart_check(opt, step$update)
+    step$state <- if (accepted) "accepted" else "restarted"
+    opt$ok <- accepted
+  }
+  step$opt <- opt
+  step
+}
+
+# finish() sees the decision on the whole update. It returns only its own
+# component and cannot spend budget. Commit accepted-only history here.
+finish_components <- function(step) {
+  opt <- step$opt
+  for (stage in opt$stages) {
+    for (part in c("direction", "step_size")) {
+      component <- stage[[part]]
+      if (is.null(component[["finish"]])) {
+        next
+      }
+      completed <- component$finish(component, step, stage)
+      if (!valid_component(completed, part)) {
+        component_error(stage$type, part, "finish() must return its component")
+      }
+      opt$stages[[stage$type]][[part]] <- completed
+    }
+  }
+  opt
+}
+
+finish_step <- function(step, fg) {
+  opt <- step$opt
+  iter <- opt$iter
+  check_step_state(step, c("accepted", "restarted", "stopped"), "finish_step")
+  if (step$state != "accepted") {
+    step$par <- step$par0
+  }
+
+  starting_gradient <- if (grad_is_first_stage(opt) && has_gr_curr(opt, iter)) {
+    opt$cache$gr_curr
+  }
+  if (step$state != "stopped") {
+    opt <- finish_components(step)
+    if (opt$uses_history) {
+      opt$cache$gr_old <- get_gr_curr(opt, iter)
+    }
+
+    if (step$state == "restarted") {
+      opt <- initialize_stage(opt, "momentum", step$par, fg)
+      opt$restart_at <- iter
+      if (grad_is_first_stage(opt) && has_fn_curr(opt, iter)) {
+        opt <- set_fn_curr(opt, opt$cache$fn_curr, iter + 1)
+      }
+    } else {
+      if (opt$uses_history || !is.null(opt$stages$momentum)) {
+        opt$cache$update_old <- step$update
+      }
+      if (has_fn_new(opt, iter)) {
+        opt <- set_fn_curr(opt, opt$cache$fn_new, iter + 1)
+      }
+      # A line-search gradient describes the entire candidate only when
+      # no momentum or correction stage can move it again.
+      search <- opt$stages$gradient_descent$step_size
+      if (is_single_stage(opt) && isTRUE(search$gradient_is_current)) {
+        opt <- set_gr_curr(opt, search$gradient, iter + 1)
+      }
+    }
+  }
+
+  budget_stop <- opt$is_terminated &&
+    opt$terminate$what %in% c("max_fn", "max_gr", "max_fg")
+  if (
+    (!opt$is_terminated || budget_stop) &&
+      identical(step$par, step$par0) &&
+      !is.null(starting_gradient) &&
+      !has_gr_curr(opt, iter + 1)
+  ) {
+    opt <- set_gr_curr(opt, starting_gradient, iter + 1)
+  }
+  # A zero gradient sub-step can coexist with nonzero momentum.
+  opt$no_step_displacement <- if (
+    identical(opt$stages$gradient_descent$step_size$ls_outcome, "no_step")
+  ) {
+    norm2(step$par - step$par0)
+  }
+
+  step_result(opt, step$par, observations = TRUE)
+}
+
+step_result <- function(opt, par, observations = FALSE) {
+  res <- list(
+    opt = opt,
+    par = par,
+    nf = opt$counts$fn,
+    ng = opt$counts$gr,
+    nh = opt$counts$hs,
+    nhi = opt$counts$hi
+  )
+  if (observations && has_fn_curr(opt, opt$iter + 1)) {
+    res$f <- opt$cache$fn_curr
+  }
+  if (observations && has_gr_curr(opt, opt$iter + 1)) {
+    res$g <- opt$cache$gr_curr
+  }
+  res
 }

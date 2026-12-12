@@ -738,7 +738,7 @@ value. Indicated by \code{terminate$what} being \code{"step_tol"}.
 A restart or an unmeasured displacement cannot trigger this tolerance.
 \item A non-finite candidate parameter vector is indicated by
 \code{terminate$what} being \code{"par_inf"}. The update is rejected and \code{par} is
-rolled back before a downstream hook or callback can observe the candidate.
+rolled back before a later stage or callback can observe the candidate.
 }
 
 Once \code{max_fn}, \code{max_gr}, or \code{max_fg} is the termination reason, no later

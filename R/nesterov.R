@@ -9,9 +9,6 @@ nesterov_momentum_direction <- function() {
     init = function(opt, stage, sub_stage, par, fg, iter) {
       sub_stage$value <- rep(0, length(par))
       sub_stage$update <- rep(0, length(par))
-      # This init handler replaces the default momentum direction hooks.
-      # DBD and speed restart also read the previous complete displacement.
-      opt$cache$update_old <- sub_stage$update
       list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
@@ -19,17 +16,18 @@ nesterov_momentum_direction <- function() {
       if (is.null(opt$stages$momentum_correction)) {
         sub_stage$value <- opt$stages$gradient_descent$result + sub_stage$value
       }
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     },
-    after_step = function(opt, stage, sub_stage, par, fg, iter, par0, update) {
-      if (opt$ok) {
+    finish = function(sub_stage, step, stage) {
+      if (step$state == "accepted") {
+        opt <- step$opt
         gradient_step <- opt$stages$gradient_descent$result
         if (!is.null(opt$stages$momentum_correction)) {
           gradient_step <- (1 - stage$step_size$value) * gradient_step
         }
-        sub_stage$update <- update - gradient_step
+        sub_stage$update <- step$update - gradient_step
       }
-      list(sub_stage = sub_stage)
+      sub_stage
     }
   ))
 }
@@ -153,7 +151,7 @@ nesterov_strong_convex_step <- function(burn_in) {
     name = "nesterov_convex",
     init = function(opt, stage, sub_stage, par, fg, iter) {
       sub_stage$a_old <- 1
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
       if (iter < burn_in) {
@@ -165,15 +163,13 @@ nesterov_strong_convex_step <- function(burn_in) {
         sub_stage$value <- (a_old - 1) / a
         sub_stage$a <- a
       }
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     },
-    after_step = function(opt, stage, sub_stage, par, fg, iter, par0, update) {
-      if (!opt$ok) {
-        sub_stage$a_old <- 1
-      } else {
+    finish = function(sub_stage, step, stage) {
+      if (step$state == "accepted") {
         sub_stage$a_old <- sub_stage$a
       }
-      list(sub_stage = sub_stage)
+      sub_stage
     }
   ))
 }
@@ -189,7 +185,7 @@ nesterov_convex_step_q <- function(q, burn_in = 0) {
     name = "nesterov_convex",
     init = function(opt, stage, sub_stage, par, fg, iter) {
       sub_stage$theta_old <- 1
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
       if (iter < burn_in) {
@@ -212,14 +208,7 @@ nesterov_convex_step_q <- function(q, burn_in = 0) {
         sub_stage$theta_old <- theta
         # message("Nesterov momentum = ", formatC(sub_stage$value))
       }
-      list(sub_stage = sub_stage)
-    },
-    after_step = function(opt, stage, sub_stage, par, fg, iter, par0, update) {
-      # message("nesterov_convex: after step")
-      if (!opt$ok) {
-        sub_stage$theta_old <- 1
-      }
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     }
   ))
 }

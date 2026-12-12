@@ -48,7 +48,7 @@ exact_quadratic_step_size <- function(a) {
       pm <- stage$direction$value
       gm <- opt$cache$gr_curr
       sub_stage$value <- -dot(gm, pm) / drop(t(pm) %*% a %*% pm)
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     }
   ))
 }
@@ -75,8 +75,7 @@ exact_quadratic_cg_trace <- function(cg_update, par, fg) {
       gradient_stage(
         direction = cg_direction(cg_update = cg_update),
         step_size = exact_quadratic_step_size(fg$a)
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE

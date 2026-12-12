@@ -16,7 +16,7 @@ cg_direction <- function(
   } else {
     memory <- NULL
   }
-  cg <- make_direction(list(
+  make_direction(list(
     cg_update = cg_update,
     eps = eps,
     init = function(opt, stage, sub_stage, par, fg, iter) {
@@ -25,9 +25,6 @@ cg_direction <- function(
       }
       sub_stage$value <- rep(0, length(par))
       sub_stage$pm_old <- rep(0, length(par))
-
-      opt$cache$gr_curr <- NULL
-      opt$cache$gr_old <- NULL
 
       list(opt = opt, sub_stage = sub_stage)
     },
@@ -77,18 +74,16 @@ cg_direction <- function(
 
       sub_stage$value <- pm
 
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     },
-    after_step = function(opt, stage, sub_stage, par, fg, iter, par0, update) {
+    # A momentum restart only resets momentum. FR, for example, uses
+    # this direction again even when the complete proposal was vetoed.
+    finish = function(sub_stage, step, stage) {
       sub_stage$pm_old <- sub_stage$value
-      list(sub_stage = sub_stage)
+      sub_stage
     },
-    depends = c("gradient_old")
+    uses_history = TRUE
   ))
-  if (preconditioner == "l-bfgs") {
-    cg$depends <- append(cg$depends, c("update_old"))
-  }
-  cg
 }
 
 

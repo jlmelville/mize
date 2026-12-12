@@ -51,7 +51,7 @@ terminate_on_budget <- function(opt) {
 }
 
 # Stop before a non-finite candidate parameter vector can be observed by a
-# downstream hook or callback.
+# later stage or callback.
 terminate_on_nonfinite_parameters <- function(opt, par) {
   if (is.null(opt$terminate) && any(!is.finite(par))) {
     opt <- set_mize_termination(

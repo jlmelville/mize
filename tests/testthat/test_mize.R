@@ -6,8 +6,7 @@ test_that("steepest descent with constant step size", {
         step_size = constant_step_size(
           value = 0.0001
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
 
@@ -50,8 +49,7 @@ test_that("counting result fun grad calls increases counts", {
         step_size = constant_step_size(
           value = 0.0001
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
 
@@ -96,8 +94,7 @@ test_that("can check convergence less often and get fewer fn/gr calls", {
         step_size = constant_step_size(
           value = 0.0001
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
 
@@ -145,8 +142,7 @@ test_that("no grad norm returned or stored in progress when grad_tol is NULL", {
         step_size = constant_step_size(
           value = 0.0001
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -184,8 +180,7 @@ test_that("steepest descent with constant step size and normalized direction", {
         step_size = constant_step_size(
           value = 0.0001
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -223,8 +218,7 @@ test_that("steepest descent with bold driver", {
         step_size = bold_driver(
           init_step_size = 1
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -269,8 +263,7 @@ test_that("classical momentum with 0 step size should be like using no momentum"
         step_size = constant_step_size(
           value = 0
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -316,8 +309,7 @@ test_that("classical momentum with constant step size", {
         step_size = constant_step_size(
           value = 0.2
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -363,8 +355,7 @@ test_that("eager classical momentum with constant step size should give same res
         step_size = constant_step_size(
           value = 0.2
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -410,8 +401,7 @@ test_that("classical momentum with bold driver", {
         step_size = constant_step_size(
           value = 0.2
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -455,8 +445,7 @@ test_that("eager classical momentum with bold driver same as 'lazy' result", {
         step_size = constant_step_size(
           value = 0.2
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
 
@@ -502,8 +491,7 @@ test_that("linear weighted classical momentum with bold driver", {
         step_size = constant_step_size(
           value = 0.2
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -549,8 +537,7 @@ test_that("linear weighted eager classical momentum with bold driver", {
         step_size = constant_step_size(
           value = 0.2
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
 
@@ -596,8 +583,7 @@ test_that("Bold Driver zero momentum steps remain safe with and without cache", 
       momentum_stage(
         direction = momentum_direction(normalize = TRUE),
         step_size = bold_driver()
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -661,8 +647,7 @@ test_that("classical momentum with bold driver and fn adaptive restart, same res
         step_size = constant_step_size(
           value = 0.2
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -711,8 +696,7 @@ test_that("classical momentum with bold driver and gr adaptive restart, same res
         step_size = constant_step_size(
           value = 0.2
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -759,8 +743,7 @@ test_that("classical momentum with bold driver aggressive momentum can cause cos
         step_size = constant_step_size(
           value = 0.4
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -804,8 +787,7 @@ test_that("classical momentum with bold driver adaptive gr momentum prevents cos
         step_size = constant_step_size(
           value = 0.4
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -851,8 +833,7 @@ test_that("classical momentum with bold driver adaptive fn momentum prevents cos
         step_size = constant_step_size(
           value = 0.4
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -905,8 +886,7 @@ test_that("classical momentum with constant function factory", {
           ),
           use_init_mom = TRUE
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -957,8 +937,7 @@ test_that("classical momentum with ramp function", {
           ),
           use_init_mom = TRUE
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -1009,8 +988,7 @@ test_that("classical momentum with switch function", {
           ),
           use_init_mom = TRUE
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -1054,8 +1032,7 @@ test_that("sutskever nesterov momentum with bold driver", {
       gradient_stage(
         direction = sd_direction(normalize = TRUE),
         step_size = bold_driver()
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -1103,8 +1080,7 @@ test_that("nesterov momentum with bold driver and adaptive fn", {
       gradient_stage(
         direction = sd_direction(normalize = TRUE),
         step_size = bold_driver()
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -1139,6 +1115,23 @@ test_that("nesterov momentum with bold driver and adaptive fn", {
   expect_equal(res$par, par, tolerance = 1e-3)
 })
 
+# These comparisons observe the two intermediate points as well as the final
+# iterate. Include the extra objective calls in the callback counts.
+record_stage_values <- function(env = parent.frame()) {
+  propose <- propose_stage
+  local_mocked_bindings(
+    propose_stage = function(opt, name, par, fg) {
+      result <- propose(opt, name, par, fg)
+      opt <- calc_fn(result$opt, result$par, fg$fn)
+      opt$all_fs <- c(opt$all_fs, opt$fn)
+      result$opt <- opt
+      result
+    },
+    .package = "mize",
+    .env = env
+  )
+}
+
 test_that("nesterov accelerated gradient with wolfe line search", {
   opt <- make_opt(
     make_stages(
@@ -1149,15 +1142,13 @@ test_that("nesterov accelerated gradient with wolfe line search", {
       momentum_stage(
         direction = nesterov_momentum_direction(),
         step_size = nesterov_convex_step()
-      ),
-      verbose = FALSE
+      )
     )
   )
 
   opt$count_res_fg <- FALSE
   opt$eager_update <- TRUE
-  # opt$depends <- c(opt$depends, 'log_vals')
-  opt$depends <- c(opt$depends, "keep_stage_fs")
+  record_stage_values()
 
   res <- opt_loop(
     opt,
@@ -1195,8 +1186,6 @@ test_that("nesterov momentum with wolfe line search is like NAG", {
   # Add burn_in = 2 so the first two updates are gradient-only, like NAG
   # But even then, won't give exactly same result as "real" NAG
   # because parameters are returned half-way between steps compared to real NAG
-  # Uncomment the 'log_vals' hook in this and the test above to see that
-  # you do get the same values for each stage
 
   opt <- make_opt(
     make_stages(
@@ -1207,16 +1196,13 @@ test_that("nesterov momentum with wolfe line search is like NAG", {
       gradient_stage(
         direction = sd_direction(),
         step_size = more_thuente_ls(c2 = 1.e-9)
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
 
   opt$eager_update <- TRUE
-  # Uncomment this to see the grad and mom values logged to screen
-  # opt$depends <- c(opt$depends, 'log_vals')
-  opt$depends <- c(opt$depends, "keep_stage_fs")
+  record_stage_values()
 
   res <- opt_loop(
     opt,
@@ -1260,8 +1246,7 @@ test_that("NAG with q = 1 is steepest descent", {
       momentum_stage(
         direction = nesterov_momentum_direction(),
         step_size = nesterov_convex_step(q = 1)
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -1308,8 +1293,7 @@ test_that("NAG with q close to 0 is the same as == 0", {
       momentum_stage(
         direction = nesterov_momentum_direction(),
         step_size = nesterov_convex_step(q = 1e-8)
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -1351,8 +1335,7 @@ test_that("NAG with q = 0.5 between full NAG and SD", {
       momentum_stage(
         direction = nesterov_momentum_direction(),
         step_size = nesterov_convex_step(q = 0.5)
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -1394,8 +1377,7 @@ test_that("NAG with approximate convex momentum", {
       momentum_stage(
         direction = nesterov_momentum_direction(),
         step_size = nesterov_convex_approx_step(use_init_mu = FALSE)
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -1439,8 +1421,7 @@ test_that("NAG with approximate convex momentum and mu = 0.5 at t = 1", {
       momentum_stage(
         direction = nesterov_momentum_direction(),
         step_size = nesterov_convex_approx_step(use_init_mu = TRUE)
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -1486,8 +1467,7 @@ test_that("Polak Ribiere CG with Rasmussen LS", {
           initial_step_length = "r",
           max_alpha_mult = 10
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -1528,8 +1508,7 @@ test_that("BFGS with More-Thuente LS", {
           initializer = "q",
           try_newton_step = TRUE
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -1571,8 +1550,7 @@ test_that("L-BFGS with More-Thuente LS gives same results as BFGS with sufficien
           initializer = "q",
           try_newton_step = TRUE
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -1615,8 +1593,7 @@ test_that("delta bar delta adaptive learning rate", {
           theta = 0.2
         )
       )
-    ),
-    verbose = FALSE
+    )
   )
   opt$count_res_fg <- FALSE
 
@@ -1664,8 +1641,7 @@ test_that("delta bar delta adaptive learning rate using momentum", {
         step_size = constant_step_size(
           value = 0.2
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE
@@ -1718,8 +1694,7 @@ test_that("delta bar delta adaptive learning rate using momentum and additive in
         step_size = constant_step_size(
           value = 0.4
         )
-      ),
-      verbose = FALSE
+      )
     )
   )
   opt$count_res_fg <- FALSE

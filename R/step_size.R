@@ -13,7 +13,7 @@ constant_step_size <- function(value = 1) {
   make_step_size(list(
     name = "constant",
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     },
     value = value
   ))
@@ -199,14 +199,14 @@ bold_driver <- function(
       }
       list(opt = opt, sub_stage = sub_stage)
     },
-    after_step = function(opt, stage, sub_stage, par, fg, iter, par0, update) {
+    finish = function(sub_stage, step, stage) {
       alpha_old <- sub_stage$value
       # A zero completed step must stay zero until its update is consumed.
       # Retain the positive search proposal so a later stage can move away
       # from this point without leaving the next gradient search stuck at zero.
       if (alpha_old == 0) {
         alpha_new <- sub_stage$alpha_init
-      } else if (opt$ok) {
+      } else if (step$state == "accepted") {
         alpha_new <- sub_stage$inc_fn(alpha_old)
       } else {
         alpha_new <- alpha_old
@@ -218,11 +218,7 @@ bold_driver <- function(
         max = sub_stage$max_value
       )
 
-      if (opt$ok && is_last_stage(opt, stage) && has_fn_new(opt, iter)) {
-        opt <- set_fn_curr(opt, opt$cache$fn_new, iter + 1)
-      }
-
-      list(opt = opt, sub_stage = sub_stage)
+      sub_stage
     },
     inc_fn = inc_fn,
     dec_fn = dec_fn,

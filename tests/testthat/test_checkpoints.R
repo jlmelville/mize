@@ -46,7 +46,7 @@ test_that("initializing an optimizer repeatedly keeps checkpoints bounded", {
     opt <- mize_init(opt, 1, fg)
     sizes[i] <- length(serialize(opt, NULL))
   }
-  # Allow lazy compilation on the first calls. Each new set of wrappers
-  # must release the optimizer that registered them.
+  # Allow for lazy compilation. Reinitializing must not keep a chain of
+  # previous optimizer states reachable from the new checkpoint.
   expect_lt(sizes[5], 1.1 * sizes[3])
 })

@@ -7,11 +7,10 @@
 mize_step_summary(opt, par, fg, par_old = NULL, calc_fn = NULL, calc_gr = NULL)
 }
 \arguments{
-\item{opt}{Optimizer to generate summary for, from return value of
-\code{\link[=mize_step]{mize_step()}}.}
+\item{opt}{Initialized optimizer, including one returned by \code{\link[=mize_step]{mize_step()}}.}
 
-\item{par}{Vector of parameters at the end of the iteration, from return value
-of \code{\link[=mize_step]{mize_step()}}.}
+\item{par}{Current parameter vector corresponding to \code{opt}. Use the initial
+parameters before the first step and the returned parameters afterwards.}
 
 \item{fg}{Function and gradient list. See the documentation of
 \code{\link[=mize]{mize()}}.}

@@ -9,7 +9,9 @@ mize_step(opt, par, fg)
 \arguments{
 \item{opt}{Optimizer, created by \code{\link[=make_mize]{make_mize()}}.}
 
-\item{par}{Vector of initial values for the function to be optimized over.}
+\item{par}{Current parameter vector with the dimension supplied to
+\code{\link[=mize_init]{mize_init()}}. Use the returned \code{par} with its matching \code{opt} on the
+next call.}
 
 \item{fg}{Function and gradient list. See the documentation of
 \code{\link[=mize]{mize()}}.}
@@ -50,6 +52,12 @@ manually call this function every time you want the next iteration of
 optimization, you gain the ability to do your own checks for convergence,
 logging and so on, as well as take other action between iterations, e.g.
 visualization.
+
+Each call attempts one complete update, including any momentum and
+correction. A momentum restart restores the starting parameters and resets
+momentum. Callback counts include the work spent on the rejected proposal.
+Stepping an already terminated optimizer returns it and the parameters
+unchanged without evaluating callbacks. Use \code{\link[=mize_init]{mize_init()}} to start a new run.
 
 A stateful optimization loop divides stopping work across three calls.
 \code{\link[=mize_step]{mize_step()}} can stop immediately when a hard callback budget is exhausted

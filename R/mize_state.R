@@ -11,6 +11,12 @@
 #' logging and so on, as well as take other action between iterations, e.g.
 #' visualization.
 #'
+#' Each call attempts one complete update, including any momentum and
+#' correction. A momentum restart restores the starting parameters and resets
+#' momentum. Callback counts include the work spent on the rejected proposal.
+#' Stepping an already terminated optimizer returns it and the parameters
+#' unchanged without evaluating callbacks. Use [mize_init()] to start a new run.
+#'
 #' A stateful optimization loop divides stopping work across three calls.
 #' [mize_step()] can stop immediately when a hard callback budget is exhausted
 #' or an optimization method fails. Ordinary numerical tolerances and
@@ -34,7 +40,9 @@
 #' [mize()].
 #'
 #' @param opt Optimizer, created by [make_mize()].
-#' @param par Vector of initial values for the function to be optimized over.
+#' @param par Current parameter vector with the dimension supplied to
+#'   [mize_init()]. Use the returned `par` with its matching `opt` on the
+#'   next call.
 #' @param fg Function and gradient list. See the documentation of
 #'  [mize()].
 #' @return Result of the current optimization step, a list with components:
@@ -100,167 +108,19 @@
 #' }
 #' @export
 mize_step <- function(opt, par, fg) {
-  if (!isTRUE(opt$is_initialized)) {
-    stop(
-      "mize_step() requires an initialized optimizer; call mize_init() first",
-      call. = FALSE
-    )
+  check_optimizer_state(opt, par, "mize_step")
+  if (!opt$is_terminated) {
+    opt <- terminate_on_budget(opt)
+  }
+  if (opt$is_terminated) {
+    return(step_result(opt, par))
   }
 
-  opt <- terminate_on_budget(opt)
-  if (!is.null(opt$terminate)) {
-    return(list(
-      opt = opt,
-      par = par,
-      nf = opt$counts$fn,
-      ng = opt$counts$gr,
-      nh = opt$counts$hs,
-      nhi = opt$counts$hi
-    ))
+  trial <- propose_step(opt, par, fg)
+  if (!identical(trial$state, "stopped")) {
+    trial <- decide_step(trial, fg)
   }
-
-  opt$iter <- opt$iter + 1
-  iter <- opt$iter
-  opt <- life_cycle_hook("step", "before", opt, par, fg, iter)
-
-  par0 <- par
-  step_result <- NULL
-
-  for (i in 1:length(opt$stages)) {
-    opt$stage_i <- i
-    stage <- opt$stages[[i]]
-    opt <- life_cycle_hook(stage$type, "before", opt, par, fg, iter)
-    if (!is.null(opt$terminate)) {
-      break
-    }
-    opt <- life_cycle_hook(stage$type, "during", opt, par, fg, iter)
-    if (!is.null(opt$terminate)) {
-      break
-    }
-    opt <- life_cycle_hook(stage$type, "after", opt, par, fg, iter)
-    if (!is.null(opt$terminate)) {
-      break
-    }
-
-    stage <- opt$stages[[i]]
-
-    if (is.null(step_result)) {
-      step_result <- stage$result
-    } else {
-      step_result <- step_result + stage$result
-    }
-
-    if (opt$eager_update) {
-      par <- par + stage$result
-      opt <- terminate_on_nonfinite_parameters(opt, par)
-      if (!is.null(opt$terminate)) {
-        break
-      }
-    }
-
-    opt <- life_cycle_hook("stage", "after", opt, par, fg, iter)
-    if (!is.null(opt$terminate)) {
-      break
-    }
-  }
-
-  if (is.null(opt$terminate)) {
-    opt$ok <- TRUE
-    if (!opt$eager_update) {
-      par <- par + step_result
-      opt <- terminate_on_nonfinite_parameters(opt, par)
-    }
-
-    if (is.null(opt$terminate)) {
-      # intercept whether we want to accept the new solution
-      opt <- life_cycle_hook(
-        "validation",
-        "before",
-        opt,
-        par,
-        fg,
-        iter,
-        par0,
-        step_result
-      )
-      opt <- life_cycle_hook(
-        "validation",
-        "during",
-        opt,
-        par,
-        fg,
-        iter,
-        par0,
-        step_result
-      )
-    }
-  }
-  # If the this solution was vetoed or the catastrophe happened,
-  # roll back to the previous one.
-  if (!is.null(opt$terminate) || !opt$ok) {
-    par <- par0
-  }
-
-  budget_rollback <- !is.null(opt$terminate) &&
-    opt$terminate$what %in% c("max_fn", "max_gr", "max_fg")
-
-  starting_gradient_valid <- grad_is_first_stage(opt) &&
-    has_gr_curr(opt, iter)
-  if (starting_gradient_valid) {
-    starting_gradient <- opt$cache$gr_curr
-  }
-
-  if (is.null(opt$terminate)) {
-    opt <- life_cycle_hook(
-      "step",
-      "after",
-      opt,
-      par,
-      fg,
-      iter,
-      par0,
-      step_result
-    )
-  }
-
-  if (
-    (is.null(opt$terminate) || budget_rollback) &&
-      identical(par, par0) &&
-      starting_gradient_valid &&
-      !has_gr_curr(opt, iter + 1)
-  ) {
-    # An exactly zero accepted step or an evaluation-budget rollback returns
-    # the starting parameters, so their classical gradient remains valid at
-    # the next iteration marker. Other terminal rollbacks are excluded.
-    opt <- set_gr_curr(opt, starting_gradient, iter + 1)
-  }
-
-  # A no-step search only fails if the entire update (including momentum)
-  # left the parameters unchanged. Preserve that evidence without par_old.
-  opt$no_step_displacement <- if (
-    identical(
-      opt$stages[["gradient_descent"]]$step_size$ls_outcome,
-      "no_step"
-    )
-  ) {
-    norm2(par - par0)
-  }
-
-  res <- list(
-    opt = opt,
-    par = par,
-    nf = opt$counts$fn,
-    ng = opt$counts$gr,
-    nh = opt$counts$hs,
-    nhi = opt$counts$hi
-  )
-  if (has_fn_curr(opt, iter + 1)) {
-    res$f <- opt$cache$fn_curr
-  }
-  if (has_gr_curr(opt, iter + 1)) {
-    res$g <- opt$cache$gr_curr
-  }
-  res
+  finish_step(trial, fg)
 }
 
 #' Initialize the Optimizer.
@@ -275,9 +135,8 @@ mize_step <- function(opt, par, fg) {
 #' initialized optimizer and does not carry out initialization itself.
 #' Reinitialization resets the iteration counter and transient algorithm state,
 #' but preserves accumulated function, gradient, Hessian, and inverse-Hessian
-#' evaluation counts and explicitly registered custom hooks. Initialization
-#' itself may extend the curvature counts: PHESS requests `fg$hs`, while BFGS
-#' and SR1 request a supplied `fg$hi` as part of initialization.
+#' evaluation counts. Initialization can increase the curvature counts.
+#' PHESS requests `fg$hs`, while BFGS and SR1 request a supplied `fg$hi`.
 #' Initialization does not guarantee that the objective or gradient has been
 #' evaluated at `par`. If caller-owned records need a starting observation,
 #' request it with [mize_step_summary()] using `calc_fn = TRUE` or
@@ -398,7 +257,8 @@ mize_init <- function(
     step_tol = step_tol
   )
 
-  opt <- register_hooks(opt)
+  check_stages(opt)
+  opt$n_par <- length(par)
   opt$iter <- 0
   opt$is_initialized <- FALSE
   opt$terminate <- NULL
@@ -409,8 +269,8 @@ mize_init <- function(
   opt$ok <- NULL
   opt$restart_at <- NULL
   opt$no_step_displacement <- NULL
-  opt$cache$update_old <- NULL
-  opt$cache$gr_old <- NULL
+  opt$cache <- list()
+  opt$fn <- NULL
 
   if (is.null(opt$convergence)) {
     opt$convergence <- list()
@@ -423,8 +283,7 @@ mize_init <- function(
   opt$convergence$fn_new <- NULL
   mize_validate_convergence_controls(opt$convergence)
 
-  opt <- opt_clear_cache(opt)
-  opt <- life_cycle_hook("opt", "init", opt, par, fg, opt$iter)
+  opt <- initialize_stages(opt, par, fg)
   opt$is_initialized <- TRUE
   terminate_on_budget(opt)
 }

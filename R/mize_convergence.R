@@ -26,10 +26,9 @@
 #' [check_mize_convergence()] for those checks. Non-finite observations are
 #' likewise interpreted there.
 #'
-#' @param opt Optimizer to generate summary for, from return value of
-#'  [mize_step()].
-#' @param par Vector of parameters at the end of the iteration, from return value
-#'  of [mize_step()].
+#' @param opt Initialized optimizer, including one returned by [mize_step()].
+#' @param par Current parameter vector corresponding to `opt`. Use the initial
+#'   parameters before the first step and the returned parameters afterwards.
 #' @param fg Function and gradient list. See the documentation of
 #'  [mize()].
 #' @param par_old (Optional). Vector of parameters at the end of the previous
@@ -101,6 +100,19 @@ mize_step_summary <- function(
   calc_fn = NULL,
   calc_gr = NULL
 ) {
+  check_optimizer_state(opt, par, "mize_step_summary")
+  if (
+    !is.null(par_old) &&
+      (!is.numeric(par_old) ||
+        !is.null(dim(par_old)) ||
+        length(par_old) != opt$n_par)
+  ) {
+    stop(
+      "par_old must be a numeric vector of length ",
+      opt$n_par,
+      call. = FALSE
+    )
+  }
   if (!is.null(calc_fn)) {
     mize_validate_flag(calc_fn, "calc_fn")
   }
@@ -337,6 +349,17 @@ line_search_no_step_termination <- function(mize_step_info) {
 #'   opt <- check_mize_convergence(step_info)
 #' }
 check_mize_convergence <- function(mize_step_info) {
+  if (
+    !is.list(mize_step_info) ||
+      !is.list(mize_step_info$opt) ||
+      !isTRUE(mize_step_info$opt$is_initialized) ||
+      !identical(mize_step_info$iter, mize_step_info$opt$iter)
+  ) {
+    stop(
+      "check_mize_convergence() requires a matching mize_step_summary() result",
+      call. = FALSE
+    )
+  }
   classify_transition(mize_step_info)
 }
 

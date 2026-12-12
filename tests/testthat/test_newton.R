@@ -8,8 +8,7 @@ test_that("Newton method can survive non-positive definite Hessian", {
       gradient_stage(
         direction = newton_direction(),
         step_size = more_thuente_ls(initial_step_length = 1)
-      ),
-      verbose = FALSE
+      )
     )
   )
 

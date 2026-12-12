@@ -1,26 +1,12 @@
 # Adaptive Restart --------------------------------------------------------
 
-# Adds Adaptive Restart for optimizers which are using a momentum scheme.
-#
-# Candes and O'Donoghue suggested a restart scheme for Nesterov Accelerated
-# Gradient schemes to avoid oscillatory behavior. It effectively restarts the
-# momentum part of the optimization and can hence be applied to any optimization
-# that uses momentum.
-#
-# There are two ways to check if a restart is needed: comparing the direction
-# of the optimization with the gradient to see if the direction is a descent
-# direction (gradient-based validation), or by comparing function evaluation
-# before and after the step (function-based validation). Normally, the gradient
-# based validation is cheaper, because the gradient has to be calculated
-# anyway, including at the extrapolated point for NAG. If using a
-# line search that calculates the function, then you probably get the function
-# based validation for free.
-#
-# opt An optimizer
-# validation_type - one of "fn" or "gr" for function- or gradient-based
-# validation, respectively.
+# Momentum can restart on insufficient objective decrease, a non-descent
+# update, or a decrease in speed. Gradient restart uses the starting gradient.
 # wait - number of iterations after a restart to wait before validating again.
 adaptive_restart <- function(opt, validation_type, wait = 1) {
+  if (!(validation_type %in% c("fn", "gr", "speed"))) {
+    stop("Unknown restart rule: ", validation_type, call. = FALSE)
+  }
   stage_names <- names(opt$stages)
   if (!("momentum" %in% stage_names)) {
     stop("Adaptive restart is only applicable to optimizers which use momentum")
@@ -29,73 +15,23 @@ adaptive_restart <- function(opt, validation_type, wait = 1) {
     stop("Gradient restart requires a gradient-first optimizer")
   }
   opt$restart_wait <- wait
-  append_depends(
-    opt,
-    "momentum",
-    "direction",
-    c("adaptive_restart", paste0("validate_", validation_type))
-  )
-}
-
-# Replace the usual momentum after step event with one which restarts
-# the momentum if validation failed
-require_adaptive_restart <- function(opt, par, fg, iter, par0, update) {
-  if (!opt$ok && can_restart(opt, iter)) {
-    opt <- life_cycle_hook("momentum", "init", opt, par, fg, iter)
-    opt$restart_at <- iter
-  } else {
-    opt$cache$update_old <- update
-  }
-  opt
-}
-attr(require_adaptive_restart, "event") <- "after step"
-# Should have the same name as normal update old: we want to replace that hook
-attr(require_adaptive_restart, "name") <- "update_old"
-attr(require_adaptive_restart, "depends") <- "update_old_init"
-
-# Add a depend function to one of opt, a stage or sub stage
-append_depends <- function(
-  opt,
-  stage_type = NULL,
-  sub_stage_type = NULL,
-  new_depends
-) {
-  if (!is.null(sub_stage_type)) {
-    if (is.null(stage_type)) {
-      stop("Must provide stage for sub_stage '", sub_stage_type, "'")
-    }
-    stage <- opt$stages[[stage_type]]
-    if (is.null(stage)) {
-      stop("No stage '", stage_type, "' exists for this optimizer")
-    }
-    depends <- stage[[sub_stage_type]]$depends
-  } else if (!is.null(stage_type)) {
-    stage <- opt$stages[[stage_type]]
-    if (is.null(stage)) {
-      stop("No stage '", stage_type, "' exists for this optimizer")
-    }
-    depends <- stage$depends
-  } else {
-    depends <- opt$depends
-  }
-  if (is.null(depends)) {
-    depends <- c()
-  }
-
-  depends <- c(depends, new_depends)
-
-  if (!is.null(sub_stage_type)) {
-    opt$stages[[stage_type]][[sub_stage_type]]$depends <- depends
-  } else if (!is.null(stage_type)) {
-    opt$stages[[stage_type]]$depends <- depends
-  } else {
-    opt$depends <- depends
-  }
-
+  opt$restart_rule <- validation_type
   opt
 }
 
 # True if we aren't currently waiting between restarts
 can_restart <- function(opt, iter) {
   is.null(opt$restart_at) || iter - opt$restart_at > opt$restart_wait
+}
+
+# Compare the complete update with the previous point or displacement.
+passes_restart_check <- function(opt, update) {
+  iter <- opt$iter
+  isTRUE(switch(
+    opt$restart_rule,
+    fn = opt$cache$fn_new < get_fn_curr(opt, iter),
+    gr = dot(get_gr_curr(opt, iter), update) < 0,
+    speed = sqnorm2(update) > sqnorm2(opt$cache$update_old),
+    stop("Unknown restart rule: ", opt$restart_rule, call. = FALSE)
+  ))
 }

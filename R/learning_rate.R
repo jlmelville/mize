@@ -71,7 +71,7 @@ delta_bar_delta <- function(
       } else {
         sub_stage$value <- NULL
       }
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
       delta <- get_gr_curr(opt, iter)
@@ -132,8 +132,6 @@ delta_bar_delta <- function(
       }
       sub_stage$gamma_old <- gamma
       list(opt = opt, sub_stage = sub_stage)
-    },
-    # Both momentum variants compare against the last complete update.
-    depends = c("gradient", if (use_momentum) "update_old")
+    }
   ))
 }

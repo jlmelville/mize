@@ -859,14 +859,7 @@ make_mize <- function(
   }
 
   # Create Gradient Descent stage
-  opt <- make_opt(
-    make_stages(
-      gradient_stage(
-        direction = dir_type,
-        step_size = step_type
-      )
-    )
-  )
+  opt <- make_opt(gradient_stage(direction = dir_type, step_size = step_type))
 
   # Momentum Configuration
   if (is.null(mom_type)) {

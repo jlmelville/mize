@@ -410,7 +410,7 @@
 #'   A restart or an unmeasured displacement cannot trigger this tolerance.
 #' * A non-finite candidate parameter vector is indicated by
 #'   `terminate$what` being `"par_inf"`. The update is rejected and `par` is
-#'   rolled back before a downstream hook or callback can observe the candidate.
+#'   rolled back before a later stage or callback can observe the candidate.
 #'
 #' Once `max_fn`, `max_gr`, or `max_fg` is the termination reason, no later
 #' function or gradient callback is made, even if another callback-specific

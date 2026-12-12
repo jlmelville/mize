@@ -383,111 +383,31 @@ make_progress <- function() {
 
 # Constructor -------------------------------------------------------------
 
-# Creates an optimizer
-make_opt <- function(stages, verbose = FALSE) {
-  opt <- list(
-    init = function(opt, par, fg, iter) {
-      opt <- default_handler("opt", "init", opt, par, fg, iter)
-      for (i in 1:length(opt$stages)) {
-        opt$stage_i <- i
-        opt <- life_cycle_hook(opt$stages[[i]]$type, "init", opt, par, fg, iter)
-      }
-      opt
-    },
+# The public factory assembles an ordered list of numerical stages.
+# Execution and allowed state transitions live in life_cycle.R.
+make_opt <- function(stages) {
+  list(
     cache = list(),
     stages = stages,
     counts = make_counts(),
-    hooks = list(),
-    handlers = list(),
     eager_update = FALSE,
     is_terminated = FALSE,
-    is_initialized = FALSE,
-    verbose = verbose
+    is_initialized = FALSE
   )
-
-  if (!is.null(opt$init)) {
-    attr(opt$init, "event") <- "init opt"
-    attr(opt$init, "name") <- "handler"
-  }
-  opt
 }
 
-# Creates a stage of the optimizer: a gradient_descent or momentum stage
-# normally
-make_stage <- function(type, direction, step_size, depends = NULL) {
-  stage <- list(
+make_stage <- function(type, direction, step_size) {
+  stages <- list()
+  stages[[type]] <- list(
     type = type,
     direction = direction,
-    step_size = step_size,
-    init = function(opt, stage, par, fg, iter) {
-      for (sub_stage_name in c("direction", "step_size")) {
-        phase <- paste0(stage$type, " ", sub_stage_name)
-        opt <- life_cycle_hook(phase, "init", opt, par, fg, iter)
-      }
-
-      list(opt = opt)
-    },
-    calculate = function(opt, stage, par, fg, iter) {
-      for (sub_stage_name in c("direction", "step_size")) {
-        phase <- paste0(stage$type, " ", sub_stage_name)
-        opt <- life_cycle_hook(phase, "during", opt, par, fg, iter)
-      }
-
-      list(opt = opt)
-    },
-    after_stage = function(opt, stage, par, fg, iter) {
-      for (sub_stage_name in c("direction", "step_size")) {
-        phase <- paste0(stage$type, " ", sub_stage_name)
-        opt <- life_cycle_hook(phase, "after", opt, par, fg, iter)
-        stage <- opt$stages[[stage$type]]
-      }
-      stage$result <- stage$direction$value * stage$step_size$value
-      list(stage = stage)
-    },
-    counts = make_counts()
+    step_size = step_size
   )
-
-  if (!is.null(depends)) {
-    stage$depends <- depends
-  }
-
-  if (!is.null(stage$init)) {
-    attr(stage$init, "event") <- paste0("init ", type)
-    attr(stage$init, "name") <- "handler"
-  }
-  if (!is.null(stage$calculate)) {
-    attr(stage$calculate, "event") <- paste0("during ", type)
-    attr(stage$calculate, "name") <- "handler"
-  }
-  if (!is.null(stage$after_stage)) {
-    attr(stage$after_stage, "event") <- paste0("after ", type)
-    attr(stage$after_stage, "name") <- "handler"
-  }
-  if (!is.null(stage$after_step)) {
-    attr(stage$after_step, "event") <- "after step"
-    attr(stage$after_step, "name") <- paste0(type, " after step")
-  }
-
-  res <- list()
-  res[[type]] <- stage
-  res
+  stages
 }
 
-# Creates a sub stage: a direction or a step size
 make_sub_stage <- function(sub_stage, type) {
   sub_stage$type <- type
-  if (!is.null(sub_stage$init)) {
-    attr(sub_stage$init, "event") <- paste0("init ", sub_stage$type)
-    attr(sub_stage$init, "name") <- "handler"
-  }
-  if (!is.null(sub_stage$calculate)) {
-    attr(sub_stage$calculate, "event") <- paste0("during ", sub_stage$type)
-    attr(sub_stage$calculate, "name") <- "handler"
-  }
-  if (!is.null(sub_stage$after_step)) {
-    attr(sub_stage$after_step, "event") <- "after step"
-    attr(sub_stage$after_step, "name") <- paste0(sub_stage$type, " after step")
-  }
   sub_stage
 }
 
@@ -496,8 +416,7 @@ gradient_stage <- function(direction, step_size) {
   make_stage(
     type = "gradient_descent",
     direction,
-    step_size,
-    depends = c("gradient")
+    step_size
   )
 }
 
@@ -510,7 +429,7 @@ momentum_stage <- function(
 }
 
 # Creates a momentum "correction" stage. If linear weighting is asked for, then
-# mu * the gradient direction is substracted from the result.
+# subtract a fraction of the gradient step from the result.
 momentum_correction_stage <- function(
   direction = momentum_correction_direction(),
   step_size = momentum_correction_step()
@@ -518,22 +437,14 @@ momentum_correction_stage <- function(
   make_stage(type = "momentum_correction", direction, step_size)
 }
 
-# Creates stages from a passed list. Should contain lists created from calling
-# a specific stage function like momentum_stage or gradient_stage
+# Concatenation preserves duplicates so check_stages() can reject them.
 make_stages <- function(...) {
-  stages <- list()
-  varargs <- list(...)
-  for (arg in varargs) {
-    for (i in names(arg)) {
-      stages[[i]] <- arg[[i]]
-    }
-  }
-  stages
+  c(...)
 }
 
 # Add a stage to the end of an optimizer stage list
 append_stage <- function(opt, stage) {
-  opt$stages <- c(opt$stages, stage)
+  opt$stages <- make_stages(opt$stages, stage)
   opt
 }
 
@@ -720,7 +631,7 @@ is_last_stage <- function(opt, stage) {
 # Is the first stage of optimization gradient descent
 # (i.e. not nesterov momentum)
 grad_is_first_stage <- function(opt) {
-  is_first_stage(opt, opt$stages[["gradient_descent"]])
+  identical(opt$stages[[1]]$type, "gradient_descent")
 }
 
 # Has fn_new already been calculated for the specified iteration

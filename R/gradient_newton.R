@@ -4,7 +4,6 @@
 newton_direction <- function(try_safe_chol = FALSE) {
   make_direction(list(
     init = function(opt, stage, sub_stage, par, fg, iter) {
-      opt$cache$gr_curr <- NULL
       sub_stage$direction_reason <- NULL
       list(opt = opt, sub_stage = sub_stage)
     },
@@ -189,7 +188,8 @@ tn_direction <- function(
   } else {
     memory <- NULL
   }
-  tn <- make_direction(list(
+  make_direction(list(
+    uses_history = preconditioner == "l-bfgs",
     init = function(opt, stage, sub_stage, par, fg, iter) {
       if (preconditioner == "l-bfgs") {
         sub_stage$preconditioner <- lbfgs_history(memory)
@@ -197,7 +197,7 @@ tn_direction <- function(
 
       # The previous inner solution and curvature history belong to this run.
       sub_stage$value <- NULL
-      list(sub_stage = sub_stage)
+      list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
       gm <- get_gr_curr(opt, iter)
@@ -255,12 +255,6 @@ tn_direction <- function(
       list(opt = opt, sub_stage = sub_stage)
     }
   ))
-
-  if (preconditioner == "l-bfgs") {
-    tn$depends <- append(tn$depends, c("gradient_old", "update_old"))
-  }
-
-  tn
 }
 
 # Linear CG inner loop of truncated Newton
