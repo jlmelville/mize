@@ -592,7 +592,7 @@ test_that("Bold Driver zero momentum steps remain safe with and without cache", 
   # applied to the completed update or raised from zero by a minimum floor.
   first <- opt_loop(opt, rb0, rosenbrock_fg, 1, ret_opt = TRUE)
   expect_equal(first$opt$stages$momentum$result, c(0, 0))
-  expect_equal(first$opt$stages$momentum$step_size$completed_value, 0)
+  expect_equal(first$opt$last_step$mu, 0)
   expect_equal(first$opt$stages$momentum$step_size$value, 1)
   expect_equal(
     first$par,
@@ -619,7 +619,7 @@ test_that("Bold Driver zero momentum steps remain safe with and without cache", 
     )
     # The final momentum search finds no strict decrease and remains inactive.
     expect_equal(res$opt$stages$momentum$result, c(0, 0))
-    expect_equal(res$opt$stages$momentum$step_size$completed_value, 0)
+    expect_equal(res$opt$last_step$mu, 0)
     expect_gt(res$opt$stages$momentum$step_size$value, 0)
     results[[length(results) + 1L]] <- res
   }
@@ -1122,8 +1122,9 @@ record_stage_values <- function(env = parent.frame()) {
   local_mocked_bindings(
     propose_stage = function(opt, name, par, fg) {
       result <- propose(opt, name, par, fg)
-      opt <- calc_fn(result$opt, result$par, fg$fn)
-      opt$all_fs <- c(opt$all_fs, opt$fn)
+      obs <- observe_point(result$opt, result$par, fg, "fn")
+      opt <- obs$opt
+      opt$all_fs <- c(opt$all_fs, obs$value)
       result$opt <- opt
       result
     },

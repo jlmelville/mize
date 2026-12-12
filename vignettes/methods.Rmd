@@ -125,11 +125,10 @@ stopifnot(all(vapply(
 | Momentum, NAG | Default `mom_schedule` is 0.9 for Momentum and `"nsconvex"` for NAG |
 | DBD | `step0 = "rasmussen"`, `step_up = 1.1`, `step_down = 0.5`, `dbd_weight = 0.1` |
 
-Other methods ignore these method-specific controls. Two options cross method
-boundaries. CG and TN use `memory` when `preconditioner = "L-BFGS"`. Any
-method can add momentum by supplying `mom_schedule`. DBD ignores `line_search`
-and uses its own step controls. See [the function reference](../reference/mize.html)
-for the complete argument list.
+CG and TN use `memory` when `preconditioner = "L-BFGS"`. You can add
+momentum with `mom_schedule` unless you use BB steps, a nonmonotone
+Armijo window or AdGD. DBD uses its own step controls. See the
+[function reference](../reference/mize.html) for the complete argument list.
 
 ## Tune the line search when
 
@@ -158,10 +157,11 @@ provide:
 | `"Hager-Zhang"` | Standard curvature plus approximate Armijo by default | CG-oriented Wolfe search with Hager-Zhang initializers |
 | `"Backtracking"` | Armijo sufficient decrease | Simpler search when a curvature condition is unnecessary |
 | `"Bold Driver"` | Any finite objective decrease | Heuristic adaptation from the preceding accepted step |
+| `"AdGD"` | No search. Supply a positive numeric `step0`, then adapt to gradient changes | Unnormalized SD without momentum when objective trials are expensive |
 | `"Constant"` | No search; always uses numeric `step0` | Known learning rate or a controlled experiment |
 
 `c2`, `strong_curvature`, and `approx_armijo` apply only to Wolfe searches.
-`c1` also applies to Armijo backtracking. Bold driver and constant steps ignore
+`c1` also applies to Armijo backtracking. Bold driver, AdGD and constant steps ignore
 those controls, and `ls_max_alpha` and `ls_safe_cubic` are
 More-Thuente-specific. The default `c2` is 0.9 for NEWTON, PHESS, BFGS,
 L-BFGS and TN, and 0.1 for other methods, including SR1.
@@ -310,6 +310,14 @@ After the first iteration, `step_next_init` can use a slope ratio, quadratic int
 Hager-Zhang `"hz"` rule, or a fixed positive number. If the previous search returned a zero step,
 the named rules use `step0` again. This matters for momentum methods, which can move the parameters
 even when the gradient search fails and so continue to another iteration.
+
+With unnormalized SD and no momentum, backtracking also accepts `"BB1"`,
+`"BB2"`, or `"BB-alt"`. These estimate a step from the last change in
+gradient. To allow uphill steps, try `step_next_init = "BB-alt"` with
+`nonmonotone_window = 10`. The default quadratic initializer relies on a
+decrease and falls back to `step0` after an uphill step. See
+[Spectral steps](spectral.html) for a comparison with ordinary Armijo and
+with `"AdGD"`, which skips the search altogether.
 
 With a previous nonzero step, the Hager-Zhang rule may make one objective-only probe to fit a
 quadratic. It does so only when both the local line-search budgets and the remaining hard budgets

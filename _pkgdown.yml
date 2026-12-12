@@ -38,6 +38,8 @@ navbar:
           href: articles/mize.html
         - text: Choosing methods and tuning
           href: articles/methods.html
+        - text: Spectral steps
+          href: articles/spectral.html
         - text: Convergence
           href: articles/convergence.html
         - text: Stateful optimization
@@ -80,6 +82,7 @@ articles:
     contents:
       - mize
       - methods
+      - spectral
       - convergence
       - stateful
       - mmds

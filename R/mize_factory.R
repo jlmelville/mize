@@ -205,16 +205,20 @@ mize_validate_initial_par <- function(par) {
 #' @param dbd_weight Numeric weighting value used by the `"DBD"` method only,
 #'   and only if no momentum scheme is provided. Must be between 0 and 1,
 #'   inclusive.
-#' @param line_search Type of line search to use. See 'Details' of
-#'   [mize()].
-#' @param c1 Sufficient decrease parameter for Wolfe-type line searches. Should
-#'   be a value between 0 and 1.
-#' @param c2 Sufficient curvature parameter for line search for Wolfe-type line
-#'   searches. Should be a value between `c1` and 1.
-#' @param step0 Initial value for the line search on the first step. See
-#'   'Details' of [mize()].
-#' @param step_next_init Initial step for subsequent Wolfe or backtracking
-#'   searches. See [mize()] for the available rules.
+#' @param line_search Line search or step rule. Use `"AdGD"` for adaptive
+#'   gradient descent with unnormalized SD and no momentum. See the Line
+#'   Search section of [mize()].
+#' @param nonmonotone_window Positive integer giving the number of recent
+#'   objective values in the Armijo reference, including the current value.
+#'   The default of 1 requires decrease from the current point. Larger windows
+#'   require `method = "SD"` with backtracking, no normalization and no momentum.
+#' @param c1,c2 Line search constants. Wolfe and Armijo searches use `c1`
+#'   for sufficient decrease, with `0 < c1 < 1`. Only Wolfe searches use
+#'   `c2` for curvature, with `c1 < c2 < 1`.
+#' @param step0 Starting step length or initializer. AdGD requires a positive
+#'   finite number. See [mize()] for the available search initializers.
+#' @param step_next_init Initial step for later Wolfe or backtracking searches.
+#'   Plain SD with backtracking also accepts `"BB1"`, `"BB2"` and `"BB-alt"`.
 #' @param try_newton_step Adjust calculated initial steps toward a unit step.
 #'   See the line search defaults in [mize()].
 #' @param ls_max_fn Maximum number of function evaluations allowed during a line
@@ -225,11 +229,9 @@ mize_validate_initial_par <- function(par) {
 #'   during a line search.
 #' @param ls_max_alpha Maximum value of alpha allowed during line search. Only
 #'   applies for `line_search = "more-thuente"`.
-#' @param ls_max_alpha_mult The maximum value that can be attained by the ratio
-#'   of the initial guess for alpha for the current line search, to the final
-#'   value of alpha of the previous line search. Used to stop line searches
-#'   diverging due to very large initial guesses. Only applies for Wolfe-type
-#'   line searches.
+#' @param ls_max_alpha_mult Limit the next Wolfe or backtracking proposal to
+#'   this multiple of the previous positive step. First-step estimates and
+#'   fallbacks to `step0` are exempt.
 #' @param ls_safe_cubic (Optional). If `TRUE`, check that cubic
 #'   interpolation in the Wolfe line search does not produce too small a value.
 #'   Only applies for `line_search = "more-thuente"`.
@@ -362,7 +364,8 @@ make_mize <- function(
   rel_tol = abs_tol,
   grad_tol = NULL,
   ginf_tol = NULL,
-  step_tol = NULL
+  step_tol = NULL,
+  nonmonotone_window = 1
 ) {
   # Gradient Descent Direction configuration
   dir_type <- NULL
@@ -437,15 +440,9 @@ make_mize <- function(
     },
     newton = {
       dir_type <- newton_direction()
-      if (is.null(try_newton_step)) {
-        try_newton_step <- TRUE
-      }
     },
     phess = {
       dir_type <- partial_hessian_direction()
-      if (is.null(try_newton_step)) {
-        try_newton_step <- TRUE
-      }
     },
     cg = {
       cg_update <- match.arg(
@@ -486,21 +483,12 @@ make_mize <- function(
     },
     bfgs = {
       dir_type <- bfgs_direction(scale_inverse = scale_hess)
-      if (is.null(try_newton_step)) {
-        try_newton_step <- TRUE
-      }
     },
     sr1 = {
       dir_type <- sr1_direction(scale_inverse = scale_hess)
-      if (is.null(try_newton_step)) {
-        try_newton_step <- TRUE
-      }
     },
     "l-bfgs" = {
       dir_type <- lbfgs_direction(memory = memory, scale_inverse = scale_hess)
-      if (is.null(try_newton_step)) {
-        try_newton_step <- TRUE
-      }
     },
     nag = {
       dir_type <- sd_direction(normalize = norm_direction)
@@ -542,21 +530,28 @@ make_mize <- function(
         preconditioner = preconditioner,
         memory = memory
       )
-      if (is.null(try_newton_step)) {
-        try_newton_step <- TRUE
-      }
     },
     stop("Unknown method: '", method, "'")
   )
 
-  # If it's not already been turned on, turn off the Newton step option
+  newton_like <- method %in% c("newton", "phess", "bfgs", "l-bfgs", "tn")
   if (is.null(try_newton_step)) {
-    try_newton_step <- FALSE
+    try_newton_step <- newton_like || method == "sr1"
   }
 
   # Line Search configuration
-  step_type <- NULL
-  if (method == "dbd") {
+  line_search <- resolve_step_rule(
+    method,
+    line_search,
+    step_next_init,
+    nonmonotone_window,
+    norm_direction,
+    mom_schedule
+  )
+  if (line_search == "adgd") {
+    mize_validate_positive_numeric(step0, "step0")
+    step_type <- adaptive_gradient_step(step0)
+  } else if (line_search == "dbd") {
     mize_validate_positive_numeric(step_up, "step_up")
     step_up_fun <- match.arg(step_up_fun)
     if (!is.null(step_down)) {
@@ -617,43 +612,8 @@ make_mize <- function(
       use_momentum = !is.null(mom_schedule)
     )
   } else {
-    line_search <- match.arg(
-      tolower(line_search),
-      c(
-        "more-thuente",
-        "mt",
-        "rasmussen",
-        "bold driver",
-        "backtracking",
-        "constant",
-        "schmidt",
-        "minfunc",
-        "armijo",
-        "hager-zhang",
-        "hz"
-      )
-    )
-    if (line_search == "hager-zhang") {
-      line_search <- "hz"
-    }
-    if (line_search == "more-thuente") {
-      line_search <- "mt"
-    }
-    if (line_search == "minfunc") {
-      line_search <- "schmidt"
-    }
-    if (line_search == "armijo") {
-      line_search <- "backtracking"
-    }
-
-    if (method %in% c("newton", "phess", "bfgs", "l-bfgs", "tn")) {
-      if (is.null(c2)) {
-        c2 <- 0.9
-      }
-    } else {
-      if (is.null(c2)) {
-        c2 <- 0.1
-      }
+    if (is.null(c2)) {
+      c2 <- if (newton_like) 0.9 else 0.1
     }
 
     wolfe_searches <- c("mt", "rasmussen", "schmidt", "hz")
@@ -837,6 +797,7 @@ make_mize <- function(
         initial_step_length = step0,
         try_newton_step = try_newton_step,
         step_down = step_down,
+        window = nonmonotone_window,
         max_fn = ls_max_fn,
         max_gr = ls_max_gr,
         max_fg = ls_max_fg,
@@ -987,4 +948,74 @@ make_mize <- function(
   }
 
   opt
+}
+
+
+resolve_step_rule <- function(
+  method,
+  line_search,
+  step_next_init,
+  window,
+  norm_direction,
+  mom_schedule
+) {
+  mize_validate_count(window, "nonmonotone_window", minimum = 1)
+  if (window > .Machine$integer.max) {
+    stop("nonmonotone_window exceeds the maximum integer", call. = FALSE)
+  }
+  # AdGD requires its full name so "a" continues to select Armijo.
+  adgd <- is.character(line_search) &&
+    identical(tolower(unname(line_search)), "adgd")
+  spectral_search <- is_bb_rule(step_next_init) || window > 1
+  if (adgd || spectral_search) {
+    if (method != "sd" || norm_direction || !is.null(mom_schedule)) {
+      stop(
+        "AdGD, BB and windowed Armijo require unnormalized SD without momentum",
+        call. = FALSE
+      )
+    }
+  }
+  if (method == "dbd") {
+    return("dbd")
+  }
+  if (adgd) {
+    if (!is.null(step_next_init)) {
+      stop(
+        "AdGD chooses its own steps after step0. Omit step_next_init.",
+        call. = FALSE
+      )
+    }
+    if (window > 1) {
+      stop("nonmonotone_window > 1 requires backtracking", call. = FALSE)
+    }
+    return("adgd")
+  }
+  name <- match.arg(
+    tolower(line_search),
+    c(
+      "more-thuente",
+      "mt",
+      "rasmussen",
+      "bold driver",
+      "backtracking",
+      "constant",
+      "schmidt",
+      "minfunc",
+      "armijo",
+      "hager-zhang",
+      "hz"
+    )
+  )
+  search <- switch(
+    name,
+    "hager-zhang" = "hz",
+    "more-thuente" = "mt",
+    minfunc = "schmidt",
+    armijo = "backtracking",
+    name
+  )
+  if (spectral_search && search != "backtracking") {
+    stop("BB and nonmonotone_window > 1 require backtracking", call. = FALSE)
+  }
+  search
 }

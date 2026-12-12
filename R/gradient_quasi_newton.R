@@ -114,8 +114,8 @@ bfgs_direction <- function(scale_inverse = FALSE) {
       n <- length(par)
       sub_stage$value <- rep(0, n)
 
-      if (!is.null(fg$hi)) {
-        curvature <- calc_hi(opt, par, fg$hi)
+      if (!is.null(fg[["hi"]])) {
+        curvature <- calc_hi(opt, par, fg)
         opt <- curvature$opt
         hm <- curvature$value
         if (!is.matrix(hm)) {
@@ -188,7 +188,7 @@ bfgs_update <- function(hm, sm, ym, scale_inverse = FALSE) {
 
 # Multiplying both vectors by a common factor leaves the secant equation
 # unchanged. Keep extreme pairs in range for products of dot products.
-bfgs_pair <- function(sm, ym, eps_curv = 1e-8) {
+positive_curvature_pair <- function(sm, ym, eps_curv = 1e-8) {
   scale <- max(abs(sm), abs(ym))
   if (!is.finite(scale) || scale == 0) {
     return(NULL)
@@ -202,6 +202,17 @@ bfgs_pair <- function(sm, ym, eps_curv = 1e-8) {
     return(NULL)
   }
 
+  list(s = sm, y = ym, ys = ys)
+}
+
+bfgs_pair <- function(sm, ym, eps_curv = 1e-8) {
+  pair <- positive_curvature_pair(sm, ym, eps_curv)
+  if (is.null(pair)) {
+    return(NULL)
+  }
+  sm <- pair$s
+  ym <- pair$y
+  ys <- pair$ys
   # An absolute epsilon here can dominate a valid small curvature pair.
   rho <- 1 / ys
   gamma <- ys / dot(ym)
@@ -239,8 +250,8 @@ sr1_direction <- function(
       n <- length(par)
       sub_stage$value <- rep(0, n)
 
-      if (!is.null(fg$hi)) {
-        curvature <- calc_hi(opt, par, fg$hi)
+      if (!is.null(fg[["hi"]])) {
+        curvature <- calc_hi(opt, par, fg)
         opt <- curvature$opt
         hm <- curvature$value
         if (!is.matrix(hm)) {
@@ -473,8 +484,8 @@ lbfgs_direction <- function(
       gm_old <- opt$cache$gr_old
 
       hi <- NULL
-      if (!is.null(fg$hi)) {
-        curvature <- calc_hi(opt, par, fg$hi)
+      if (!is.null(fg[["hi"]])) {
+        curvature <- calc_hi(opt, par, fg)
         opt <- curvature$opt
         hi <- curvature$value
       }

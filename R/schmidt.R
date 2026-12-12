@@ -308,6 +308,10 @@ run_schmidt_armijo_search <- function(
   gradient_evaluations <- 0L
   best_decreasing_point <- NULL
   trial_alpha <- initial_alpha
+  reference <- initial_point$armijo_reference
+  if (is.null(reference)) {
+    reference <- initial_point$value
+  }
 
   repeat {
     if (
@@ -357,10 +361,13 @@ run_schmidt_armijo_search <- function(
     }
 
     if (
-      has_strict_decrease &&
-        isTRUE(line_point_satisfies_armijo(
-          initial_point,
-          trial_point,
+      trial_point_is_usable &&
+        isTRUE(trial_point$value < reference) &&
+        isTRUE(armijo_condition_is_met(
+          reference,
+          initial_point$slope,
+          trial_alpha,
+          trial_point$value,
           armijo_constant
         ))
     ) {

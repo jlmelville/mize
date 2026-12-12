@@ -154,74 +154,44 @@ mize_step_summary <- function(
   }
 
   f <- NULL
-  if (calc_fn || has_fn_curr(opt, iter + 1)) {
-    if (!has_fn_curr(opt, iter + 1)) {
-      if (count_fg) {
-        opt <- calc_fn_curr(opt, par, fg$fn, iter + 1)
-        if (has_fn_curr(opt, iter + 1)) {
-          f <- opt$cache$fn_curr
-        }
-      } else {
-        f <- mize_validate_objective_result(fg$fn(par), "fg$fn(par)")
-      }
+  if (has_fn_curr(opt, iter + 1)) {
+    f <- opt$cache$fn_curr
+  } else if (calc_fn) {
+    if (count_fg) {
+      obs <- observe_point(opt, par, fg, "fn")
+      opt <- obs$opt
+      f <- obs$value
+      if (!is.null(f)) opt <- set_fn_curr(opt, f, iter + 1)
     } else {
-      f <- opt$cache$fn_curr
+      f <- evaluate_fn(fg, par)
     }
   }
 
-  g2n <- NULL
-  ginfn <- NULL
-  if (calc_gr || has_gr_curr(opt, iter + 1)) {
-    if (!has_gr_curr(opt, iter + 1)) {
-      if (count_fg) {
-        terminate <- callback_budget_termination(opt, "gr")
-        if (is.null(terminate)) {
-          g <- mize_validate_gradient_result(
-            fg$gr(par),
-            length(par),
-            "fg$gr(par)"
-          )
-          opt$counts$gr <- opt$counts$gr + 1
-          if (grad_is_first_stage(opt)) {
-            opt <- set_gr_curr(opt, g, iter + 1)
-          }
-        } else {
-          opt <- set_mize_termination(opt, terminate)
-        }
-      } else {
-        g <- mize_validate_gradient_result(
-          fg$gr(par),
-          length(par),
-          "fg$gr(par)"
-        )
+  g <- NULL
+  if (has_gr_curr(opt, iter + 1)) {
+    g <- opt$cache$gr_curr
+  } else if (calc_gr) {
+    if (count_fg) {
+      obs <- observe_point(opt, par, fg, "gr")
+      opt <- obs$opt
+      g <- obs$value
+      if (!is.null(g) && grad_is_first_stage(opt)) {
+        opt <- set_gr_curr(opt, g, iter + 1)
       }
     } else {
-      g <- opt$cache$gr_curr
-    }
-    if (exists("g", inherits = FALSE) && 2 %in% gr_norms) {
-      g2n <- norm2(g)
-    }
-    if (exists("g", inherits = FALSE) && Inf %in% gr_norms) {
-      ginfn <- norm_inf(g)
+      g <- evaluate_gr(fg, par)
     }
   }
+  g2n <- if (!is.null(g) && 2 %in% gr_norms) norm2(g)
+  ginfn <- if (!is.null(g) && Inf %in% gr_norms) norm_inf(g)
 
   if (iter > 0 && !is.null(par_old)) {
     step_size <- norm2(par - par_old)
   } else {
-    step_size <- opt$no_step_displacement
+    step_size <- opt$last_step$displacement
   }
 
-  alpha <- 0
-  gradient_step_size <- opt$stages[["gradient_descent"]]$step_size
-  alpha_value <- gradient_step_size$completed_value
-  if (is.null(alpha_value)) {
-    alpha_value <- gradient_step_size$value
-  }
-  if (!is.null(alpha_value)) {
-    alpha <- norm2(alpha_value)
-  }
-
+  facts <- opt$last_step
   res <- list(
     opt = opt,
     f = f,
@@ -232,32 +202,15 @@ mize_step_summary <- function(
     nh = opt$counts$hs,
     nhi = opt$counts$hi,
     step = step_size,
-    alpha = alpha,
+    alpha = if (is.null(facts$alpha)) 0 else facts$alpha,
     iter = iter
   )
 
-  step_size_diagnostics <- opt$stages[["gradient_descent"]]$step_size
-  for (diagnostic_name in c(
-    "alpha_init",
-    "slope_init",
-    "ls_reason",
-    "ls_outcome",
-    "ls_nf",
-    "ls_ng"
-  )) {
-    res[[diagnostic_name]] <- step_size_diagnostics[[diagnostic_name]]
+  facts[c("alpha", "state", "displacement")] <- NULL
+  if ("momentum" %in% names(opt$stages) && is.null(facts$mu)) {
+    facts$mu <- 0
   }
-
-  direction_diagnostics <- opt$stages[["gradient_descent"]]$direction
-  res$direction_reason <- direction_diagnostics$direction_reason
-
-  if ("momentum" %in% names(opt$stages)) {
-    res$mu <- opt$stages[["momentum"]]$step_size$value
-    if (is.null(res$mu)) {
-      res$mu <- 0
-    }
-  }
-
+  res <- c(res, facts)
   Filter(Negate(is.null), res)
 }
 
@@ -322,6 +275,11 @@ line_search_no_step_termination <- function(mize_step_info) {
 #' already be terminal because a requested observation exhausted a hard callback
 #' budget. Call this function only while that optimizer remains active.
 #'
+#' Objective change is measured between distinct checked iterations with
+#' objective values. To compare the first update with the starting point,
+#' check an initial summary and keep the returned optimizer. Repeating the
+#' check at the same iteration cannot establish zero objective change.
+#'
 #' @param mize_step_info Step info for this iteration, created by
 #'   [mize_step_summary()]
 #' @return `opt` updated with convergence and termination data. See
@@ -360,6 +318,9 @@ check_mize_convergence <- function(mize_step_info) {
       call. = FALSE
     )
   }
+  if (mize_step_info$opt$is_terminated) {
+    return(mize_step_info$opt)
+  }
   classify_transition(mize_step_info)
 }
 
@@ -370,6 +331,10 @@ classify_transition <- function(
 ) {
   opt <- mize_step_info$opt
   convergence <- opt$convergence
+  # A rolled back hard stop is not a completed zero-change iteration.
+  if (identical(opt$last_step$state, "stopped")) {
+    return(opt)
+  }
   terminate <- line_search_no_step_termination(mize_step_info)
   if (!is.null(terminate)) {
     return(set_mize_termination(opt, terminate))
@@ -389,20 +354,20 @@ classify_transition <- function(
   if (!is.null(terminate)) {
     return(set_mize_termination(opt, terminate))
   }
-  if (!check_tolerances) {
-    return(terminate_on_budget(opt))
-  }
-
-  if (has_fn_curr(opt, opt$iter + 1)) {
+  # The starting observation seeds the comparison. Rechecking a summary
+  # must not count as a second, unchanged iterate.
+  previous <- opt$last_check
+  if (
+    (check_tolerances || opt$iter == 0) &&
+      has_fn_curr(opt, opt$iter + 1) &&
+      !identical(previous$iter, opt$iter)
+  ) {
     fn_new <- opt$cache$fn_curr
-    fn_old <- convergence$fn_new
-    convergence$fn_new <- fn_new
-    opt$convergence <- convergence
-
+    opt$last_check <- list(iter = opt$iter, value = fn_new)
     terminate <- check_fn_conv(
       opt,
       opt$iter,
-      fn_old,
+      previous$value,
       fn_new,
       convergence$abs_tol,
       convergence$rel_tol
@@ -412,6 +377,9 @@ classify_transition <- function(
     }
   }
 
+  if (!check_tolerances) {
+    return(terminate_on_budget(opt))
+  }
   terminate <- check_counts(
     opt,
     convergence$max_fn,

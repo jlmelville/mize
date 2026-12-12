@@ -10,10 +10,10 @@ newton_direction <- function(try_safe_chol = FALSE) {
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
       gm <- get_gr_curr(opt, iter)
 
-      if (!is.null(fg$hs)) {
+      if (!is.null(fg[["hs"]])) {
         # B, an approximation to the (or the exact) Hessian
         # We now need to solve Bp = -g for p
-        curvature <- calc_hs(opt, par, fg$hs, allow_vector = TRUE)
+        curvature <- calc_hs(opt, par, fg, allow_vector = TRUE)
         opt <- curvature$opt
         bm <- curvature$value
 
@@ -47,9 +47,9 @@ newton_direction <- function(try_safe_chol = FALSE) {
           pm <- -(1 / bm) * gm
           direction_reason <- "hessian_diagonal"
         }
-      } else if (!is.null(fg$hi)) {
+      } else if (!is.null(fg[["hi"]])) {
         # H, an approximation to (or exact) inverse of the Hessian
-        curvature <- calc_hi(opt, par, fg$hi)
+        curvature <- calc_hi(opt, par, fg)
         opt <- curvature$opt
         hm <- curvature$value
         if (methods::is(hm, "matrix")) {
@@ -82,7 +82,7 @@ newton_direction <- function(try_safe_chol = FALSE) {
 partial_hessian_direction <- function() {
   make_direction(list(
     init = function(opt, stage, sub_stage, par, fg, iter) {
-      curvature <- calc_hs(opt, par, fg$hs, allow_vector = FALSE)
+      curvature <- calc_hs(opt, par, fg, allow_vector = FALSE)
       opt <- curvature$opt
       hm <- curvature$value
       sub_stage$rm <- chol(hm)
@@ -439,11 +439,7 @@ bd_approx <- function(
     ))
   }
 
-  g_fwd <- mize_validate_gradient_result(
-    fg$gr(trial),
-    length(par),
-    "fg$gr(par)"
-  )
+  g_fwd <- evaluate_gr(fg, trial)
   bd <- (g_fwd - gm) / h
   if (any(!is.finite(bd))) {
     bd <- rep(0, length(dm))

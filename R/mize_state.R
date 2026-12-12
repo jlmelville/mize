@@ -268,9 +268,8 @@ mize_init <- function(
   opt$message <- NULL
   opt$ok <- NULL
   opt$restart_at <- NULL
-  opt$no_step_displacement <- NULL
   opt$cache <- list()
-  opt$fn <- NULL
+  opt$last_check <- NULL
 
   if (is.null(opt$convergence)) {
     opt$convergence <- list()
@@ -280,10 +279,11 @@ mize_init <- function(
       opt$convergence[name] <- values[name]
     }
   }
-  opt$convergence$fn_new <- NULL
   mize_validate_convergence_controls(opt$convergence)
 
   opt <- initialize_stages(opt, par, fg)
+  opt$last_step <- step_diagnostics(opt$stages$gradient_descent$step_size)
+  opt$last_step$mu <- opt$stages$momentum$step_size$value
   opt$is_initialized <- TRUE
   terminate_on_budget(opt)
 }

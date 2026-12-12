@@ -53,14 +53,12 @@ bold_driver <- function(
         opt$eager_update <- TRUE
       }
       sub_stage$value <- sub_stage$init_value
-      sub_stage$completed_value <- NULL
       sub_stage <- clear_search_diagnostics(sub_stage)
       list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
       pm <- stage$direction$value
       sub_stage$alpha_init <- sub_stage$value
-      sub_stage$completed_value <- 0
       sub_stage$ls_nf <- 0L
       sub_stage$ls_ng <- 0L
       sub_stage$ls_reason <- NULL
@@ -98,13 +96,14 @@ bold_driver <- function(
           sub_stage$ls_outcome <- "no_step"
           return(list(opt = opt, sub_stage = sub_stage))
         }
-        opt <- calc_fn(opt, par, fg$fn)
+        obs <- observe_point(opt, par, fg, "fn")
+        opt <- obs$opt
         if (!is.null(opt$terminate)) {
           sub_stage$value <- 0
           return(list(opt = opt, sub_stage = sub_stage))
         }
         sub_stage$ls_nf <- sub_stage$ls_nf + 1L
-        f0 <- opt$fn
+        f0 <- obs$value
         remaining_fn <- remaining_fn - 1
       }
 
@@ -144,14 +143,15 @@ bold_driver <- function(
           alpha <- alpha_new
           next
         }
-        opt <- calc_fn(opt, para, fg$fn)
+        obs <- observe_point(opt, para, fg, "fn")
+        opt <- obs$opt
         if (!is.null(opt$terminate)) {
           sub_stage$value <- 0
           return(list(opt = opt, sub_stage = sub_stage))
         }
         sub_stage$ls_nf <- sub_stage$ls_nf + 1L
         remaining_fn <- remaining_fn - 1
-        last_fn <- opt$fn
+        last_fn <- obs$value
         previous_parameters <- para
 
         if (is.finite(last_fn) && isTRUE(last_fn < f0)) {
@@ -191,7 +191,6 @@ bold_driver <- function(
       }
 
       sub_stage$value <- alpha
-      sub_stage$completed_value <- alpha
       sub_stage$ls_reason <- termination_reason
       sub_stage$ls_outcome <- "objective_decrease"
       if (is_last_stage(opt, stage)) {

@@ -109,7 +109,7 @@ opt_loop <- function(
     due <- !is.null(check_conv_every) &&
       (final || iter %% check_conv_every == 0)
     no_step <- identical(
-      opt$stages[["gradient_descent"]]$step_size$ls_outcome,
+      opt$last_step$ls_outcome,
       "no_step"
     )
     info <- NULL
@@ -513,44 +513,50 @@ mize_validate_combined_result <- function(value, n, label) {
   value
 }
 
-calc_hs <- function(opt, par, hs, allow_vector) {
+# Resolve only callbacks needed for this operation. Partial name matching
+# could otherwise dispatch to unrelated metadata such as fg$history.
+problem_callback <- function(fg, name) {
+  callback <- fg[[name]]
+  if (!is.function(callback)) {
+    stop("fg$", name, " must be a function", call. = FALSE)
+  }
+  callback
+}
+
+evaluate_fn <- function(fg, par) {
+  fn <- problem_callback(fg, "fn")
+  mize_validate_objective_result(fn(par), "fg$fn(par)")
+}
+
+evaluate_gr <- function(fg, par) {
+  gr <- problem_callback(fg, "gr")
+  mize_validate_gradient_result(gr(par), length(par), "fg$gr(par)")
+}
+
+calc_hs <- function(opt, par, fg, allow_vector) {
+  hs <- problem_callback(fg, "hs")
   value <- validate_hessian(hs(par), length(par), allow_vector)
   opt$counts$hs <- opt$counts$hs + 1
   list(opt = opt, value = value)
 }
 
-calc_hi <- function(opt, par, hi) {
+calc_hi <- function(opt, par, fg) {
+  hi <- problem_callback(fg, "hi")
   value <- validate_inverse_hessian(hi(par), length(par))
   opt$counts$hi <- opt$counts$hi + 1
   list(opt = opt, value = value)
 }
 
-# Uncached function evaluation for arbitrary values of par
-calc_fn <- function(opt, par, fn) {
-  terminate <- callback_budget_termination(opt, "fn")
+# A single observation outside a managed line evaluator. The caller knows
+# which point (if any) can own the result. A blocked call has no value.
+observe_point <- function(opt, par, fg, kind) {
+  terminate <- callback_budget_termination(opt, kind)
   if (!is.null(terminate)) {
-    opt <- set_mize_termination(opt, terminate)
-    return(opt)
+    return(list(opt = set_mize_termination(opt, terminate), value = NULL))
   }
-  opt$fn <- mize_validate_objective_result(fn(par), "fg$fn(par)")
-  opt$counts$fn <- opt$counts$fn + 1
-  opt
-}
-
-# Cached function evaluation for par value after finding a step size
-# (possibly re-usable)
-calc_fn_new <- function(opt, par, fn, iter) {
-  if (is.null(opt$cache$fn_new_iter) || opt$cache$fn_new_iter != iter) {
-    terminate <- callback_budget_termination(opt, "fn")
-    if (!is.null(terminate)) {
-      opt <- set_mize_termination(opt, terminate)
-      return(opt)
-    }
-    value <- mize_validate_objective_result(fn(par), "fg$fn(par)")
-    opt <- set_fn_new(opt, value, iter)
-    opt$counts$fn <- opt$counts$fn + 1
-  }
-  opt
+  value <- switch(kind, fn = evaluate_fn(fg, par), gr = evaluate_gr(fg, par))
+  opt$counts[[kind]] <- opt$counts[[kind]] + 1
+  list(opt = opt, value = value)
 }
 
 # Store val as fn_new for the specified iteration
@@ -560,46 +566,10 @@ set_fn_new <- function(opt, val, iter) {
   opt
 }
 
-# Cached function evaluation for par at starting point
-# (possibly re-usable)
-calc_fn_curr <- function(opt, par, fn, iter) {
-  if (is.null(opt$cache$fn_curr_iter) || opt$cache$fn_curr_iter != iter) {
-    terminate <- callback_budget_termination(opt, "fn")
-    if (!is.null(terminate)) {
-      opt <- set_mize_termination(opt, terminate)
-      return(opt)
-    }
-    value <- mize_validate_objective_result(fn(par), "fg$fn(par)")
-    opt <- set_fn_curr(opt, value, iter)
-    opt$counts$fn <- opt$counts$fn + 1
-  }
-  opt
-}
-
 # Store val as fn_curr for the specified iteration
 set_fn_curr <- function(opt, val, iter) {
   opt$cache$fn_curr <- val
   opt$cache$fn_curr_iter <- iter
-  opt
-}
-
-# Cached gradient evaluation for par value at start of iteration
-# (possibly re-usable)
-calc_gr_curr <- function(opt, par, gr, iter) {
-  if (is.null(opt$cache$gr_curr_iter) || opt$cache$gr_curr_iter != iter) {
-    terminate <- callback_budget_termination(opt, "gr")
-    if (!is.null(terminate)) {
-      opt <- set_mize_termination(opt, terminate)
-      return(opt)
-    }
-    value <- mize_validate_gradient_result(
-      gr(par),
-      length(par),
-      "fg$gr(par)"
-    )
-    opt <- set_gr_curr(opt, value, iter)
-    opt$counts$gr <- opt$counts$gr + 1
-  }
   opt
 }
 

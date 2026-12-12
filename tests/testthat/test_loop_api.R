@@ -219,7 +219,7 @@ test_that("reinitializing clears convergence and terminal state", {
     expect_null(opt$status)
     expect_null(opt$message)
     expect_null(opt$ok)
-    expect_null(opt$convergence$fn_new)
+    expect_null(opt$last_check)
 
     step <- mize_step(opt, c(1), quadratic_fg)
     expect_equal(step$opt$iter, 1)
@@ -288,7 +288,7 @@ test_that("stateful convergence ignores stale function and gradient caches", {
     step_tol = NULL
   )
   opt <- mize_init(opt, c(1), quadratic_fg)
-  opt$convergence$fn_new <- 1
+  opt$last_check <- list(iter = 0, value = 1)
   opt$cache$fn_curr <- 1
   opt$cache$fn_curr_iter <- "invalid"
   opt$cache$gr_curr <- 0
@@ -305,7 +305,7 @@ test_that("stateful convergence ignores stale function and gradient caches", {
 
   expect_null(checked$terminate)
   expect_false(checked$is_terminated)
-  expect_equal(checked$convergence$fn_new, 1)
+  expect_equal(checked$last_check$value, 1)
 })
 
 test_that("cache predicates require exact value fields", {

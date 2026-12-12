@@ -236,6 +236,20 @@ calculate_component <- function(opt, name, part, par, fg) {
   opt
 }
 
+# A component's value can already be the next proposal after finish().
+# Save only facts from calculations that ran in this attempt.
+step_diagnostics <- function(size) {
+  list(
+    alpha = if (is.null(size$value)) 0 else norm2(size$value),
+    alpha_init = size$alpha_init,
+    slope_init = size$slope_init,
+    ls_reason = size$ls_reason,
+    ls_outcome = size$ls_outcome,
+    ls_nf = size$ls_nf,
+    ls_ng = size$ls_ng
+  )
+}
+
 # A stage proposes one contribution. Only eager compositions pass an
 # intermediate point to the next stage (e.g. a momentum-first search).
 propose_stage <- function(opt, name, par, fg) {
@@ -247,9 +261,15 @@ propose_stage <- function(opt, name, par, fg) {
   }
   if (!opt$is_terminated) {
     opt <- calculate_component(opt, name, "step_size", par, fg)
+    stage <- opt$stages[[name]]
+    if (name == "gradient_descent") {
+      opt$last_step <- c(step_diagnostics(stage$step_size), opt$last_step)
+      opt$last_step$direction_reason <- stage$direction$direction_reason
+    } else if (name == "momentum") {
+      opt$last_step$mu <- stage$step_size$value
+    }
   }
   if (!opt$is_terminated) {
-    stage <- opt$stages[[name]]
     delta <- stage$direction$value * stage$step_size$value
     opt$stages[[name]]$result <- delta
     if (opt$eager_update) {
@@ -264,10 +284,13 @@ propose_stage <- function(opt, name, par, fg) {
 # and correction stages. Keep the sum distinct from the gradient sub-step.
 propose_step <- function(opt, par, fg) {
   opt$iter <- opt$iter + 1
+  opt$last_step <- list()
   par0 <- par
   update <- NULL
-  if (identical(opt$restart_rule, "fn")) {
-    opt <- calc_fn_curr(opt, par, fg$fn, opt$iter)
+  if (identical(opt$restart_rule, "fn") && !has_fn_curr(opt, opt$iter)) {
+    base <- observe_point(opt, par, fg, "fn")
+    opt <- base$opt
+    if (!is.null(base$value)) opt <- set_fn_curr(opt, base$value, opt$iter)
   }
 
   for (name in names(opt$stages)) {
@@ -310,7 +333,9 @@ decide_step <- function(step, fg) {
   rule <- opt$restart_rule
   # Keep observing the candidate during the wait to seed the next iteration.
   if (identical(rule, "fn") && !has_fn_new(opt, iter)) {
-    opt <- calc_fn_new(opt, step$par, fg$fn, iter)
+    candidate <- observe_point(opt, step$par, fg, "fn")
+    opt <- candidate$opt
+    if (!is.null(candidate$value)) opt <- set_fn_new(opt, candidate$value, iter)
   }
   if (opt$is_terminated) {
     step$state <- "stopped"
@@ -364,6 +389,7 @@ finish_step <- function(step, fg) {
 
     if (step$state == "restarted") {
       opt <- initialize_stage(opt, "momentum", step$par, fg)
+      opt$last_step$mu <- opt$stages$momentum$step_size$value
       opt$restart_at <- iter
       if (grad_is_first_stage(opt) && has_fn_curr(opt, iter)) {
         opt <- set_fn_curr(opt, opt$cache$fn_curr, iter + 1)
@@ -378,7 +404,7 @@ finish_step <- function(step, fg) {
       # A line-search gradient describes the entire candidate only when
       # no momentum or correction stage can move it again.
       search <- opt$stages$gradient_descent$step_size
-      if (is_single_stage(opt) && isTRUE(search$gradient_is_current)) {
+      if (is_single_stage(opt) && !is.null(search[["gradient"]])) {
         opt <- set_gr_curr(opt, search$gradient, iter + 1)
       }
     }
@@ -394,11 +420,13 @@ finish_step <- function(step, fg) {
   ) {
     opt <- set_gr_curr(opt, starting_gradient, iter + 1)
   }
+  if (budget_stop && has_fn_curr(opt, iter) && !has_fn_curr(opt, iter + 1)) {
+    opt <- set_fn_curr(opt, opt$cache$fn_curr, iter + 1)
+  }
+  opt$last_step$state <- step$state
   # A zero gradient sub-step can coexist with nonzero momentum.
-  opt$no_step_displacement <- if (
-    identical(opt$stages$gradient_descent$step_size$ls_outcome, "no_step")
-  ) {
-    norm2(step$par - step$par0)
+  if (identical(opt$last_step$ls_outcome, "no_step")) {
+    opt$last_step$displacement <- norm2(step$par - step$par0)
   }
 
   step_result(opt, step$par, observations = TRUE)

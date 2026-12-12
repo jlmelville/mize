@@ -5,3 +5,10 @@
 [data-bs-theme="dark"] .navbar .text-danger {
   color: #ffb4b4 !important;
 }
+
+/* Keep the stacked sidebar within the page when a scrollbar takes up space. */
+@media (max-width: 767.98px) {
+  .row > aside {
+    width: calc(100% - 1rem);
+  }
+}

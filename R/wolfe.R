@@ -132,7 +132,8 @@ schmidt_armijo_ls <- function(
   eps = .Machine$double.eps,
   max_fn = Inf,
   max_gr = Inf,
-  max_fg = Inf
+  max_fg = Inf,
+  window = 1
 ) {
   line_search(
     make_schmidt_armijo_search(
@@ -141,6 +142,7 @@ schmidt_armijo_ls <- function(
     ),
     name = "schmidt_armijo",
     trial_needs_gradient = is.null(step_down),
+    window = window,
     max_alpha_mult = max_alpha_mult,
     initializer = initializer,
     initial_step_length = initial_step_length,
@@ -201,18 +203,13 @@ line_search <- function(
   local_gradient_evaluation_limit = Inf,
   local_combined_evaluation_limit = Inf,
   max_alpha_mult = Inf,
-  eps = .Machine$double.eps
+  eps = .Machine$double.eps,
+  window = 1
 ) {
-  # Resolve configuration promises before storing the search closure.
-  # Otherwise the factory frame can keep the problem callbacks alive.
-  force(search_line)
-  force(try_newton_step)
-  force(local_function_evaluation_limit)
-  force(local_gradient_evaluation_limit)
-  force(local_combined_evaluation_limit)
-  force(max_alpha_mult)
-  force(trial_needs_gradient)
-  if (!is.numeric(initializer)) {
+  bb <- is_bb_rule(initializer)
+  if (bb) {
+    initializer <- tolower(initializer)
+  } else if (!is.numeric(initializer)) {
     initializer <- match.arg(
       tolower(initializer),
       c("slope ratio", "quadratic", "hz", "hager-zhang")
@@ -248,229 +245,208 @@ line_search <- function(
   make_step_size(list(
     name = name,
     eps = eps,
-    init = function(opt, stage, sub_stage, par, fg, iter) {
-      if (!is_first_stage(opt, stage)) {
-        # Requires knowing f at the current location
-        # If this step size is part of any stage other than the first
-        # we have to turn on eager updating
-        # message("Wolfe: setting stage updating to eager")
-        opt$eager_update <- TRUE
-      }
-
-      sub_stage$value <- NULL
-      sub_stage$initial_alpha <- NULL
-      sub_stage$previous_slope <- NULL
-      sub_stage$previous_value <- NULL
-      sub_stage$gradient <- NULL
-      sub_stage$gradient_is_current <- NULL
-      sub_stage <- clear_search_diagnostics(sub_stage)
-
-      list(opt = opt, sub_stage = sub_stage)
-    },
-    calculate = function(opt, stage, sub_stage, par, fg, iter) {
-      sub_stage <- clear_search_diagnostics(sub_stage)
-
-      search_direction <- stage$direction$value
-      # Only an exactly zero direction stays zero for every finite alpha.
-      if (isTRUE(all(search_direction == 0))) {
-        sub_stage$value <- 0
-        if (is_last_stage(opt, stage) && has_fn_curr(opt, iter)) {
-          opt <- set_fn_new(opt, opt$cache$fn_curr, iter)
-        }
-        return(list(opt = opt, sub_stage = sub_stage))
-      }
-
-      if (is_first_stage(opt, stage) && has_fn_curr(opt, iter)) {
-        initial_value <- opt$cache$fn_curr
-      } else {
-        opt <- calc_fn(opt, par, fg$fn)
-        if (!is.null(opt$terminate)) {
-          sub_stage$value <- 0
-          return(list(opt = opt, sub_stage = sub_stage))
-        }
-        initial_value <- opt$fn
-      }
-
-      initial_point <- list(
-        alpha = 0,
-        value = initial_value,
-        gradient = get_gr_curr(opt, iter),
-        slope = dot(get_gr_curr(opt, iter), search_direction),
-        parameters = par
-      )
-      sub_stage$slope_init <- initial_point$slope
-
-      previous_alpha <- sub_stage$value
-
-      evaluate_line <- make_line_function(
-        par,
-        fg,
-        search_direction,
-        calc_gradient_default = TRUE
-      )
-
-      remaining_function_evaluations <- local_function_evaluation_limit
-      remaining_gradient_evaluations <- local_gradient_evaluation_limit
-      remaining_combined_evaluations <- local_combined_evaluation_limit
-      if (
-        !is.null(opt$convergence$max_fn) && is.finite(opt$convergence$max_fn)
-      ) {
-        remaining_function_evaluations <- min(
-          remaining_function_evaluations,
-          opt$convergence$max_fn - opt$counts$fn
-        )
-      }
-      if (
-        !is.null(opt$convergence$max_gr) && is.finite(opt$convergence$max_gr)
-      ) {
-        remaining_gradient_evaluations <- min(
-          remaining_gradient_evaluations,
-          opt$convergence$max_gr - opt$counts$gr
-        )
-      }
-      if (
-        !is.null(opt$convergence$max_fg) && is.finite(opt$convergence$max_fg)
-      ) {
-        remaining_combined_evaluations <- min(
-          remaining_combined_evaluations,
-          opt$convergence$max_fg - (opt$counts$fn + opt$counts$gr)
-        )
-      }
-
-      proposed_initial_alpha <- 0
-      probe_function_evaluations <- 0L
-      previous_alpha_is_zero <- !is.null(previous_alpha) &&
-        isTRUE(previous_alpha == 0)
-      if (is.numeric(initializer) && !is.null(previous_alpha)) {
-        proposed_initial_alpha <- initializer
-      } else if (
-        initializer == "slope ratio" &&
-          !previous_alpha_is_zero &&
-          !is.null(sub_stage$previous_slope)
-      ) {
-        # described on p59 of Nocedal and Wright
-        proposed_initial_alpha <- propose_slope_ratio_alpha(
-          previous_alpha,
-          sub_stage$previous_slope,
-          initial_point,
-          eps
-        )
-      } else if (
-        initializer == "quadratic" &&
-          !previous_alpha_is_zero &&
-          !is.null(sub_stage$previous_value)
-      ) {
-        # quadratic interpolation
-        proposed_initial_alpha <- propose_quadratic_initial_alpha(
-          sub_stage$previous_value,
-          initial_point,
-          try_newton_step = try_newton_step
-        )
-      } else if (
-        initializer == "hz" &&
-          !previous_alpha_is_zero &&
-          !is.null(previous_alpha)
-      ) {
-        probe_is_affordable <-
-          remaining_function_evaluations >= 2 &&
-          remaining_gradient_evaluations >= as.integer(trial_needs_gradient) &&
-          remaining_combined_evaluations >= 2 + as.integer(trial_needs_gradient)
-        initial_alpha_result <- propose_next_hager_zhang_alpha(
-          evaluate_line,
-          previous_alpha,
-          initial_point,
-          evaluate_quadratic_probe = probe_is_affordable
-        )
-        proposed_initial_alpha <- initial_alpha_result$alpha
-        probe_function_evaluations <-
-          initial_alpha_result$function_evaluations
-        opt$counts$fn <- opt$counts$fn + probe_function_evaluations
-        remaining_function_evaluations <-
-          remaining_function_evaluations - probe_function_evaluations
-        remaining_combined_evaluations <-
-          remaining_combined_evaluations - probe_function_evaluations
-      }
-
-      # Prevent the next step initial guess being too large
-      if (
-        !is.null(previous_alpha) &&
-          !previous_alpha_is_zero &&
-          isTRUE(proposed_initial_alpha / previous_alpha > max_alpha_mult)
-      ) {
-        proposed_initial_alpha <- previous_alpha * max_alpha_mult
-      }
-      sub_stage$value <- proposed_initial_alpha
-
-      initializer_is_nonfinite <- !is.null(sub_stage$value) &&
-        !isTRUE(is.finite(sub_stage$value))
-      if (
-        !initializer_is_nonfinite &&
-          (is.null(sub_stage$value) || sub_stage$value <= 0)
-      ) {
-        sub_stage$value <- guess_initial_alpha(
-          first_alpha_initializer,
-          par,
-          initial_point$value,
-          initial_point$gradient,
-          initial_point$slope,
-          try_newton_step
-        )
-      }
-      initializer_is_nonfinite <- !isTRUE(is.finite(sub_stage$value))
-
-      sub_stage$initial_alpha <- sub_stage$value
-      sub_stage$previous_slope <- initial_point$slope
-      sub_stage$previous_value <- initial_point$value
-
-      if (initializer_is_nonfinite) {
-        sub_stage$value <- 0
-        sub_stage$initial_alpha <- 0
-        sub_stage$ls_reason <- "nonfinite_initial_alpha"
-        sub_stage$ls_outcome <- "no_step"
-        sub_stage$ls_nf <- probe_function_evaluations
-        sub_stage$ls_ng <- 0L
-        if (is_last_stage(opt, stage)) {
-          opt <- set_fn_new(opt, initial_point$value, iter)
-          sub_stage$gradient <- initial_point$gradient
-          sub_stage$gradient_is_current <- TRUE
-        }
-      } else {
-        sub_stage$alpha_init <- sub_stage$value
-        search_result <- search_line(
-          evaluate_line = evaluate_line,
-          initial_point = initial_point,
-          initial_alpha = sub_stage$value,
-          remaining_function_evaluations = remaining_function_evaluations,
-          remaining_gradient_evaluations = remaining_gradient_evaluations,
-          remaining_combined_evaluations = remaining_combined_evaluations,
-          search_direction = search_direction
-        )
-        opt$counts$fn <- opt$counts$fn + search_result$function_evaluations
-        opt$counts$gr <- opt$counts$gr + search_result$gradient_evaluations
-
-        sub_stage$ls_reason <- search_result$termination_reason
-        sub_stage$ls_outcome <- search_result$outcome
-        sub_stage$ls_nf <-
-          probe_function_evaluations + search_result$function_evaluations
-        sub_stage$ls_ng <- search_result$gradient_evaluations
-
-        sub_stage$gradient_is_current <-
-          !is.null(search_result$line_point$gradient)
-        sub_stage$value <- search_result$line_point$alpha
-
-        if (is_last_stage(opt, stage)) {
-          opt <- set_fn_new(opt, search_result$line_point$value, iter)
-          if (is.null(search_result$line_point$gradient)) {
-            sub_stage$gradient <- rep(sub_stage$eps, length(par))
-          } else {
-            sub_stage$gradient <- search_result$line_point$gradient
-          }
-        }
-      }
-
-      list(opt = opt, sub_stage = sub_stage)
-    }
+    search_line = search_line,
+    first = first_alpha_initializer,
+    initializer = initializer,
+    try_newton_step = try_newton_step,
+    max_alpha_mult = max_alpha_mult,
+    trial_gr = as.integer(trial_needs_gradient),
+    limits = list(
+      fn = local_function_evaluation_limit,
+      gr = local_gradient_evaluation_limit,
+      fg = local_combined_evaluation_limit
+    ),
+    window = window,
+    finish = if (bb || window > 1) finish_backtracking,
+    init = initialize_search,
+    calculate = calculate_search
   ))
+}
+
+initialize_search <- function(opt, stage, sub_stage, par, fg, iter) {
+  # Later stages need the actual intermediate point.
+  if (!is_first_stage(opt, stage)) {
+    opt$eager_update <- TRUE
+  }
+  sub_stage$value <- NULL
+  sub_stage$secant <- NULL
+  sub_stage$past <- NULL
+  sub_stage$used_pair <- NULL
+  if (is_bb_rule(sub_stage$initializer)) {
+    sub_stage$bb_rule <- if (sub_stage$initializer == "bb2") "bb2" else "bb1"
+  }
+  sub_stage$previous_slope <- NULL
+  sub_stage$previous_value <- NULL
+  sub_stage$gradient <- NULL
+  list(opt = opt, sub_stage = clear_search_diagnostics(sub_stage))
+}
+
+# The global budget buys the line origin. Trials and any initializer
+# probe must fit both the local allowance and what remains globally.
+search_allowance <- function(opt, limits) {
+  caps <- opt$convergence
+  spent <- opt$counts
+  list(
+    fn = min(limits$fn, caps$max_fn - spent$fn),
+    gr = min(limits$gr, caps$max_gr - spent$gr),
+    fg = min(limits$fg, caps$max_fg - (spent$fn + spent$gr))
+  )
+}
+
+propose_search_start <- function(search, origin, evaluate_line, budget) {
+  rule <- search$initializer
+  previous <- search$value
+  alpha <- 0
+  probes <- 0L
+  has_step <- !is.null(previous) && !isTRUE(previous == 0)
+  used_pair <- FALSE
+  if (!is.null(search$bb_rule)) {
+    alpha <- bb_alpha(search$secant, origin$gradient, search$bb_rule)
+    used_pair <- alpha > 0
+  } else if (is.numeric(rule)) {
+    if (!is.null(previous)) alpha <- rule
+  } else if (has_step) {
+    if (rule == "slope ratio" && !is.null(search$previous_slope)) {
+      alpha <- propose_slope_ratio_alpha(
+        previous,
+        search$previous_slope,
+        origin,
+        search$eps
+      )
+    } else if (rule == "quadratic" && !is.null(search$previous_value)) {
+      # A window can accept an increase. The quadratic estimate needs
+      # a decrease, otherwise use the first-step rule below.
+      if (search$window == 1 || isTRUE(origin$value < search$previous_value)) {
+        alpha <- propose_quadratic_initial_alpha(
+          search$previous_value,
+          origin,
+          search$try_newton_step
+        )
+      }
+    } else if (rule == "hz") {
+      # Reserve a complete trial before spending a function call on HZ.
+      probe <- budget$fn >= 2 &&
+        budget$gr >= search$trial_gr &&
+        budget$fg >= 2 + search$trial_gr
+      guess <- propose_next_hager_zhang_alpha(
+        evaluate_line,
+        previous,
+        origin,
+        evaluate_quadratic_probe = probe
+      )
+      alpha <- guess$alpha
+      probes <- guess$function_evaluations
+    }
+  }
+
+  if (has_step && isTRUE(alpha / previous > search$max_alpha_mult)) {
+    alpha <- previous * search$max_alpha_mult
+  }
+  if (is.null(alpha) || (is.finite(alpha) && alpha <= 0)) {
+    alpha <- guess_initial_alpha(
+      search$first,
+      origin$parameters,
+      origin$value,
+      origin$gradient,
+      origin$slope,
+      search$try_newton_step
+    )
+  }
+  list(alpha = alpha, probes = probes, used_pair = used_pair)
+}
+
+calculate_search <- function(opt, stage, sub_stage, par, fg, iter) {
+  search <- clear_search_diagnostics(sub_stage)
+  search$gradient <- NULL
+  direction <- stage$direction$value
+  if (isTRUE(all(direction == 0))) {
+    search$value <- 0
+    if (is_last_stage(opt, stage) && has_fn_curr(opt, iter)) {
+      opt <- set_fn_new(opt, opt$cache$fn_curr, iter)
+    }
+    return(list(opt = opt, sub_stage = search))
+  }
+
+  if (is_first_stage(opt, stage) && has_fn_curr(opt, iter)) {
+    value <- opt$cache$fn_curr
+  } else {
+    obs <- observe_point(opt, par, fg, "fn")
+    opt <- obs$opt
+    if (opt$is_terminated) {
+      search$value <- 0
+      return(list(opt = opt, sub_stage = search))
+    }
+    value <- obs$value
+  }
+  g <- get_gr_curr(opt, iter)
+  origin <- list(
+    alpha = 0,
+    value = value,
+    gradient = g,
+    slope = dot(g, direction),
+    parameters = par
+  )
+  evaluate <- make_line_function(
+    par,
+    fg,
+    direction,
+    calc_gradient_default = TRUE
+  )
+  budget <- search_allowance(opt, search$limits)
+  start <- propose_search_start(search, origin, evaluate, budget)
+  if (!is.null(search$bb_rule)) {
+    search$used_pair <- start$used_pair
+  }
+  if (search$window > 1) {
+    origin$armijo_reference <- max(value, search$past)
+  }
+  if (isTRUE(is.finite(start$alpha))) {
+    search$alpha_init <- start$alpha
+    result <- search$search_line(
+      evaluate_line = evaluate,
+      initial_point = origin,
+      initial_alpha = start$alpha,
+      remaining_function_evaluations = budget$fn - start$probes,
+      remaining_gradient_evaluations = budget$gr,
+      remaining_combined_evaluations = budget$fg - start$probes,
+      search_direction = direction
+    )
+  } else {
+    result <- list(
+      line_point = origin,
+      function_evaluations = 0L,
+      gradient_evaluations = 0L,
+      termination_reason = "nonfinite_initial_alpha",
+      outcome = "no_step"
+    )
+  }
+  record_search_result(opt, stage, search, origin, start$probes, result, iter)
+}
+
+record_search_result <- function(
+  opt,
+  stage,
+  search,
+  origin,
+  probes,
+  result,
+  iter
+) {
+  search$previous_slope <- search$slope_init <- origin$slope
+  search$previous_value <- origin$value
+  search$ls_reason <- result$termination_reason
+  search$ls_outcome <- result$outcome
+  search$ls_nf <- probes + result$function_evaluations
+  search$ls_ng <- result$gradient_evaluations
+  opt$counts$fn <- opt$counts$fn + search$ls_nf
+  opt$counts$gr <- opt$counts$gr + search$ls_ng
+  point <- result$line_point
+  search$value <- point$alpha
+  if (is_last_stage(opt, stage)) {
+    opt <- set_fn_new(opt, point$value, iter)
+    search$gradient <- point$gradient
+  }
+  list(opt = opt, sub_stage = search)
 }
 
 make_line_function <- function(
@@ -496,48 +472,25 @@ make_line_function <- function(
       ))
     }
 
-    if (!is.null(fg$fg) && calc_gradient) {
+    if (calc_gradient && !is.null(fg[["fg"]])) {
+      joint <- problem_callback(fg, "fg")
       fg_res <- mize_validate_combined_result(
-        fg$fg(trial_parameters),
+        joint(trial_parameters),
         length(trial_parameters),
         "fg$fg(par)"
       )
-      value <- fg_res[["fn", exact = TRUE]]
-      gradient <- fg_res[["gr", exact = TRUE]]
-
-      line_point <- list(
-        alpha = alpha,
-        value = value,
-        gradient = gradient,
-        slope = dot(gradient, search_direction),
-        parameters = trial_parameters
-      )
+      value <- fg_res[["fn"]]
+      gradient <- fg_res[["gr"]]
     } else {
-      value <- mize_validate_objective_result(
-        fg$fn(trial_parameters),
-        "fg$fn(par)"
-      )
-      if (calc_gradient) {
-        gradient <- mize_validate_gradient_result(
-          fg$gr(trial_parameters),
-          length(trial_parameters),
-          "fg$gr(par)"
-        )
-        line_point <- list(
-          alpha = alpha,
-          value = value,
-          gradient = gradient,
-          slope = dot(gradient, search_direction),
-          parameters = trial_parameters
-        )
-      } else {
-        line_point <- list(
-          alpha = alpha,
-          value = value,
-          parameters = trial_parameters
-        )
-      }
+      value <- evaluate_fn(fg, trial_parameters)
+      if (calc_gradient) gradient <- evaluate_gr(fg, trial_parameters)
     }
+    line_point <- list(alpha = alpha, value = value)
+    if (calc_gradient) {
+      line_point$gradient <- gradient
+      line_point$slope <- dot(gradient, search_direction)
+    }
+    line_point$parameters <- trial_parameters
     line_point
   }
 }

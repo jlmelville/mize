@@ -4,7 +4,7 @@
 #' Broyden-Fletcher-Goldfarb-Shanno (BFGS), and the limited memory BFGS.
 #'
 #' The function to be optimized should be passed as a list to the `fg`
-#' parameter. This should consist of:
+#' parameter. Use the exact callback names below.
 #'
 #' * `fn`. The function to be optimized. Takes a vector of parameters and
 #'   returns a scalar.
@@ -44,8 +44,8 @@
 #' The `method` specifies the optimization method:
 #'
 #'
-#' * `"SD"` is plain steepest descent. Not very effective on its own,
-#' but can be combined with various momentum approaches.
+#' * `"SD"` is steepest descent. The negative gradient can be combined
+#'   with a Barzilai-Borwein step, adaptive gradient descent or momentum.
 #' * `"BFGS"` is the Broyden-Fletcher-Goldfarb-Shanno quasi-Newton
 #' method. This stores an approximation to the inverse of the Hessian of the
 #' function being minimized, which requires storage proportional to the
@@ -109,9 +109,7 @@
 #' L-BFGS and CG methods, see Nocedal and Wright.
 #'
 #' @section Line Search:
-#' The parameter `line_search` determines the line search to be carried
-#' out:
-#'
+#' Use `line_search` to choose how far to move along the search direction.
 #'
 #' * `"Rasmussen"` carries out a line search using the strong Wolfe
 #'   conditions as implemented by Carl Edward Rasmussen's minimize.m routines.
@@ -122,14 +120,25 @@
 #'   conditions as implemented in Mark Schmidt's minFunc routines.
 #' * `"Hager-Zhang"` (or `"HZ"`) uses standard curvature and an
 #'   approximate sufficient decrease condition by default.
-#' * `"Backtracking"` carries out a back tracking line search using
-#'   the sufficient decrease (Armijo) condition. By default, cubic interpolation
-#'   using function and gradient values is used to find an acceptable step size.
-#'   A constant step size reduction can be used by specifying a value for
-#'   `step_down` between 0 and 1 (e.g. step size will be halved if
-#'   `step_down` is set to `0.5`). If a constant step size reduction
-#'   is used then only function evaluations are carried out and no extra
-#'   gradient calculations are made.
+#' * `"Backtracking"` uses the Armijo sufficient decrease condition. By
+#'   default, cubic interpolation uses both the objective and gradient at
+#'   trial points. Set `step_down` between 0 and 1 to use objective-only
+#'   trials with a fixed reduction factor. For example, `step_down = 0.5`
+#'   halves the step after each rejection.
+#'   With `nonmonotone_window > 1`, Armijo measures decrease from the
+#'   largest objective among the most recent accepted points. The window
+#'   starts with the initial point and advances with each accepted move,
+#'   independently of convergence checks. A step can increase the objective.
+#'   If no trial meets the Armijo condition, a fallback must still improve
+#'   on the current point. After an uphill step or a tie, the quadratic
+#'   initializer reuses the `step0` rule.
+#' * `"AdGD"` takes the first step at the supplied positive numeric `step0`.
+#'   Leave `step_next_init` unset. The next step length is half the ratio of
+#'   the displacement norm to the norm of the gradient change. From the third
+#'   step, the two previous lengths also limit growth. If the gradient is
+#'   unchanged, AdGD uses the growth limit when finite and otherwise keeps
+#'   the previous length. Only convergence checks and reporting need the
+#'   objective.
 #' * `"Bold Driver"` carries out a back tracking line search until a
 #'   reduction in the function value is found. For this method, `step0` must be a positive finite
 #'   numeric scalar or `NULL` (the default), which uses an initial step size of 1.
@@ -169,18 +178,23 @@
 #'      the CG_DESCENT software.
 #'
 #'    These arguments can be abbreviated.
-#' * `step_next_init`: How to initialize alpha value of subsequent
-#'    line searches after the first, using results from the previous line search:
+#' * `step_next_init` selects the first trial length for later searches.
 #'   * `"slope ratio"`: Slope ratio method.
 #'   * `"quadratic"`: Quadratic interpolation method.
 #'   * `"hz"`: The QuadStep method of Hager and Zhang (2006) for
 #'      the CG_DESCENT software.
-#'   * scalar numeric: Set to a numeric value (e.g.
-#'      `step_next_init = 1`) to explicitly set alpha to this value
-#'      initially.
+#'   * A positive number such as `1` starts each search at that length.
+#'   * `"BB1"` and `"BB2"` use the last displacement and change in gradient
+#'     to estimate a step length. `"BB-alt"` alternates them, starting with
+#'     BB1. A missing pair or insufficient positive curvature reuses the
+#'     `step0` rule. Only a move based on a usable pair advances the
+#'     alternation. Estimates are bounded below by `1e-15` and above by
+#'     `1e15` before applying `ls_max_alpha_mult`. Use the full BB names.
 #'
-#'    These arguments can be abbreviated. Details on the first two methods
-#'    are provided by Nocedal and Wright.
+#'    BB requires backtracking. BB, windowed backtracking and AdGD all
+#'    require `method = "SD"`, `norm_direction = FALSE` and no momentum.
+#'    See `vignette("spectral", package = "mize")` for the formulas and
+#'    a worked comparison.
 #' * `try_newton_step`: Multiply a named first-step estimate or a subsequent
 #'   quadratic estimate by 1.01 and cap it at 1. This defaults to `TRUE` for
 #'   NEWTON, PHESS, BFGS, SR1, L-BFGS and TN, and to `FALSE` otherwise.
@@ -320,7 +334,9 @@
 #' describes `last_par`, including when it falls between logging intervals.
 #' Logging and storing progress do not request additional evaluations.
 #'
-#' Line searches may add these diagnostic columns:
+#' If an attempt stops before the search, `alpha` is zero and the search
+#' fields are absent or missing for that attempt. Line searches may add
+#' these diagnostic columns.
 #'
 #' * `alpha_init`: Initial step length used by the line search after
 #'   initialization and safeguards.
@@ -373,6 +389,11 @@
 #' the gradient infinity norm. Compare only iterations with that measurement.
 #' The most recent minimum wins a tie. If no usable measurement is available,
 #' return the last point. Returned `f`, `g2n`, and `ginfn` refer to `par`.
+#'
+#' Objective change compares distinct checked iterations. A checked starting
+#' value supplies the first reference, so the first update can satisfy
+#' `abs_tol` or `rel_tol`. With sparse checks, intervening steps do not
+#' replace the reference.
 #'
 #' The following controls and runtime conditions determine stopping:
 #'
@@ -511,15 +532,20 @@
 #' @param dbd_weight Numeric weighting value used by the `"DBD"` method only,
 #' and only if no momentum scheme is provided. Must be between 0 and 1,
 #' inclusive.
-#' @param line_search Type of line search to use. See 'Details'.
-#' @param c1 Sufficient decrease parameter for Wolfe-type line searches. Should
-#' be a value between 0 and 1.
-#' @param c2 Sufficient curvature parameter for line search for Wolfe-type line
-#' searches. Should be a value between `c1` and 1.
-#' @param step0 Initial value for the line search on the first step. See
-#' 'Details'.
-#' @param step_next_init Initial step for subsequent Wolfe or backtracking
-#'   searches. See [mize()] for the available rules.
+#' @param line_search Line search or step rule. Use `"AdGD"` for adaptive
+#'   gradient descent with unnormalized SD and no momentum. See the Line
+#'   Search section of [mize()].
+#' @param nonmonotone_window Positive integer giving the number of recent
+#'   objective values in the Armijo reference, including the current value.
+#'   The default of 1 requires decrease from the current point. Larger windows
+#'   require `method = "SD"` with backtracking, no normalization and no momentum.
+#' @param c1,c2 Line search constants. Wolfe and Armijo searches use `c1`
+#'   for sufficient decrease, with `0 < c1 < 1`. Only Wolfe searches use
+#'   `c2` for curvature, with `c1 < c2 < 1`.
+#' @param step0 Starting step length or initializer. AdGD requires a positive
+#'   finite number. See [mize()] for the available search initializers.
+#' @param step_next_init Initial step for later Wolfe or backtracking searches.
+#'   Plain SD with backtracking also accepts `"BB1"`, `"BB2"` and `"BB-alt"`.
 #' @param try_newton_step Adjust calculated initial steps toward a unit step.
 #'   See the line search defaults in [mize()].
 #' @param ls_max_fn Maximum number of function evaluations allowed during a
@@ -530,11 +556,9 @@
 #' during a line search.
 #' @param ls_max_alpha Maximum value of alpha allowed during line search. Only
 #'   applies for `line_search = "more-thuente"`.
-#' @param ls_max_alpha_mult The maximum value that can be attained by the ratio
-#'   of the initial guess for alpha for the current line search, to the final
-#'   value of alpha of the previous line search. Used to stop line searches
-#'   diverging due to very large initial guesses. Only applies for Wolfe-type
-#'   line searches.
+#' @param ls_max_alpha_mult Limit the next Wolfe or backtracking proposal to
+#'   this multiple of the previous positive step. First-step estimates and
+#'   fallbacks to `step0` are exempt.
 #' @param ls_safe_cubic (Optional). If `TRUE`, check that cubic
 #'   interpolation in the Wolfe line search does not produce too small a value,
 #'   using method of Xie and Schlick (2002). Only applies for
@@ -816,10 +840,12 @@ mize <- function(
   check_conv_every = 1,
   log_every = check_conv_every,
   verbose = FALSE,
-  store_progress = FALSE
+  store_progress = FALSE,
+  nonmonotone_window = 1
 ) {
   opt <- make_mize(
     method = method,
+    nonmonotone_window = nonmonotone_window,
     norm_direction = norm_direction,
     scale_hess = scale_hess,
     memory = memory,
@@ -855,15 +881,6 @@ mize <- function(
     mom_final = mom_final,
     mom_switch_iter = mom_switch_iter,
     mom_linear_weight = mom_linear_weight,
-    max_iter = max_iter,
-    max_fn = max_fn,
-    max_gr = max_gr,
-    max_fg = max_fg,
-    abs_tol = abs_tol,
-    rel_tol = rel_tol,
-    grad_tol = grad_tol,
-    ginf_tol = ginf_tol,
-    step_tol = step_tol,
     restart = restart,
     restart_wait = restart_wait
   )
