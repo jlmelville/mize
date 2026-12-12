@@ -166,7 +166,7 @@ knitr::kable(
 
 | Maximum absolute error | Maximum relative error | fg/fn absolute error | fg/gr maximum absolute error |
 |---:|---:|---:|---:|
-| 0.008302 | 1.7e-06 | 0 | 0 |
+| 0.008303 | 1.7e-06 | 0 | 0 |
 
 The analytic gradient agrees with the finite-difference approximation to
 about 1.7e-06 in relative terms. At the checked point, the combined

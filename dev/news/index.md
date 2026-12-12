@@ -1,5 +1,30 @@
 # Changelog
 
+## mize (development version)
+
+- [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
+  reports `best_iter` and `best_criterion`. The stopping reason and
+  final progress row describe the last transition, even when an earlier
+  point is returned. Missing steps and known non-finite observations
+  cannot establish convergence.
+- Active tolerances now determine initial observations independently of
+  logging. This can change callback counts, the selected point, and when
+  a run stops. Setting `store_progress` or `verbose` no longer changes
+  the fit.
+- Reinitializing DBD, TN, and preconditioned CG clears previous problem
+  state. Optimizer checkpoints no longer retain the last line search’s
+  callbacks.
+- Weighted Nesterov momentum now damps each gradient contribution
+  consistently. DBD with momentum uses the previous complete update for
+  both momentum types.
+- Line searches honor the first step, fixed Armijo contraction factors,
+  and local evaluation limits including optional Hager-Zhang probes.
+  Invalid active step and scaling controls are rejected earlier.
+  Overflowed trial parameters are withheld from callbacks, including in
+  TN gradient differences.
+- BFGS and L-BFGS preserve small usable curvature pairs. Gradient checks
+  use the actual spacing of representable probe coordinates.
+
 ## mize 0.3.0
 
 CRAN release: 2026-10-31

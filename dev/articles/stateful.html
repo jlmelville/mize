@@ -401,7 +401,7 @@ was not requested or its method did not produce it:</p>
 <td align="left">Core</td>
 <td align="left">
 <code>iter</code>, <code>nf</code>, <code>ng</code>,
-<code>nh</code>, <code>nhi</code>, <code>step</code>
+<code>nh</code>, <code>nhi</code>
 </td>
 <td align="left">Generally available</td>
 </tr>
@@ -433,6 +433,11 @@ was not requested or its method did not produce it:</p>
 </tr>
 </tbody>
 </table>
+<p>Supply <code>par_old</code> to measure <code>step</code> and use the
+step tolerance. The initial summary has no displacement, so the example
+records <code>NA</code>. A search that selects no step also records the
+full displacement to distinguish a failed iteration from one where
+momentum still moved the parameters.</p>
 <p>Line searches may also report initialization diagnostics such as
 <code>alpha_init</code> and <code>slope_init</code>. See
 <code><a href="../reference/mize_step_summary.html">?mize_step_summary</a></code> for the complete field definitions, and
@@ -468,7 +473,7 @@ Complete executable state helpers
 <span>    ng <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">ng</span><span class="op">)</span>,</span>
 <span>    nh <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">nh</span><span class="op">)</span>,</span>
 <span>    nhi <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">nhi</span><span class="op">)</span>,</span>
-<span>    step <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/numeric.html" class="external-link">as.numeric</a></span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">step</span><span class="op">)</span>,</span>
+<span>    step <span class="op">=</span> <span class="fu">numeric_or_na</span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">step</span><span class="op">)</span>,</span>
 <span>    alpha <span class="op">=</span> <span class="fu">numeric_or_na</span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">alpha</span><span class="op">)</span>,</span>
 <span>    ls_outcome <span class="op">=</span> <span class="fu">character_or_na</span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">ls_outcome</span><span class="op">)</span></span>
 <span>  <span class="op">)</span></span>
@@ -546,7 +551,7 @@ Complete executable state helpers
 <span>    <span class="op">}</span></span>
 <span></span>
 <span>    <span class="kw">if</span> <span class="op">(</span><span class="op">!</span><span class="fu"><a href="https://rdrr.io/r/base/NULL.html" class="external-link">is.null</a></span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">f</span><span class="op">)</span> <span class="op">&amp;&amp;</span> <span class="fu"><a href="https://rdrr.io/r/base/is.finite.html" class="external-link">is.finite</a></span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">f</span><span class="op">)</span><span class="op">)</span> <span class="op">{</span></span>
-<span>      <span class="kw">if</span> <span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">f</span> <span class="op">&lt;</span> <span class="va">state</span><span class="op">$</span><span class="va">best_f</span><span class="op">)</span> <span class="op">{</span></span>
+<span>      <span class="kw">if</span> <span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">f</span> <span class="op">&lt;=</span> <span class="va">state</span><span class="op">$</span><span class="va">best_f</span><span class="op">)</span> <span class="op">{</span></span>
 <span>        <span class="va">state</span><span class="op">$</span><span class="va">best_f</span> <span class="op">&lt;-</span> <span class="va">step_info</span><span class="op">$</span><span class="va">f</span></span>
 <span>        <span class="va">state</span><span class="op">$</span><span class="va">best_par</span> <span class="op">&lt;-</span> <span class="va">state</span><span class="op">$</span><span class="va">par</span></span>
 <span>      <span class="op">}</span></span>
@@ -630,7 +635,7 @@ unambiguous:</p>
 <td align="right">38</td>
 <td align="right">0</td>
 <td align="right">0</td>
-<td align="right">0.127223</td>
+<td align="right">0.127224</td>
 <td align="right">1</td>
 <td align="left">wolfe</td>
 </tr>
@@ -742,7 +747,9 @@ limits. Keep direct callback calls outside hard-budget workflows.</p>
 <p>Checkpoint the complete caller-owned state needed to continue. Here
 that means the optimizer and parameters, plus the best observation and
 progress log. Supply the callbacks again after restoration, using the
-same data.</p>
+same data. A custom momentum schedule is part of the optimizer. If it
+closes over a large data set, serializing the optimizer can include that
+data.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">partial</span> <span class="op">&lt;-</span> <span class="fu">advance_stateful</span><span class="op">(</span></span>
 <span>  <span class="fu">new_bfgs_state</span><span class="op">(</span><span class="op">)</span>,</span>

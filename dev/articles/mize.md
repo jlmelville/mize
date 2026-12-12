@@ -64,13 +64,13 @@ knitr::kable(gradient_summary, align = c("r", "r"))
 
 | Maximum absolute error | Maximum relative error |
 |-----------------------:|-----------------------:|
-|               2.21e-08 |               1.02e-10 |
+|               2.49e-08 |               1.16e-10 |
 
 [`check_mize_gradient()`](https://jlmelville.github.io/mize/dev/reference/check_mize_gradient.md)
 compares `gr` with a finite-difference approximation of `fn`. Large
 errors are a strong reason to fix the gradient before trusting an
 optimization. At this point, the analytic and finite-difference
-gradients agree to approximately 1.0e-10 in relative terms. The full
+gradients agree to approximately 1.2e-10 in relative terms. The full
 result also identifies the worst coordinate and, when an optional
 combined `fg` function is present, checks it against the separate
 callbacks.
@@ -95,7 +95,7 @@ res[c("par", "f", "status", "message")]
 #> [1] 0.9999972 0.9999923
 #> 
 #> $f
-#> [1] 4.521673e-10
+#> [1] 4.544123e-10
 #> 
 #> $status
 #> [1] "converged"
@@ -158,7 +158,7 @@ res[c("converged", "terminate")]
 #> [1] "abs_tol"
 #> 
 #> $terminate$val
-#> [1] 1.06609e-08
+#> [1] 1.067832e-08
 ```
 
 ## Inspect progress
@@ -189,9 +189,9 @@ progress_view <- res$progress[, c("f", "step", "nf", "ng"), drop = FALSE]
 |         0 |      24.2 |         0 |              1 |              0 |
 |         1 |      19.5 |   0.02169 |              3 |              3 |
 |         2 |     11.57 |   0.04729 |              4 |              4 |
-|        35 | 2.304e-06 |   0.01136 |             47 |             47 |
-|        36 | 1.111e-08 |  0.003086 |             48 |             48 |
-|        37 | 4.522e-10 | 0.0002131 |             49 |             49 |
+|        35 | 2.306e-06 |   0.01136 |             47 |             47 |
+|        36 | 1.113e-08 |  0.003087 |             48 |             48 |
+|        37 | 4.544e-10 | 0.0002132 |             49 |             49 |
 
 The initial row represents the starting point. Here `f` is the current
 objective, `step` is the size of the parameter update, and `nf` and `ng`

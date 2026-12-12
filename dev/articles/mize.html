@@ -153,15 +153,15 @@ analytic gradient at a representative, non-special starting point:</p>
 <th align="right">Maximum relative error</th>
 </tr></thead>
 <tbody><tr class="odd">
-<td align="right">2.21e-08</td>
-<td align="right">1.02e-10</td>
+<td align="right">2.49e-08</td>
+<td align="right">1.16e-10</td>
 </tr></tbody>
 </table>
 <p><code><a href="../reference/check_mize_gradient.html">check_mize_gradient()</a></code> compares <code>gr</code> with a
 finite-difference approximation of <code>fn</code>. Large errors are a
 strong reason to fix the gradient before trusting an optimization. At
 this point, the analytic and finite-difference gradients agree to
-approximately 1.0e-10 in relative terms. The full result also identifies
+approximately 1.2e-10 in relative terms. The full result also identifies
 the worst coordinate and, when an optional combined <code>fg</code>
 function is present, checks it against the separate callbacks.</p>
 </div>
@@ -182,7 +182,7 @@ outcome:</p>
 <span><span class="co">#&gt; [1] 0.9999972 0.9999923</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $f</span></span>
-<span><span class="co">#&gt; [1] 4.521673e-10</span></span>
+<span><span class="co">#&gt; [1] 4.544123e-10</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $status</span></span>
 <span><span class="co">#&gt; [1] "converged"</span></span>
@@ -245,7 +245,7 @@ summary. Use the detailed record when code needs the precise reason:</p>
 <span><span class="co">#&gt; [1] "abs_tol"</span></span>
 <span><span class="co">#&gt; </span></span>
 <span><span class="co">#&gt; $terminate$val</span></span>
-<span><span class="co">#&gt; [1] 1.06609e-08</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] 1.067832e-08</span></span></code></pre></div>
 </div>
 </div>
 <div class="section level2">
@@ -298,22 +298,22 @@ inspect a few rows from the beginning and end:</p>
 </tr>
 <tr class="even">
 <td align="right">35</td>
-<td align="right">2.304e-06</td>
+<td align="right">2.306e-06</td>
 <td align="right">0.01136</td>
 <td align="right">47</td>
 <td align="right">47</td>
 </tr>
 <tr class="odd">
 <td align="right">36</td>
-<td align="right">1.111e-08</td>
-<td align="right">0.003086</td>
+<td align="right">1.113e-08</td>
+<td align="right">0.003087</td>
 <td align="right">48</td>
 <td align="right">48</td>
 </tr>
 <tr class="even">
 <td align="right">37</td>
-<td align="right">4.522e-10</td>
-<td align="right">0.0002131</td>
+<td align="right">4.544e-10</td>
+<td align="right">0.0002132</td>
 <td align="right">49</td>
 <td align="right">49</td>
 </tr>

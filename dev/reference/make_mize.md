@@ -81,8 +81,8 @@ make_mize(
 
 - memory:
 
-  The number of updates to store if using the `L-BFGS` method. Ignored
-  otherwise. Must be a positive integer.
+  Number of curvature pairs to store for L-BFGS or its use as a CG or TN
+  preconditioner. Must be a positive integer.
 
 - cg_update:
 
@@ -116,20 +116,19 @@ make_mize(
 - nest_q:
 
   NAG momentum parameter. Must take a value between 0 (largest momentum)
-  and 1 (zero momentum, giving steepest descent). Ignored unless the
-  `method` is `"NAG"` and `nest_convex_approx` is `FALSE`.
+  and 1 (zero momentum, giving steepest descent). Ignored unless using
+  the exact `"nsconvex"` schedule.
 
 - nest_convex_approx:
 
   If `TRUE`, then use an approximation due to Sutskever for calculating
-  the momentum parameter in the NAG method. Only applies if `method` is
-  `"NAG"`.
+  the momentum parameter in the NAG method. Only applies with the
+  `"nsconvex"` schedule.
 
 - nest_burn_in:
 
-  Number of iterations to wait before using a non-zero momentum. Only
-  applies if using the `"NAG"` method or setting the `momentum_type` to
-  "Nesterov".
+  Number of iterations to wait before using a non-zero momentum with the
+  `"nsconvex"` schedule.
 
 - step_up:
 
@@ -176,16 +175,15 @@ make_mize(
 
 - step_next_init:
 
-  For Wolfe-type line searches only, how to initialize the line search
-  on iterations after the first. See 'Details' of
-  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md).
+  Initial step for subsequent Wolfe or backtracking searches. See
+  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
+  for the available rules.
 
 - try_newton_step:
 
-  For Wolfe-type line searches only, try the line step value of 1 as the
-  initial step size whenever `step_next_init` suggests a step size \> 1.
-  Defaults to `TRUE` for quasi-Newton methods such as BFGS and L-BFGS,
-  `FALSE` otherwise.
+  Adjust calculated initial steps toward a unit step. See the line
+  search defaults in
+  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md).
 
 - ls_max_fn:
 
@@ -259,19 +257,19 @@ make_mize(
 
 - mom_linear_weight:
 
-  If `TRUE`, the gradient contribution to the update is weighted using
-  momentum contribution.
+  Multiply the gradient step by one minus the current momentum
+  coefficient.
 
 - use_init_mom:
 
-  If `TRUE`, then the momentum coefficient on the first iteration is
-  non-zero. Otherwise, it's zero. Only applies if using a momentum
-  schedule.
+  Use the scheduled coefficient on the first step and after a restart
+  instead of forcing it to zero. The exact NAG schedule determines its
+  own starting coefficient.
 
 - restart:
 
-  Momentum restart type. Can be one of "fn" or "gr". See 'Details' of
-  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md).
+  Momentum restart rule, one of `"none"`, `"fn"`, `"gr"`, or `"speed"`.
+  Requires an active momentum schedule for a restart.
 
 - restart_wait:
 

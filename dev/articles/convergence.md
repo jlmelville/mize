@@ -108,7 +108,7 @@ res <- mize(
 )
 result_summary(res)
 #>      status terminate iter nf ng   objective
-#> 1 converged   abs_tol   38 50 50 4.60648e-11
+#> 1 converged   abs_tol   38 50 50 4.62269e-11
 ```
 
 At a [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
@@ -177,7 +177,7 @@ res <- mize(
 )
 result_summary(res)
 #>      status terminate iter nf ng   objective
-#> 1 converged  grad_tol   37 49 49 4.52167e-10
+#> 1 converged  grad_tol   37 49 49 4.54412e-10
 ```
 
 A small gradient indicates approximate stationarity. It does not
@@ -205,7 +205,7 @@ res <- mize(
 )
 result_summary(res)
 #>      status terminate iter nf ng   objective
-#> 1 converged  ginf_tol   37 49 49 4.52167e-10
+#> 1 converged  ginf_tol   37 49 49 4.54412e-10
 ```
 
 Checking either gradient tolerance requires a gradient at the current
@@ -231,7 +231,7 @@ res <- mize(
 )
 result_summary(res)
 #>      status terminate iter nf ng   objective
-#> 1 converged  step_tol   38 50 50 4.60648e-11
+#> 1 converged  step_tol   38 50 50 4.62269e-11
 ```
 
 Some methods can reject an iteration and restart from the same
@@ -365,8 +365,8 @@ res <- mize(
   check_conv_every = 5
 )
 result_summary(res)
-#>      status terminate iter nf ng objective
-#> 1 converged  grad_tol   40 52 52 4.147e-18
+#>      status terminate iter nf ng   objective
+#> 1 converged  grad_tol   40 52 52 4.12327e-18
 ```
 
 A larger interval can delay recognition of a satisfied tolerance and
@@ -378,7 +378,12 @@ also handled independently of the ordinary tolerance cadence.
 If `verbose = TRUE` or `store_progress = TRUE`, `log_every` controls how
 often the corresponding summary is emitted or stored. It defaults to
 `check_conv_every` and must be an integer multiple of it; otherwise
-`mize` uses `check_conv_every` for both.
+`mize` uses `check_conv_every` for both. The final row always describes
+the last iteration. With periodic checks enabled, active objective and
+gradient tolerances request their observations at iteration zero. These
+count against the budgets whether or not you print or store progress. A
+gradient tolerance can therefore stop a run before its first step. The
+zero displayed for the initial step cannot trigger a step tolerance.
 
 ## Best and last results
 
@@ -392,15 +397,21 @@ occurred at a later state.
 |:---|:---|:---|
 | Which point is the optimization result? | `par`, `f` | The returned best point and its objective |
 | Which names state that choice explicitly? | `best_par`, `best_f` | Aliases for `par` and `f` |
+| Which iteration supplied the result? | `best_iter` | Zero means the starting point |
+| What was minimized for selection? | `best_criterion` | `"fn"` for objective, `"gr"` for gradient infinity norm, `NA` if neither was available |
 | Which point ended the optimizer loop? | `last_par`, `last_f` | The final optimizer state before any best-result restoration |
-| Why did the run end? | `status`, `converged`, `message`, `terminate` | The stopping event; if detected before restoration, it is associated with the last state or transition |
+| Why did the run end? | `status`, `converged`, `message`, `terminate` | The stopping event at the last state or transition |
 | Where are returned gradient norms evaluated? | `g2n`, `ginfn` | At `par`, not necessarily at `last_par` |
 
 When objective tracking is active, use `par` or `best_par` for the
 lowest observed objective. Use `last_par` when you need the parameters
 associated with the terminal optimizer state. If no objective value
 establishes best-result tracking, `mize` may instead compare observed
-infinity norms of the gradient.
+infinity norms of the gradient. The first usable observation sets the
+criterion, with the objective preferred when both are available. The
+latest tied minimum wins. An iteration with no value for that criterion
+cannot win. If no usable observations are available, the last iteration
+supplies the result.
 
 The following constructed run makes the distinction visible. Its
 constant step moves from a lower objective to a stationary point with a

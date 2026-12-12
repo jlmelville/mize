@@ -65,14 +65,26 @@ for the counting contract and the [Convergence
 guide](https://jlmelville.github.io/mize/dev/articles/convergence.html#evaluation-budgets)
 for its relationship to callback budgets.
 
-Each method-specific control has a fixed scope. For example, `memory`
-applies to L-BFGS and to the optional L-BFGS preconditioner for CG or
-TN; `cg_update` applies only to CG; and `tn_init` and `tn_exit` apply
-only to TN. Other methods ignore those controls. The same rule applies
-to step-size controls: DBD ignores `line_search`, and Wolfe-only
-controls are ignored by constant and bold-driver steps. See
-[`?mize`](https://jlmelville.github.io/mize/dev/reference/mize.md) for
-the complete accepted values and control scopes.
+### Which controls apply?
+
+| Method | Controls and defaults |
+|----|----|
+| L-BFGS | `memory = 5` pairs and `scale_hess = TRUE` |
+| BFGS, SR1 | `scale_hess = TRUE` for the first curvature update |
+| CG | `cg_update = "PR+"` and `preconditioner = ""` |
+| TN | `tn_init = 0`, `tn_exit = "curvature"` and `preconditioner = ""` |
+| NEWTON, PHESS | Supply curvature through `fg`. PHESS requires `hs` |
+| SD, Momentum, NAG, DBD | `norm_direction = FALSE` |
+| Momentum, NAG | Default `mom_schedule` is 0.9 for Momentum and `"nsconvex"` for NAG |
+| DBD | `step0 = "rasmussen"`, `step_up = 1.1`, `step_down = 0.5`, `dbd_weight = 0.1` |
+
+Other methods ignore these method-specific controls. Two options cross
+method boundaries. CG and TN use `memory` when
+`preconditioner = "L-BFGS"`. Any method can add momentum by supplying
+`mom_schedule`. DBD ignores `line_search` and uses its own step
+controls. See [the function
+reference](https://jlmelville.github.io/mize/dev/reference/mize.md) for
+the complete argument list.
 
 ## Tune the line search when
 
@@ -108,7 +120,9 @@ adaptation they provide:
 `c2`, `strong_curvature`, and `approx_armijo` apply only to Wolfe
 searches. `c1` also applies to Armijo backtracking. Bold driver and
 constant steps ignore those controls, and `ls_max_alpha` and
-`ls_safe_cubic` are More-Thuente-specific.
+`ls_safe_cubic` are More-Thuente-specific. The default `c2` is 0.9 for
+NEWTON, PHESS, BFGS, L-BFGS and TN, and 0.1 for other methods, including
+SR1.
 
 ### Wolfe conditions and `c2`
 
@@ -305,10 +319,10 @@ parameter-update length directly.
 
 Bold driver accepts the first tested point with a lower objective,
 reduces failed proposals by `step_down`, and initializes the next
-iteration by multiplying the last accepted step by `step_up`. Its first
-proposal is 1; `step0`, `c1`, `c2`, and `step_up_fun` do not configure
-that proposal. `ls_max_fn` is its local callback limit. In stored
-progress and
+iteration by multiplying the last accepted step by `step_up`. The first
+proposal is `step0`, which defaults to 1. Bold Driver ignores `c1`,
+`c2`, and `step_up_fun`. `ls_max_fn` is its local callback limit. In
+stored progress and
 [`mize_step_summary()`](https://jlmelville.github.io/mize/dev/reference/mize_step_summary.md),
 `alpha` is the step length selected for the completed gradient step. The
 outcome is `objective_decrease` when a point is accepted, or `no_step`
@@ -433,9 +447,20 @@ schedule. `mize` clamps custom schedules to the supported momentum
 range. Prefer a built-in schedule when it already expresses the intended
 experiment.
 
-`mom_type = "classical"` applies momentum after the gradient step;
-`mom_type = "nesterov"` applies it before that step. The next comparison
-holds the schedule, start, objective, and budget fixed.
+Both momentum types evaluate the gradient at the current `par`. Write
+`s` for the gradient step and `mu` for the momentum coefficient.
+Classical momentum adds `s` and `mu` times the previous complete
+displacement to `par`.
+
+With `mom_type = "nesterov"` or `method = "NAG"`, first form
+`y = par + s`. The next `par` is the extrapolated point
+`y + mu * (y - y_old)`. On the first step, `y_old` is the starting
+point. Setting `mom_linear_weight = TRUE` replaces `s` with
+`(1 - mu) * s` in either method. Each saved `y` uses the coefficient in
+effect when it was formed.
+
+The next comparison holds the schedule, start, objective, and budget
+fixed.
 
 ``` r
 
@@ -517,12 +542,11 @@ dbd_res <- mize(
 ```
 
 If a momentum schedule is supplied with DBD, `dbd_weight` is ignored and
-the momentum update supplies the history. `mom_type` selects classical
-or Nesterov update ordering, as it does for `method = "Momentum"`. DBD’s
-step calculation is gradient-based, although function-based convergence
-criteria and best-result reporting may still request objective
-evaluations. Budget explicitly for the observations selected by the
-convergence controls.
+the previous complete update supplies the history for both momentum
+types. DBD’s step calculation is gradient-based, although function-based
+convergence criteria and best-result reporting may still request
+objective evaluations. Budget explicitly for the observations selected
+by the convergence controls.
 
 ### Adaptive restart
 
@@ -538,10 +562,11 @@ any optimizer configuration that uses momentum.
 | `"gr"`    | The proposed update is not a descent direction            |
 | `"speed"` | The update vector does not grow in Euclidean norm         |
 
-Gradient restart is unavailable with `mom_type = "nesterov"` because its
-gradient is evaluated at a different location. `restart_wait` specifies
-the number of iterations after a restart before another restart is
-allowed; its default is 10.
+For both momentum types, gradient restart compares the proposed complete
+displacement with the gradient at the starting `par`. A zero or positive
+inner product triggers a restart. The optimizer discards the proposal
+and resets the schedule. `restart_wait` defaults to 10 iterations before
+another restart is allowed.
 
 The comparison below uses classical momentum and varies only restart
 type and waiting period. The no-restart result is reused from the

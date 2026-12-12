@@ -53,7 +53,7 @@ A list with components:
 
 - `method`: Finite-difference method used.
 
-- `step`: Per-coordinate finite-difference steps.
+- `step`: Requested per-coordinate finite-difference steps.
 
 - `fn`: Function value at `par`.
 
@@ -95,11 +95,12 @@ consistency with the separate `fn` and `gr` functions at `par`.
 The finite-difference step for each coordinate is
 `abs_eps + rel_eps * pmax(abs(par), 1)`. Central differences are usually
 more accurate and use twice as many function evaluations as forward
-differences. Each required perturbed coordinate must be finite and
-representably distinct from its original value. An unusable perturbation
-raises an error identifying the coordinate; the checker does not enlarge
-the requested step. Callback results must have the same scalar or vector
-shape as in
+differences. The denominator uses the actual distance between the
+representable probe coordinates after rounding. Each required perturbed
+coordinate must be finite and representably distinct from its original
+value. An unusable perturbation raises an error identifying the
+coordinate; the checker does not enlarge the requested step. Callback
+results must have the same scalar or vector shape as in
 [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md) and
 must contain only finite values.
 
@@ -124,5 +125,5 @@ rb_fg <- list(
 
 check <- check_mize_gradient(rb_fg, c(-1.2, 1))
 check$max_abs_error
-#> [1] 2.208253e-08
+#> [1] 2.491015e-08
 ```

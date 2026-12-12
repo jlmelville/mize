@@ -139,8 +139,8 @@ otherwise.</p></dd>
 
 
 <dt id="arg-memory">memory<a class="anchor" aria-label="anchor" href="#arg-memory"></a></dt>
-<dd><p>The number of updates to store if using the <code>L-BFGS</code>
-method. Ignored otherwise. Must be a positive integer.</p></dd>
+<dd><p>Number of curvature pairs to store for L-BFGS or its use as a
+CG or TN preconditioner. Must be a positive integer.</p></dd>
 
 
 <dt id="arg-cg-update">cg_update<a class="anchor" aria-label="anchor" href="#arg-cg-update"></a></dt>
@@ -176,19 +176,18 @@ if <code>method = "TN"</code>, ignored otherwise.</p></dd>
 <dt id="arg-nest-q">nest_q<a class="anchor" aria-label="anchor" href="#arg-nest-q"></a></dt>
 <dd><p>NAG momentum parameter. Must take a value between 0 (largest
 momentum) and 1 (zero momentum, giving steepest descent). Ignored unless
-the <code>method</code> is <code>"NAG"</code> and <code>nest_convex_approx</code> is <code>FALSE</code>.</p></dd>
+using the exact <code>"nsconvex"</code> schedule.</p></dd>
 
 
 <dt id="arg-nest-convex-approx">nest_convex_approx<a class="anchor" aria-label="anchor" href="#arg-nest-convex-approx"></a></dt>
 <dd><p>If <code>TRUE</code>, then use an approximation due to
 Sutskever for calculating the momentum parameter in the NAG method. Only
-applies if <code>method</code> is <code>"NAG"</code>.</p></dd>
+applies with the <code>"nsconvex"</code> schedule.</p></dd>
 
 
 <dt id="arg-nest-burn-in">nest_burn_in<a class="anchor" aria-label="anchor" href="#arg-nest-burn-in"></a></dt>
 <dd><p>Number of iterations to wait before using a non-zero
-momentum. Only applies if using the <code>"NAG"</code> method or setting the
-<code>momentum_type</code> to "Nesterov".</p></dd>
+momentum with the <code>"nsconvex"</code> schedule.</p></dd>
 
 
 <dt id="arg-step-up">step_up<a class="anchor" aria-label="anchor" href="#arg-step-up"></a></dt>
@@ -236,16 +235,13 @@ searches. Should be a value between <code>c1</code> and 1.</p></dd>
 
 
 <dt id="arg-step-next-init">step_next_init<a class="anchor" aria-label="anchor" href="#arg-step-next-init"></a></dt>
-<dd><p>For Wolfe-type line searches only, how to initialize
-the line search on iterations after the first. See 'Details' of
-<code><a href="mize.html">mize()</a></code>.</p></dd>
+<dd><p>Initial step for subsequent Wolfe or backtracking
+searches. See <code><a href="mize.html">mize()</a></code> for the available rules.</p></dd>
 
 
 <dt id="arg-try-newton-step">try_newton_step<a class="anchor" aria-label="anchor" href="#arg-try-newton-step"></a></dt>
-<dd><p>For Wolfe-type line searches only, try the line step
-value of 1 as the initial step size whenever <code>step_next_init</code> suggests
-a step size &gt; 1. Defaults to <code>TRUE</code> for quasi-Newton methods such as
-BFGS and L-BFGS, <code>FALSE</code> otherwise.</p></dd>
+<dd><p>Adjust calculated initial steps toward a unit step.
+See the line search defaults in <code><a href="mize.html">mize()</a></code>.</p></dd>
 
 
 <dt id="arg-ls-max-fn">ls_max_fn<a class="anchor" aria-label="anchor" href="#arg-ls-max-fn"></a></dt>
@@ -319,19 +315,19 @@ iteration when <code>mom_init</code> is changed to <code>mom_final</code>.</p></
 
 
 <dt id="arg-mom-linear-weight">mom_linear_weight<a class="anchor" aria-label="anchor" href="#arg-mom-linear-weight"></a></dt>
-<dd><p>If <code>TRUE</code>, the gradient contribution to the
-update is weighted using momentum contribution.</p></dd>
+<dd><p>Multiply the gradient step by one minus the
+current momentum coefficient.</p></dd>
 
 
 <dt id="arg-use-init-mom">use_init_mom<a class="anchor" aria-label="anchor" href="#arg-use-init-mom"></a></dt>
-<dd><p>If <code>TRUE</code>, then the momentum coefficient on the
-first iteration is non-zero. Otherwise, it's zero. Only applies if using a
-momentum schedule.</p></dd>
+<dd><p>Use the scheduled coefficient on the first step and
+after a restart instead of forcing it to zero. The exact NAG schedule
+determines its own starting coefficient.</p></dd>
 
 
 <dt id="arg-restart">restart<a class="anchor" aria-label="anchor" href="#arg-restart"></a></dt>
-<dd><p>Momentum restart type. Can be one of "fn" or "gr". See
-'Details' of <code><a href="mize.html">mize()</a></code>.</p></dd>
+<dd><p>Momentum restart rule, one of <code>"none"</code>, <code>"fn"</code>, <code>"gr"</code>, or
+<code>"speed"</code>. Requires an active momentum schedule for a restart.</p></dd>
 
 
 <dt id="arg-restart-wait">restart_wait<a class="anchor" aria-label="anchor" href="#arg-restart-wait"></a></dt>

@@ -110,7 +110,7 @@ present.</p></dd>
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
     <p>A list with components:</p><ul><li><p><code>par</code>: Parameter vector checked.</p></li>
 <li><p><code>method</code>: Finite-difference method used.</p></li>
-<li><p><code>step</code>: Per-coordinate finite-difference steps.</p></li>
+<li><p><code>step</code>: Requested per-coordinate finite-difference steps.</p></li>
 <li><p><code>fn</code>: Function value at <code>par</code>.</p></li>
 <li><p><code>gr</code>: Gradient returned by <code>fg$gr(par)</code>.</p></li>
 <li><p><code>gr_fd</code>: Finite-difference gradient approximation.</p></li>
@@ -138,7 +138,8 @@ separate <code>fn</code> and <code>gr</code> functions at <code>par</code>.</p>
 <p>The finite-difference step for each coordinate is
 <code>abs_eps + rel_eps * pmax(abs(par), 1)</code>. Central differences are usually
 more accurate and use twice as many function evaluations as forward
-differences.
+differences. The denominator uses the actual distance between the
+representable probe coordinates after rounding.
 Each required perturbed coordinate must be finite and representably distinct
 from its original value. An unusable perturbation raises an error identifying
 the coordinate; the checker does not enlarge the requested step. Callback
@@ -166,7 +167,7 @@ contain only finite values.</p>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="va">check</span> <span class="op">&lt;-</span> <span class="fu">check_mize_gradient</span><span class="op">(</span><span class="va">rb_fg</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">1.2</span>, <span class="fl">1</span><span class="op">)</span><span class="op">)</span></span></span>
 <span class="r-in"><span><span class="va">check</span><span class="op">$</span><span class="va">max_abs_error</span></span></span>
-<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 2.208253e-08</span>
+<span class="r-out co"><span class="r-pr">#&gt;</span> [1] 2.491015e-08</span>
 </code></pre></div>
     </div>
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>

@@ -208,14 +208,76 @@ construct BFGS, SR1, or L-BFGS approximations. This keeps callback cost
 distinct from algorithmic curvature work. See the <a href="../reference/mize.html#value"><code>mize()</code> result
 reference</a> for the counting contract and the <a href="convergence.html#evaluation-budgets">Convergence guide</a> for its
 relationship to callback budgets.</p>
-<p>Each method-specific control has a fixed scope. For example,
-<code>memory</code> applies to L-BFGS and to the optional L-BFGS
-preconditioner for CG or TN; <code>cg_update</code> applies only to CG;
-and <code>tn_init</code> and <code>tn_exit</code> apply only to TN.
-Other methods ignore those controls. The same rule applies to step-size
-controls: DBD ignores <code>line_search</code>, and Wolfe-only controls
-are ignored by constant and bold-driver steps. See <a href="../reference/mize.html"><code>?mize</code></a> for the complete
-accepted values and control scopes.</p>
+<div class="section level3">
+<h3 id="which-controls-apply">Which controls apply?<a class="anchor" aria-label="anchor" href="#which-controls-apply"></a>
+</h3>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Method</th>
+<th>Controls and defaults</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>L-BFGS</td>
+<td>
+<code>memory = 5</code> pairs and
+<code>scale_hess = TRUE</code>
+</td>
+</tr>
+<tr class="even">
+<td>BFGS, SR1</td>
+<td>
+<code>scale_hess = TRUE</code> for the first curvature update</td>
+</tr>
+<tr class="odd">
+<td>CG</td>
+<td>
+<code>cg_update = "PR+"</code> and
+<code>preconditioner = ""</code>
+</td>
+</tr>
+<tr class="even">
+<td>TN</td>
+<td>
+<code>tn_init = 0</code>, <code>tn_exit = "curvature"</code> and
+<code>preconditioner = ""</code>
+</td>
+</tr>
+<tr class="odd">
+<td>NEWTON, PHESS</td>
+<td>Supply curvature through <code>fg</code>. PHESS requires
+<code>hs</code>
+</td>
+</tr>
+<tr class="even">
+<td>SD, Momentum, NAG, DBD</td>
+<td><code>norm_direction = FALSE</code></td>
+</tr>
+<tr class="odd">
+<td>Momentum, NAG</td>
+<td>Default <code>mom_schedule</code> is 0.9 for Momentum and
+<code>"nsconvex"</code> for NAG</td>
+</tr>
+<tr class="even">
+<td>DBD</td>
+<td>
+<code>step0 = "rasmussen"</code>, <code>step_up = 1.1</code>,
+<code>step_down = 0.5</code>, <code>dbd_weight = 0.1</code>
+</td>
+</tr>
+</tbody>
+</table>
+<p>Other methods ignore these method-specific controls. Two options
+cross method boundaries. CG and TN use <code>memory</code> when
+<code>preconditioner = "L-BFGS"</code>. Any method can add momentum by
+supplying <code>mom_schedule</code>. DBD ignores
+<code>line_search</code> and uses its own step controls. See <a href="../reference/mize.html">the function reference</a> for the
+complete argument list.</p>
+</div>
 </div>
 <div class="section level2">
 <h2 id="tune-the-line-search-when">Tune the line search when<a class="anchor" aria-label="anchor" href="#tune-the-line-search-when"></a>
@@ -331,7 +393,9 @@ troubleshooting</td>
 <code>approx_armijo</code> apply only to Wolfe searches. <code>c1</code>
 also applies to Armijo backtracking. Bold driver and constant steps
 ignore those controls, and <code>ls_max_alpha</code> and
-<code>ls_safe_cubic</code> are More-Thuente-specific.</p>
+<code>ls_safe_cubic</code> are More-Thuente-specific. The default
+<code>c2</code> is 0.9 for NEWTON, PHESS, BFGS, L-BFGS and TN, and 0.1
+for other methods, including SR1.</p>
 <div class="section level3">
 <h3 id="wolfe-conditions-and-c2">Wolfe conditions and <code>c2</code><a class="anchor" aria-label="anchor" href="#wolfe-conditions-and-c2"></a>
 </h3>
@@ -600,9 +664,9 @@ parameter-update length directly.</p>
 <p>Bold driver accepts the first tested point with a lower objective,
 reduces failed proposals by <code>step_down</code>, and initializes the
 next iteration by multiplying the last accepted step by
-<code>step_up</code>. Its first proposal is 1; <code>step0</code>,
-<code>c1</code>, <code>c2</code>, and <code>step_up_fun</code> do not
-configure that proposal. <code>ls_max_fn</code> is its local callback
+<code>step_up</code>. The first proposal is <code>step0</code>, which
+defaults to 1. Bold Driver ignores <code>c1</code>, <code>c2</code>, and
+<code>step_up_fun</code>. <code>ls_max_fn</code> is its local callback
 limit. In stored progress and <code><a href="../reference/mize_step_summary.html">mize_step_summary()</a></code>,
 <code>alpha</code> is the step length selected for the completed
 gradient step. The outcome is <code>objective_decrease</code> when a
@@ -796,10 +860,21 @@ of an optimizer trajectory:</p>
 schedule. <code>mize</code> clamps custom schedules to the supported
 momentum range. Prefer a built-in schedule when it already expresses the
 intended experiment.</p>
-<p><code>mom_type = "classical"</code> applies momentum after the
-gradient step; <code>mom_type = "nesterov"</code> applies it before that
-step. The next comparison holds the schedule, start, objective, and
-budget fixed.</p>
+<p>Both momentum types evaluate the gradient at the current
+<code>par</code>. Write <code>s</code> for the gradient step and
+<code>mu</code> for the momentum coefficient. Classical momentum adds
+<code>s</code> and <code>mu</code> times the previous complete
+displacement to <code>par</code>.</p>
+<p>With <code>mom_type = "nesterov"</code> or
+<code>method = "NAG"</code>, first form <code>y = par + s</code>. The
+next <code>par</code> is the extrapolated point
+<code>y + mu * (y - y_old)</code>. On the first step, <code>y_old</code>
+is the starting point. Setting <code>mom_linear_weight = TRUE</code>
+replaces <code>s</code> with <code>(1 - mu) * s</code> in either method.
+Each saved <code>y</code> uses the coefficient in effect when it was
+formed.</p>
+<p>The next comparison holds the schedule, start, objective, and budget
+fixed.</p>
 <div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">momentum_runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  Classical <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span><span class="st">"Momentum"</span>, mom_schedule <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span>,</span>
@@ -910,13 +985,11 @@ evidence.</p>
 <span>  max_iter <span class="op">=</span> <span class="fl">10</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <p>If a momentum schedule is supplied with DBD, <code>dbd_weight</code>
-is ignored and the momentum update supplies the history.
-<code>mom_type</code> selects classical or Nesterov update ordering, as
-it does for <code>method = "Momentum"</code>. DBD’s step calculation is
-gradient-based, although function-based convergence criteria and
-best-result reporting may still request objective evaluations. Budget
-explicitly for the observations selected by the convergence
-controls.</p>
+is ignored and the previous complete update supplies the history for
+both momentum types. DBD’s step calculation is gradient-based, although
+function-based convergence criteria and best-result reporting may still
+request objective evaluations. Budget explicitly for the observations
+selected by the convergence controls.</p>
 </div>
 <div class="section level3">
 <h3 id="adaptive-restart">Adaptive restart<a class="anchor" aria-label="anchor" href="#adaptive-restart"></a>
@@ -946,11 +1019,12 @@ applied to any optimizer configuration that uses momentum.</p>
 </tr>
 </tbody>
 </table>
-<p>Gradient restart is unavailable with
-<code>mom_type = "nesterov"</code> because its gradient is evaluated at
-a different location. <code>restart_wait</code> specifies the number of
-iterations after a restart before another restart is allowed; its
-default is 10.</p>
+<p>For both momentum types, gradient restart compares the proposed
+complete displacement with the gradient at the starting
+<code>par</code>. A zero or positive inner product triggers a restart.
+The optimizer discards the proposal and resets the schedule.
+<code>restart_wait</code> defaults to 10 iterations before another
+restart is allowed.</p>
 <p>The comparison below uses classical momentum and varies only restart
 type and waiting period. The no-restart result is reused from the
 preceding comparison.</p>

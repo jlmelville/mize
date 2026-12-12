@@ -29,7 +29,10 @@ mize_step_summary(opt, par, fg, par_old = NULL, calc_fn = NULL, calc_gr = NULL)
 - par_old:
 
   (Optional). Vector of parameters at the end of the previous iteration.
-  Used to calculate step size.
+  Supply this to measure the step for `step_tol`. Without it, the
+  displacement is omitted unless
+  [`mize_step()`](https://jlmelville.github.io/mize/dev/reference/mize_step.md)
+  recorded it to classify a line search that selected no step.
 
 - calc_fn:
 
@@ -67,8 +70,8 @@ or calculation did not supply a value are omitted.
 
 - `nhi`: Number of accepted inverse-Hessian callback evaluations so far.
 
-- `step`: Size of the step between `par_old` and `par`, if `par_old` is
-  provided.
+- `step`: Size of the step between `par_old` and `par`, when known. An
+  unmeasured displacement cannot satisfy `step_tol`.
 
 - `alpha`: Step length selected for the completed gradient descent
   sub-step. Zero means that sub-step selected no movement; a later

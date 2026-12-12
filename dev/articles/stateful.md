@@ -257,11 +257,17 @@ was not requested or its method did not produce it:
 
 | Field group | Examples | Availability |
 |:---|:---|:---|
-| Core | `iter`, `nf`, `ng`, `nh`, `nhi`, `step` | Generally available |
+| Core | `iter`, `nf`, `ng`, `nh`, `nhi` | Generally available |
 | Requested observations | `f`, `g2n`, `ginfn` | When calculated, cached, or requested |
 | Line search | `alpha`, `ls_reason`, `ls_outcome`, `ls_nf`, `ls_ng` | Searches that report these diagnostics |
 | Direction diagnostics | `direction_reason` | Methods that report direction provenance |
 | Momentum | `mu` | Methods with a momentum stage |
+
+Supply `par_old` to measure `step` and use the step tolerance. The
+initial summary has no displacement, so the example records `NA`. A
+search that selects no step also records the full displacement to
+distinguish a failed iteration from one where momentum still moved the
+parameters.
 
 Line searches may also report initialization diagnostics such as
 `alpha_init` and `slope_init`. See
@@ -302,7 +308,7 @@ progress_record <- function(step_info) {
     ng = as.integer(step_info$ng),
     nh = as.integer(step_info$nh),
     nhi = as.integer(step_info$nhi),
-    step = as.numeric(step_info$step),
+    step = numeric_or_na(step_info$step),
     alpha = numeric_or_na(step_info$alpha),
     ls_outcome = character_or_na(step_info$ls_outcome)
   )
@@ -380,7 +386,7 @@ advance_stateful <- function(state, fg, max_steps = Inf) {
     }
 
     if (!is.null(step_info$f) && is.finite(step_info$f)) {
-      if (step_info$f < state$best_f) {
+      if (step_info$f <= state$best_f) {
         state$best_f <- step_info$f
         state$best_par <- state$par
       }
@@ -447,7 +453,7 @@ knitr::kable(
 
 | iter |        f |  nf |  ng |  nh | nhi |     step | alpha | ls_outcome |
 |-----:|---------:|----:|----:|----:|----:|---------:|------:|:-----------|
-|   28 | 0.026689 |  38 |  38 |   0 |   0 | 0.127223 |     1 | wolfe      |
+|   28 | 0.026689 |  38 |  38 |   0 |   0 | 0.127224 |     1 | wolfe      |
 |   29 | 0.015186 |  39 |  39 |   0 |   0 | 0.131488 |     1 | wolfe      |
 |   30 | 0.005003 |  40 |  40 |   0 |   0 | 0.047100 |     1 | wolfe      |
 
@@ -529,7 +535,9 @@ callback calls outside hard-budget workflows.
 Checkpoint the complete caller-owned state needed to continue. Here that
 means the optimizer and parameters, plus the best observation and
 progress log. Supply the callbacks again after restoration, using the
-same data.
+same data. A custom momentum schedule is part of the optimizer. If it
+closes over a large data set, serializing the optimizer can include that
+data.
 
 ``` r
 

@@ -85,8 +85,8 @@ mize(
 
 - memory:
 
-  The number of updates to store if using the `L-BFGS` method. Ignored
-  otherwise. Must be a positive integer.
+  Number of curvature pairs to store for L-BFGS or its use as a CG or TN
+  preconditioner. Must be a positive integer.
 
 - scale_hess:
 
@@ -186,15 +186,13 @@ mize(
 
 - step_next_init:
 
-  For Wolfe-type line searches only, how to initialize the line search
-  on iterations after the first. See 'Details'.
+  Initial step for subsequent Wolfe or backtracking searches. See
+  `mize()` for the available rules.
 
 - try_newton_step:
 
-  For Wolfe-type line searches only, try the line step value of 1 as the
-  initial step size whenever `step_next_init` suggests a step size \> 1.
-  Defaults to `TRUE` for quasi-Newton methods such as BFGS and L-BFGS,
-  `FALSE` otherwise.
+  Adjust calculated initial steps toward a unit step. See the line
+  search defaults in `mize()`.
 
 - ls_max_fn:
 
@@ -263,19 +261,19 @@ mize(
 
 - mom_linear_weight:
 
-  If `TRUE`, the gradient contribution to the update is weighted using
-  momentum contribution.
+  Multiply the gradient step by one minus the current momentum
+  coefficient.
 
 - use_init_mom:
 
-  If `TRUE`, then the momentum coefficient on the first iteration is
-  non-zero. Otherwise, it's zero. Only applies if using a momentum
-  schedule.
+  Use the scheduled coefficient on the first step and after a restart
+  instead of forcing it to zero. The exact NAG schedule determines its
+  own starting coefficient.
 
 - restart:
 
-  Momentum restart type. Can be one of "fn", "gr" or "speed". See
-  'Details'. Ignored if no momentum scheme is being used.
+  Momentum restart rule, one of `"none"`, `"fn"`, `"gr"`, or `"speed"`.
+  Requires an active momentum schedule for a restart.
 
 - restart_wait:
 
@@ -334,9 +332,9 @@ mize(
 
 - log_every:
 
-  Positive integer indicating how often to log convergence results to
-  the console. Ignored if `verbose` is `FALSE`. If not an integer
-  multiple of `check_conv_every`, it will be set to `check_conv_every`.
+  Interval for printing or storing progress. Ignored when both `verbose`
+  and `store_progress` are `FALSE`. If not an integer multiple of
+  `check_conv_every`, it will be set to `check_conv_every`.
 
 - verbose:
 
@@ -360,20 +358,8 @@ A list with components:
   `mize()` may instead use the smallest observed infinity norm of the
   gradient. See the 'Convergence' section for details.
 
-- `nf`: Total number of function evaluations carried out. This includes
-  any extra evaluations required for convergence calculations. Also, a
-  function evaluation may be attempted to calculate the value of `f`
-  returned in this list (see below), subject to the budget behavior in
-  the 'Convergence' section. Additionally, if the `verbose` parameter is
-  `TRUE`, then function and gradient information for the initial value
-  of `par` will be logged to the console when available. Those values
-  are cached for subsequent use by the optimizer.
-
-- `ng`: Total number of gradient evaluations carried out. This includes
-  any extra evaluations required for convergence calculations using
-  `grad_tol`. As with `nf`, additional gradient calculations beyond what
-  you're expecting may have been needed for logging, convergence and
-  calculating the value of `g2n` or `ginfn` (see below).
+- `nf`, `ng`: Total function and gradient evaluations, including
+  observations for convergence and final reporting.
 
 - `nh`: Total number of accepted Hessian callback evaluations. This is
   zero when no `fg$hs` callback was used.
@@ -391,6 +377,12 @@ A list with components:
 
 - `best_f`: Value of the function at `best_par`. This is the same value
   as `f` and is absent under the same budget condition.
+
+- `best_iter`: Iteration that supplied `par`. Zero is the starting
+  point.
+
+- `best_criterion`: `"fn"` for objective comparison, `"gr"` for gradient
+  infinity norm, or `NA_character_` when no usable value was available.
 
 - `last_par`: Parameters from the last optimizer state before any final
   best-result restoration. This is the same as `par` unless `mize()`
@@ -517,7 +509,13 @@ The `method` specifies the optimization method:
   - `"PR+"` The method of Polak and Ribiere with a restart to steepest
     descent if conjugacy is lost. The default.
 
+  - `"CD"` Conjugate descent.
+
   - `"HS"` The method of Hestenes and Stiefel.
+
+  - `"HS+"` Hestenes and Stiefel with a nonnegative coefficient.
+
+  - `"LS"` The method of Liu and Storey.
 
   - `"DY"` The method of Dai and Yuan.
 
@@ -581,6 +579,9 @@ out:
 - `"Schmidt"` carries out a line search using the strong Wolfe
   conditions as implemented in Mark Schmidt's minFunc routines.
 
+- `"Hager-Zhang"` (or `"HZ"`) uses standard curvature and an approximate
+  sufficient decrease condition by default.
+
 - `"Backtracking"` carries out a back tracking line search using the
   sufficient decrease (Armijo) condition. By default, cubic
   interpolation using function and gradient values is used to find an
@@ -598,8 +599,8 @@ out:
 - `"Constant"` uses a constant line search, the value of which should be
   provided with `step0`. Note that this value will be multiplied by the
   magnitude of the direction vector used in the gradient descent method.
-  For method `"SD"` only, setting the `norm_direction` parameter to
-  `TRUE` will scale the direction vector so it has unit length.
+  For steepest descent, setting the `norm_direction` parameter to `TRUE`
+  will scale the direction vector so it has unit length.
 
 If using one of the methods: `"BFGS"`, `"L-BFGS"`, `"CG"` or `"NAG"`,
 one of the Wolfe line searches: `"Rasmussen"` or `"More-Thuente"`,
@@ -610,11 +611,9 @@ used to control the line search:
 - `c1`: The sufficient decrease condition. Normally left at its default
   value of 1e-4.
 
-- `c2`: The sufficient curvature condition. Defaults to 0.9 if using the
-  methods `"BFGS"` and `"L-BFGS"`, and to 0.1 for every other method,
-  more or less in line with the recommendations given by Nocedal and
-  Wright. The smaller the value of `c2`, the stricter the line search,
-  but it should not be set to smaller than `c1`.
+- `c2`: Curvature constant for Wolfe searches. Defaults to 0.9 for
+  `"NEWTON"`, `"PHESS"`, `"BFGS"`, `"L-BFGS"` and `"TN"`, and to 0.1 for
+  other methods, including `"SR1"`. It must satisfy `c1 < c2 < 1`.
 
 - `step0`: Initial value for the line search on the first step. If a
   positive finite numeric value is passed as an argument, that value is
@@ -652,10 +651,10 @@ used to control the line search:
   These arguments can be abbreviated. Details on the first two methods
   are provided by Nocedal and Wright.
 
-- `try_newton_step`: For quasi-Newton methods (e.g. `"TN"`, `"BFGS"` and
-  `"L-BFGS"`), setting this to `TRUE` will try the "natural" step size
-  of 1, whenever the `step_next_init` method suggests an initial step
-  size larger than that.
+- `try_newton_step`: Multiply a named first-step estimate or a
+  subsequent quadratic estimate by 1.01 and cap it at 1. This defaults
+  to `TRUE` for NEWTON, PHESS, BFGS, SR1, L-BFGS and TN, and to `FALSE`
+  otherwise.
 
 - `strong_curvature`: If `TRUE`, then the strong curvature condition
   will be used to check termination in Wolfe line search methods. If
@@ -694,7 +693,7 @@ control its coordinatewise step sizes:
   should be a positive scalar.
 
 - `step_down`: The amount by which to decrease the step size in a
-  direction where the currents step size is deemed to be too long. This
+  direction where the current step size is deemed to be too long. This
   should be a positive scalar smaller than 1. Default is 0.5.
 
 - `step_up_fun`: How to increase the step size: either the method of
@@ -715,9 +714,13 @@ Momentum controls apply to `method = "Momentum"` and to any other method
 given a `mom_schedule`:
 
 - `mom_type`: Momentum type, either `"classical"` or `"nesterov"` (case
-  insensitive, can be abbreviated). Using `"nesterov"` applies the
-  momentum step before the gradient descent as suggested by Sutskever,
-  emulating the behavior of the Nesterov Accelerated Gradient method.
+  insensitive, can be abbreviated). Both calculate the gradient at the
+  starting `par`. For Nesterov momentum, including `"NAG"`, `par` is the
+  extrapolated point. Write `s` for the gradient step and `mu` for the
+  current momentum. Form `y = par + s`, then update `par` to
+  `y + mu * (y - y_old)`. Initially `y_old` is the starting point. With
+  `mom_linear_weight = TRUE`, each iteration uses `(1 - mu) * s` in
+  place of `s`, including when saving `y` for later.
 
 - `mom_schedule`: How the momentum changes over the course of the
   optimization:
@@ -762,14 +765,14 @@ There are three strategies:
 
 The effect of the restart is to "forget" any previous momentum update
 vector, and, for those momentum schemes that change with iteration
-number, to effectively reset the iteration number back to zero. If the
-`mom_type` is `"nesterov"`, the gradient-based restart is not available.
-The `restart_wait` parameter controls how many iterations to wait after
-a restart, before allowing another restart. Must be a positive integer.
-Default is 10, as used by Su and co-workers (2014). Setting this too low
-could cause premature convergence. These methods were developed
-specifically for the NAG method, but can be employed with any momentum
-type and schedule.
+number, to reset the schedule. For either momentum type,
+`restart = "gr"` rejects a proposed complete update whose inner product
+with the starting gradient is zero or positive. The `restart_wait`
+parameter controls how many iterations to wait after a restart, before
+allowing another restart. Must be a positive integer. Default is 10, as
+used by Su and co-workers (2014). Setting this too low could cause
+premature convergence. These methods were developed specifically for the
+NAG method, but can be employed with any momentum type and schedule.
 
 If `method` type `"momentum"` is specified with no other values, the
 momentum scheme will default to a constant value of `0.9`.
@@ -798,10 +801,12 @@ Driver, `alpha` is zero when no gradient step was selected. See
 [`mize_step_summary()`](https://jlmelville.github.io/mize/dev/reference/mize_step_summary.md)
 for the diagnostic field definitions.
 
-`store_progress` controls retention of these observations. It does not
-by itself force objective or gradient calculations; those callbacks run
-only when the optimization method, convergence criteria, or another
-explicit calculation request needs them.
+With convergence checks enabled, iteration zero uses the objective and
+gradient requested by the active tolerances. These calls count towards
+the budgets, can establish the best point, and can stop the run before
+its first step. The initial `step` is displayed as zero. The final row
+describes `last_par`, including when it falls between logging intervals.
+Logging and storing progress do not request additional evaluations.
 
 Line searches may add these diagnostic columns:
 
@@ -854,13 +859,14 @@ those tolerance exits, `"budget_exhausted"` for `"max_iter"`,
 `"fn_inf"`, `"gr_inf"`, or `"line_search_failed"`, and `"terminated"`
 for any other termination reason.
 
-Point selection is separate from stopping. When objective values are
-available for best-result tracking, `par` and `best_par` identify an
-observed optimizer state with the lowest observed objective, while
-`last_par` identifies the final state before any best-result
-restoration. If a stopping condition was detected before restoration,
-`terminate`, `status`, and `converged` describe that stopping event. In
-contrast, `f`, `g2n`, and `ginfn` describe the returned `par`.
+Stopping describes the final transition, even if `par` comes from an
+earlier iteration. A known non-finite objective or gradient at the point
+being checked precludes convergence. The first finite observation sets
+the comparison for the run. Use the objective when available, otherwise
+the gradient infinity norm. Compare only iterations with that
+measurement. The most recent minimum wins a tie. If no usable
+measurement is available, return the last point. Returned `f`, `g2n`,
+and `ginfn` refer to `par`.
 
 The following controls and runtime conditions determine stopping:
 
@@ -900,10 +906,8 @@ The following controls and runtime conditions determine stopping:
 
 - `step_tol`: Absolute tolerance of the step size, i.e. the Euclidean
   distance between values of `par` fell below the specified value.
-  Indicated by `terminate$what` being `"step_tol"`. For those
-  optimization methods which allow for abandoning the result of an
-  iteration and restarting using the previous iteration's value of `par`
-  an iteration, `step_tol` will not be triggered.
+  Indicated by `terminate$what` being `"step_tol"`. A restart or an
+  unmeasured displacement cannot trigger this tolerance.
 
 - A non-finite candidate parameter vector is indicated by
   `terminate$what` being `"par_inf"`. The update is rejected and `par`
@@ -925,40 +929,19 @@ callback budget reached by that attempt takes precedence. A nonzero
 transition from a later optimizer stage is not classified as a no-step
 failure.
 
-Convergence is checked between specific iterations. How often is
-determined by the `check_conv_every` parameter, which specifies the
-number of iterations between each check. By default, this is set for
-every iteration. Line-search no-step failures are checked immediately,
-independently of this cadence.
+By default, checks run every iteration. With `check_conv_every = k`,
+check every k iterations and at the final iteration. A line search that
+selects no step is assessed immediately. Set `check_conv_every = NULL`
+to skip periodic checks and initial observations. Final reporting can
+still evaluate the objective and requested gradient norms.
 
-Be aware that if `abs_tol` or `rel_tol` are non-`NULL`, this requires
-the function to have been evaluated at the current position at the end
-of each iteration. If the function at that position has not been
-calculated, it will be calculated only if no evaluation-budget
-termination is already active and neither `max_fn` nor `max_fg` prevents
-the callback. It will contribute to `nf` in the return value. The
-calculated function value is cached for use by the optimizer in the next
-iteration, so if the optimizer would have needed to calculate the
-function anyway (e.g. use of the strong Wolfe line search methods),
-there is no significant cost accrued by calculating it earlier for
-convergence calculations. However, for methods that don't use the
-function value at that location, this could represent a lot of extra
-function evaluations. On the other hand, not checking convergence could
-result in a lot of extra unnecessary iterations. Similarly, if
-`grad_tol` or `ginf_tol` is non-`NULL`, then the gradient will be
-calculated if needed, no evaluation-budget termination is already
-active, and neither `max_gr` nor `max_fg` prevents the callback.
-
-If extra function or gradient evaluations is an issue, set
-`check_conv_every` to a higher value, but be aware that this can cause
-convergence limits to be exceeded by a greater amount.
-
-Note also that if the `verbose` parameter is `TRUE`, then a summary of
-the results so far will be logged to the console whenever a convergence
-check is carried out. If the `store_progress` parameter is `TRUE`, then
-progress summaries and available method-specific diagnostics will be
-returned as a data frame. For a long optimization this could be a lot of
-data, so by default it is not stored.
+Objective tolerances request a function value at each check. Gradient
+tolerances request a gradient. Cached values are reused and new calls
+count toward the hard budgets. Increasing the interval can save calls
+for methods that would otherwise omit these evaluations, at the cost of
+later detection. With both objective tolerances disabled, DBD uses the
+gradient-only fallback for `step0 = "hz"` at the origin unless the
+objective is already available.
 
 Other ways for the optimization to terminate are if an iteration
 generates a non-finite (i.e. `Inf`, `NaN`, or `NA`) candidate parameter
@@ -974,17 +957,8 @@ convergence criteria, the optimization will detect these error
 conditions and terminate even if a convergence check would not be
 carried out for this iteration.
 
-The value of `par` in the return value should be the parameters which
-correspond to the lowest value of the function that has been calculated
-during the optimization. As discussed above however, determining which
-set of parameters may require a function evaluation at the end of each
-iteration, which only happens if either the optimization method
-calculates it as part of its own operation or if a convergence check is
-being carried out during this iteration, subject to the budget behavior
-described above. Therefore, if your method does not carry out function
-evaluations and `check_conv_every` is set to be so large that no
-convergence calculation is carried out before `max_iter` is reached,
-then the returned value of `par` is the last value encountered.
+A method can visit points between checks without evaluating the
+comparison criterion there. Those points cannot win the comparison.
 
 ## References
 

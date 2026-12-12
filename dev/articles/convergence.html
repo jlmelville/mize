@@ -270,7 +270,7 @@ reached when <code>abs(fn_old - fn_new) &lt; abs_tol</code>.</p>
 <span><span class="op">)</span></span>
 <span><span class="fu">result_summary</span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      status terminate iter nf ng   objective</span></span>
-<span><span class="co">#&gt; 1 converged   abs_tol   38 50 50 4.60648e-11</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 converged   abs_tol   38 50 50 4.62269e-11</span></span></code></pre></div>
 <p>At a <code><a href="../reference/mize.html">mize()</a></code> call, <code>rel_tol</code> defaults to the
 value supplied for <code>abs_tol</code>. Set <code>rel_tol = NULL</code>
 explicitly when you want the absolute criterion alone; similarly, set
@@ -341,7 +341,7 @@ gradient.</p>
 <span><span class="op">)</span></span>
 <span><span class="fu">result_summary</span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      status terminate iter nf ng   objective</span></span>
-<span><span class="co">#&gt; 1 converged  grad_tol   37 49 49 4.52167e-10</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 converged  grad_tol   37 49 49 4.54412e-10</span></span></code></pre></div>
 <p>A small gradient indicates approximate stationarity. It does not
 distinguish a minimum from a saddle point or maximum, and an absolute
 threshold depends on the scaling of both the parameters and the
@@ -364,7 +364,7 @@ Hager and Zhang</a>.</p>
 <span><span class="op">)</span></span>
 <span><span class="fu">result_summary</span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      status terminate iter nf ng   objective</span></span>
-<span><span class="co">#&gt; 1 converged  ginf_tol   37 49 49 4.52167e-10</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 converged  ginf_tol   37 49 49 4.54412e-10</span></span></code></pre></div>
 <p>Checking either gradient tolerance requires a gradient at the current
 position. A cached current gradient avoids an additional callback;
 otherwise the check requests one. The method and line search determine
@@ -387,7 +387,7 @@ consecutive parameter vectors is small.</p>
 <span><span class="op">)</span></span>
 <span><span class="fu">result_summary</span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      status terminate iter nf ng   objective</span></span>
-<span><span class="co">#&gt; 1 converged  step_tol   38 50 50 4.60648e-11</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 converged  step_tol   38 50 50 4.62269e-11</span></span></code></pre></div>
 <p>Some methods can reject an iteration and restart from the same
 parameters with different optimizer state. <code>step_tol</code> ignores
 that restart. Because the criterion uses an absolute Euclidean distance,
@@ -540,8 +540,8 @@ five iterations:</p>
 <span>  check_conv_every <span class="op">=</span> <span class="fl">5</span></span>
 <span><span class="op">)</span></span>
 <span><span class="fu">result_summary</span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span>
-<span><span class="co">#&gt;      status terminate iter nf ng objective</span></span>
-<span><span class="co">#&gt; 1 converged  grad_tol   40 52 52 4.147e-18</span></span></code></pre></div>
+<span><span class="co">#&gt;      status terminate iter nf ng   objective</span></span>
+<span><span class="co">#&gt; 1 converged  grad_tol   40 52 52 4.12327e-18</span></span></code></pre></div>
 <p>A larger interval can delay recognition of a satisfied tolerance and
 therefore overshoot it. Callback budgets remain hard:
 <code>max_fn</code>, <code>max_gr</code>, and <code>max_fg</code> are
@@ -552,7 +552,12 @@ of the ordinary tolerance cadence.</p>
 <code>log_every</code> controls how often the corresponding summary is
 emitted or stored. It defaults to <code>check_conv_every</code> and must
 be an integer multiple of it; otherwise <code>mize</code> uses
-<code>check_conv_every</code> for both.</p>
+<code>check_conv_every</code> for both. The final row always describes
+the last iteration. With periodic checks enabled, active objective and
+gradient tolerances request their observations at iteration zero. These
+count against the budgets whether or not you print or store progress. A
+gradient tolerance can therefore stop a run before its first step. The
+zero displayed for the initial step cannot trigger a step tolerance.</p>
 </div>
 <div class="section level2">
 <h2 id="best-and-last-results">Best and last results<a class="anchor" aria-label="anchor" href="#best-and-last-results"></a>
@@ -590,6 +595,18 @@ event occurred at a later state.</p>
 </td>
 </tr>
 <tr class="odd">
+<td align="left">Which iteration supplied the result?</td>
+<td align="left"><code>best_iter</code></td>
+<td align="left">Zero means the starting point</td>
+</tr>
+<tr class="even">
+<td align="left">What was minimized for selection?</td>
+<td align="left"><code>best_criterion</code></td>
+<td align="left">
+<code>"fn"</code> for objective, <code>"gr"</code> for
+gradient infinity norm, <code>NA</code> if neither was available</td>
+</tr>
+<tr class="odd">
 <td align="left">Which point ended the optimizer loop?</td>
 <td align="left">
 <code>last_par</code>, <code>last_f</code>
@@ -603,8 +620,7 @@ restoration</td>
 <code>status</code>, <code>converged</code>,
 <code>message</code>, <code>terminate</code>
 </td>
-<td align="left">The stopping event; if detected before restoration, it
-is associated with the last state or transition</td>
+<td align="left">The stopping event at the last state or transition</td>
 </tr>
 <tr class="odd">
 <td align="left">Where are returned gradient norms evaluated?</td>
@@ -622,7 +638,11 @@ is associated with the last state or transition</td>
 <code>last_par</code> when you need the parameters associated with the
 terminal optimizer state. If no objective value establishes best-result
 tracking, <code>mize</code> may instead compare observed infinity norms
-of the gradient.</p>
+of the gradient. The first usable observation sets the criterion, with
+the objective preferred when both are available. The latest tied minimum
+wins. An iteration with no value for that criterion cannot win. If no
+usable observations are available, the last iteration supplies the
+result.</p>
 <p>The following constructed run makes the distinction visible. Its
 constant step moves from a lower objective to a stationary point with a
 higher objective. The gradient tolerance stops the run at the stationary

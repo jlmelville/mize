@@ -90,7 +90,9 @@ of <code><a href="mize_step.html">mize_step()</a></code>.</p></dd>
 
 <dt id="arg-par-old">par_old<a class="anchor" aria-label="anchor" href="#arg-par-old"></a></dt>
 <dd><p>(Optional). Vector of parameters at the end of the previous
-iteration. Used to calculate step size.</p></dd>
+iteration. Supply this to measure the step for <code>step_tol</code>. Without it,
+the displacement is omitted unless <code><a href="mize_step.html">mize_step()</a></code> recorded it to classify
+a line search that selected no step.</p></dd>
 
 
 <dt id="arg-calc-fn">calc_fn<a class="anchor" aria-label="anchor" href="#arg-calc-fn"></a></dt>
@@ -119,7 +121,7 @@ counts).</p></li>
 <li><p><code>nh</code>: Number of accepted Hessian callback evaluations so far.</p></li>
 <li><p><code>nhi</code>: Number of accepted inverse-Hessian callback evaluations so far.</p></li>
 <li><p><code>step</code>: Size of the step between <code>par_old</code> and <code>par</code>,
-if <code>par_old</code> is provided.</p></li>
+when known. An unmeasured displacement cannot satisfy <code>step_tol</code>.</p></li>
 <li><p><code>alpha</code>: Step length selected for the completed gradient descent sub-step.
 Zero means that sub-step selected no movement; a later momentum stage can
 still produce a nonzero complete <code>step</code>. Before the first step, this is the

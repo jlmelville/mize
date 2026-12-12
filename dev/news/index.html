@@ -57,6 +57,16 @@
     </div>
 
     <div class="section level2">
+<h2 class="pkg-version" data-toc-text="development version" id="mize-development-version">mize (development version)<a class="anchor" aria-label="anchor" href="#mize-development-version"></a></h2>
+<ul><li>
+<code><a href="../reference/mize.html">mize()</a></code> reports <code>best_iter</code> and <code>best_criterion</code>. The stopping reason and final progress row describe the last transition, even when an earlier point is returned. Missing steps and known non-finite observations cannot establish convergence.</li>
+<li>Active tolerances now determine initial observations independently of logging. This can change callback counts, the selected point, and when a run stops. Setting <code>store_progress</code> or <code>verbose</code> no longer changes the fit.</li>
+<li>Reinitializing DBD, TN, and preconditioned CG clears previous problem state. Optimizer checkpoints no longer retain the last line search’s callbacks.</li>
+<li>Weighted Nesterov momentum now damps each gradient contribution consistently. DBD with momentum uses the previous complete update for both momentum types.</li>
+<li>Line searches honor the first step, fixed Armijo contraction factors, and local evaluation limits including optional Hager-Zhang probes. Invalid active step and scaling controls are rejected earlier. Overflowed trial parameters are withheld from callbacks, including in TN gradient differences.</li>
+<li>BFGS and L-BFGS preserve small usable curvature pairs. Gradient checks use the actual spacing of representable probe coordinates.</li>
+</ul></div>
+    <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.0" id="mize-030">mize 0.3.0<a class="anchor" aria-label="anchor" href="#mize-030"></a></h2><p class="text-muted">CRAN release: 2026-10-31</p>
 <p>This release improves optimizer robustness, input validation, and progress diagnostics.</p>
 <div class="section level3">
