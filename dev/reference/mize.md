@@ -911,7 +911,7 @@ The following controls and runtime conditions determine stopping:
 
 - A non-finite candidate parameter vector is indicated by
   `terminate$what` being `"par_inf"`. The update is rejected and `par`
-  is rolled back before a downstream hook or callback can observe the
+  is rolled back before a later stage or callback can observe the
   candidate.
 
 Once `max_fn`, `max_gr`, or `max_fg` is the termination reason, no later

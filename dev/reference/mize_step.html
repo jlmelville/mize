@@ -75,7 +75,9 @@
 
 
 <dt id="arg-par">par<a class="anchor" aria-label="anchor" href="#arg-par"></a></dt>
-<dd><p>Vector of initial values for the function to be optimized over.</p></dd>
+<dd><p>Current parameter vector with the dimension supplied to
+<code><a href="mize_init.html">mize_init()</a></code>. Use the returned <code>par</code> with its matching <code>opt</code> on the
+next call.</p></dd>
 
 
 <dt id="arg-fg">fg<a class="anchor" aria-label="anchor" href="#arg-fg"></a></dt>
@@ -115,6 +117,11 @@ manually call this function every time you want the next iteration of
 optimization, you gain the ability to do your own checks for convergence,
 logging and so on, as well as take other action between iterations, e.g.
 visualization.</p>
+<p>Each call attempts one complete update, including any momentum and
+correction. A momentum restart restores the starting parameters and resets
+momentum. Callback counts include the work spent on the rejected proposal.
+Stepping an already terminated optimizer returns it and the parameters
+unchanged without evaluating callbacks. Use <code><a href="mize_init.html">mize_init()</a></code> to start a new run.</p>
 <p>A stateful optimization loop divides stopping work across three calls.
 <code>mize_step()</code> can stop immediately when a hard callback budget is exhausted
 or an optimization method fails. Ordinary numerical tolerances and

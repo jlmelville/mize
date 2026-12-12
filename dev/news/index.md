@@ -24,6 +24,11 @@
   TN gradient differences.
 - BFGS and L-BFGS preserve small usable curvature pairs. Gradient checks
   use the actual spacing of representable probe coordinates.
+- Stateful calls check initialization and parameter dimensions before
+  evaluating callbacks. Recreate optimizers with
+  [`make_mize()`](https://jlmelville.github.io/mize/dev/reference/make_mize.md)
+  after upgrading. The private hook registration machinery has been
+  removed.
 
 ## mize 0.3.0
 

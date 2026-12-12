@@ -848,7 +848,7 @@ value. Indicated by <code>terminate$what</code> being <code>"step_tol"</code>.
 A restart or an unmeasured displacement cannot trigger this tolerance.</p></li>
 <li><p>A non-finite candidate parameter vector is indicated by
 <code>terminate$what</code> being <code>"par_inf"</code>. The update is rejected and <code>par</code> is
-rolled back before a downstream hook or callback can observe the candidate.</p></li>
+rolled back before a later stage or callback can observe the candidate.</p></li>
 </ul><p>Once <code>max_fn</code>, <code>max_gr</code>, or <code>max_fg</code> is the termination reason, no later
 function or gradient callback is made, even if another callback-specific
 limit still has capacity. If the final permitted callback instead establishes

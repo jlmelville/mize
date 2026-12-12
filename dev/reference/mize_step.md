@@ -17,7 +17,9 @@ mize_step(opt, par, fg)
 
 - par:
 
-  Vector of initial values for the function to be optimized over.
+  Current parameter vector with the dimension supplied to
+  [`mize_init()`](https://jlmelville.github.io/mize/dev/reference/mize_init.md).
+  Use the returned `par` with its matching `opt` on the next call.
 
 - fg:
 
@@ -73,6 +75,14 @@ function. In return for having to manually call this function every time
 you want the next iteration of optimization, you gain the ability to do
 your own checks for convergence, logging and so on, as well as take
 other action between iterations, e.g. visualization.
+
+Each call attempts one complete update, including any momentum and
+correction. A momentum restart restores the starting parameters and
+resets momentum. Callback counts include the work spent on the rejected
+proposal. Stepping an already terminated optimizer returns it and the
+parameters unchanged without evaluating callbacks. Use
+[`mize_init()`](https://jlmelville.github.io/mize/dev/reference/mize_init.md)
+to start a new run.
 
 A stateful optimization loop divides stopping work across three calls.
 `mize_step()` can stop immediately when a hard callback budget is

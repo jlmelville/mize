@@ -74,13 +74,12 @@ function value, gradient norm and step size may be returned.</p>
 
 
 <dl><dt id="arg-opt">opt<a class="anchor" aria-label="anchor" href="#arg-opt"></a></dt>
-<dd><p>Optimizer to generate summary for, from return value of
-<code><a href="mize_step.html">mize_step()</a></code>.</p></dd>
+<dd><p>Initialized optimizer, including one returned by <code><a href="mize_step.html">mize_step()</a></code>.</p></dd>
 
 
 <dt id="arg-par">par<a class="anchor" aria-label="anchor" href="#arg-par"></a></dt>
-<dd><p>Vector of parameters at the end of the iteration, from return value
-of <code><a href="mize_step.html">mize_step()</a></code>.</p></dd>
+<dd><p>Current parameter vector corresponding to <code>opt</code>. Use the initial
+parameters before the first step and the returned parameters afterwards.</p></dd>
 
 
 <dt id="arg-fg">fg<a class="anchor" aria-label="anchor" href="#arg-fg"></a></dt>

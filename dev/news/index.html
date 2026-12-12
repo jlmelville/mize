@@ -65,6 +65,7 @@
 <li>Weighted Nesterov momentum now damps each gradient contribution consistently. DBD with momentum uses the previous complete update for both momentum types.</li>
 <li>Line searches honor the first step, fixed Armijo contraction factors, and local evaluation limits including optional Hager-Zhang probes. Invalid active step and scaling controls are rejected earlier. Overflowed trial parameters are withheld from callbacks, including in TN gradient differences.</li>
 <li>BFGS and L-BFGS preserve small usable curvature pairs. Gradient checks use the actual spacing of representable probe coordinates.</li>
+<li>Stateful calls check initialization and parameter dimensions before evaluating callbacks. Recreate optimizers with <code><a href="../reference/make_mize.html">make_mize()</a></code> after upgrading. The private hook registration machinery has been removed.</li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.0" id="mize-030">mize 0.3.0<a class="anchor" aria-label="anchor" href="#mize-030"></a></h2><p class="text-muted">CRAN release: 2026-10-31</p>

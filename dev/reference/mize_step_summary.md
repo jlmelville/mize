@@ -13,13 +13,14 @@ mize_step_summary(opt, par, fg, par_old = NULL, calc_fn = NULL, calc_gr = NULL)
 
 - opt:
 
-  Optimizer to generate summary for, from return value of
+  Initialized optimizer, including one returned by
   [`mize_step()`](https://jlmelville.github.io/mize/dev/reference/mize_step.md).
 
 - par:
 
-  Vector of parameters at the end of the iteration, from return value of
-  [`mize_step()`](https://jlmelville.github.io/mize/dev/reference/mize_step.md).
+  Current parameter vector corresponding to `opt`. Use the initial
+  parameters before the first step and the returned parameters
+  afterwards.
 
 - fg:
 
