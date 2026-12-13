@@ -18,13 +18,14 @@
 #'   vector, containing the second derivatives. For `"NEWTON"`, it may also
 #'   return a vector, which is treated as the diagonal of the Hessian. Required
 #'   by `"PHESS"` and by `"NEWTON"` when no `hi` function is provided.
-#' * `hi`. (Optional) inverse Hessian of the function. Takes a vector of
-#'   parameters and returns either a square matrix with dimensions the same as
-#'   the length of the input vector or a vector, which is treated as the
-#'   diagonal of the inverse Hessian. Used by `"NEWTON"` when `hs` is not
+#' * `hi`. (Optional) inverse Hessian or an approximation. Given `par`, return
+#'   a finite numeric vector of length `length(par)` for a diagonal
+#'   approximation to the inverse Hessian, or a finite symmetric numeric
+#'   matrix with that many rows and columns. Used by `"NEWTON"` when `hs` is not
 #'   provided, by `"BFGS"` and `"SR1"` to initialize their inverse-Hessian
 #'   approximation, and by `"L-BFGS"` as the initial inverse-Hessian
-#'   approximation in its two-loop recursion.
+#'   approximation in its two-loop recursion. CG and TN use it only with
+#'   `preconditioner = "hi"`.
 #' * `hvp`. (Optional) Hessian-vector product for `"TN"`. Given the current
 #'   parameters `par` and a direction `v`, return the Hessian at `par` times
 #'   `v` as a finite numeric vector of length `length(par)`. An inner solve
@@ -501,11 +502,13 @@
 #' @param cg_update Type of update to use for the `"CG"` method. For
 #' details see the "CG" subsection of the "Optimization Methods" section.
 #' Ignored if `method` is not `"CG"`.
-#' @param preconditioner Type of preconditioner to use in Truncated Newton.
-#' Leave blank or set to `"L-BFGS"` to use a limited memory BFGS
-#' preconditioner. Use the `"memory"` parameter to control the number of
-#' updates to store. Applies only if `method = "TN"` or `"CG"`,
-#' ignored otherwise.
+#' @param preconditioner For CG and TN, `""` (the default) disables
+#'   preconditioning. `"L-BFGS"` uses up to `memory` curvature pairs.
+#'   `"hi"` calls `fg$hi(par)` once per direction, starting with the first.
+#'   Supply strictly positive diagonal entries or a positive definite matrix.
+#'   CG multiplies gradients by this inverse approximation. TN reuses it for
+#'   all residuals in the inner solve. Dense matrices require a Cholesky
+#'   check at each direction. Other methods ignore this argument.
 #' @param tn_init Type of initialization to use in inner loop of Truncated
 #' Newton. Use `0` to use the zero vector (the usual TN initialization),
 #' or `"previous"` to use the final result from the previous iteration,

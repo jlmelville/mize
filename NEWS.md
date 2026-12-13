@@ -1,5 +1,8 @@
 # mize (development version)
 
+* CG and truncated Newton now accept `preconditioner = "hi"` to use a
+  positive diagonal or symmetric positive definite inverse approximation
+  supplied by `fg$hi(par)`. Both methods still default to no preconditioning.
 * Truncated Newton can use `fg$hvp(par, v)` to compute Hessian-vector
   products. Without it, TN continues to use gradient differences. Results,
   progress and stateful steps and summaries report product calls as `nhvp`.

@@ -43,3 +43,65 @@ sd_direction <- function(normalize = FALSE) {
     normalize = normalize
   ))
 }
+
+# CG and TN prepare one inverse approximation per direction. Only L-BFGS
+# history persists. The local function applies P to a vector without negation.
+prepare_preconditioner <- function(
+  preconditioner,
+  opt,
+  sub_stage,
+  gm,
+  par,
+  fg
+) {
+  apply <- NULL
+  if (preconditioner == "l-bfgs" && !is.null(opt$cache$gr_old)) {
+    history <- lbfgs_memory_update(
+      sub_stage$preconditioner,
+      gm - opt$cache$gr_old,
+      opt$cache$update_old
+    )
+    sub_stage$preconditioner <- history
+    apply <- function(v) lbfgs_solve(v, history, scale_inverse = TRUE)
+  } else if (preconditioner == "hi") {
+    curvature <- calc_hi(opt, par, fg)
+    opt <- curvature$opt
+    apply <- hi_preconditioner(curvature$value)
+  }
+  list(opt = opt, sub_stage = sub_stage, apply = apply)
+}
+
+# calc_hi checks shape, finiteness and symmetry for all consumers. Only
+# preconditioning requires a positive definite approximation.
+hi_preconditioner <- function(hi) {
+  if (is.matrix(hi)) {
+    tryCatch(
+      chol(hi),
+      error = function(e) {
+        stop(
+          "fg$hi(par) must be positive definite for preconditioning",
+          call. = FALSE
+        )
+      }
+    )
+  } else {
+    if (any(hi <= 0)) {
+      stop(
+        "fg$hi(par) must have strictly positive entries for preconditioning",
+        call. = FALSE
+      )
+    }
+    hi <- as.double(hi)
+  }
+  function(v) {
+    result <- if (is.matrix(hi)) as.vector(hi %*% v) else hi * v
+    product <- dot(v, result)
+    if (!is.finite(product) || (product <= 0 && any(v != 0))) {
+      stop(
+        "fg$hi(par) produced an invalid preconditioned inner product",
+        call. = FALSE
+      )
+    }
+    result
+  }
+}

@@ -183,11 +183,7 @@ tn_direction <- function(
 ) {
   force(init)
   force(exit_criterion)
-  if (preconditioner == "l-bfgs") {
-    force(memory)
-  } else {
-    memory <- NULL
-  }
+  memory <- if (preconditioner == "l-bfgs") memory
   make_direction(list(
     uses_history = preconditioner == "l-bfgs",
     init = function(opt, stage, sub_stage, par, fg, iter) {
@@ -202,24 +198,8 @@ tn_direction <- function(
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
       gm <- get_gr_curr(opt, iter)
 
-      precondition_fn <- NULL
-      # In the context of non-linear CG, Hager and Zhang (2006) mention
-      # using the approximation of the inverse Hessian as a preconditioner P
-      # replacing g with Pg and using L-BFGS specifically.
-      # In linear CG, use r instead of g
-      if (preconditioner == "l-bfgs" && !is.null(opt$cache$gr_old)) {
-        lbfgs <- sub_stage$preconditioner
-        ym <- gm - opt$cache$gr_old
-        sm <- opt$cache$update_old
-        lbfgs <- lbfgs_memory_update(lbfgs, ym, sm)
-        precondition_fn <- function(rm) {
-          # This solves Bp = r for p => p = Hr which is what we want,
-          # so don't take negative (as needed for L-BFGS solution of pm)
-          lbfgs_solve(rm, lbfgs, scale_inverse = TRUE)
-        }
-
-        sub_stage$preconditioner <- lbfgs
-      }
+      pc <- prepare_preconditioner(preconditioner, opt, sub_stage, gm, par, fg)
+      sub_stage <- pc$sub_stage
 
       if (init == 0) {
         # A zero initial direction gives residual g without a product.
@@ -234,11 +214,11 @@ tn_direction <- function(
         }
       }
       inner_res <- tn_inner_cg(
-        opt,
+        pc$opt,
         fg,
         par,
         gm,
-        precondition_fn,
+        pc$apply,
         zm = zm,
         exit_criterion = exit_criterion
       )

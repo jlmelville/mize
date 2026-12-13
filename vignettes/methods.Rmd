@@ -117,7 +117,7 @@ stopifnot(
 In general the product depends on both `x` and `v`. TN can request several
 directions at a single `x`. Count the cost of those products (`nhvp`) when
 comparing with the extra gradient evaluations (`ng`) in the second run.
-For other methods, `nh` and `nhi` count Hessian and inverse-Hessian callbacks.
+`nh` and `nhi` count Hessian and inverse-Hessian callbacks.
 Internal quasi-Newton updates leave those counts unchanged.
 See the [`mize()` result reference](../reference/mize.html#value) for the
 counting contract and the [Convergence guide](convergence.html#evaluation-budgets)
@@ -143,6 +143,53 @@ stopifnot(all(vapply(
   logical(1)
 )))
 ```
+
+### Preconditioning CG and TN
+
+If some coordinates have much higher curvature than others, try a diagonal
+preconditioner. Supply the multipliers in `fg$hi` and select them with
+`preconditioner = "hi"`. In this quadratic the Hessian diagonal is
+`weights`, so the multipliers are its reciprocals.
+
+```{r preconditioning}
+weights <- c(1, 10, 100, 1000)
+weighted <- list(
+  fn = function(x) sum(weights * x^2) / 2,
+  gr = function(x) weights * x,
+  hvp = function(x, v) weights * v,
+  hi = function(x) 1 / weights
+)
+x0 <- rep(1, 4)
+plain <- mize(x0, weighted, method = "TN")
+scaled <- mize(
+  x0,
+  weighted,
+  method = "TN",
+  preconditioner = "hi"
+)
+counts <- c("nhi", "nhvp")
+rbind(
+  plain = unlist(plain[counts]),
+  scaled = unlist(scaled[counts])
+)
+```
+
+```{r preconditioning-check, include = FALSE}
+stopifnot(
+  plain$nhi == 0,
+  scaled$nhi > 0,
+  scaled$nhvp < plain$nhvp,
+  plain$f < 1e-6,
+  scaled$f < 1e-6
+)
+```
+
+Here the diagonal gives the exact inverse. An approximation can also help.
+CG uses it to scale the gradient, while TN applies it to each residual in
+the inner solve. Both call `hi` once per direction, so you can recompute the
+multipliers from `x`. Compare the cost of these calls (`nhi`) with the work
+saved. When the main difficulty is coupling between coordinates, try
+`preconditioner = "L-BFGS"` to learn from previous steps.
 
 ### Which controls apply?
 

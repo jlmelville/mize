@@ -170,11 +170,10 @@ mize_validate_initial_par <- function(par) {
 #' @param cg_update Type of update to use for the `"CG"` method. For
 #'   details see the "CG" subsection of the "Optimization Methods" section.
 #'   Ignored if `method` is not `"CG"`.
-#' @param preconditioner Type of preconditioner to use in Truncated Newton.
-#'   Leave blank or set to  `"L-BFGS"` to use a limited memory BFGS
-#'   preconditioner. Use the `"memory"` parameter to control the number of
-#'   updates to store. Applies only if `method = "TN"`, or `"CG"`,
-#'   ignored otherwise.
+#' @param preconditioner For CG and TN, use `""` for no preconditioning
+#'   (the default), `"L-BFGS"` to use up to `memory` curvature pairs or
+#'   `"hi"` to supply a positive definite inverse approximation through
+#'   `fg$hi(par)` as described in [mize()]. Other methods ignore this argument.
 #' @param tn_init Type of initialization to use in inner loop of Truncated
 #'   Newton. Use `0` to use the zero vector (the usual TN initialization),
 #'   or `"previous"` to use the final result from the previous iteration,
@@ -403,22 +402,17 @@ make_mize <- function(
     if (
       !is.character(preconditioner) ||
         length(preconditioner) != 1 ||
-        is.na(preconditioner)
+        is.na(preconditioner) ||
+        !(tolower(preconditioner) %in% c("", "l-bfgs", "hi"))
     ) {
       stop(
-        "preconditioner must be '' or 'l-bfgs' for method ",
+        "preconditioner for ",
         toupper(method),
+        " must be '', 'L-BFGS' or 'hi' (to use fg$hi)",
         call. = FALSE
       )
     }
     preconditioner <- tolower(preconditioner)
-    if (!(preconditioner %in% c("", "l-bfgs"))) {
-      stop(
-        "preconditioner must be '' or 'l-bfgs' for method ",
-        toupper(method),
-        call. = FALSE
-      )
-    }
   }
   if (
     method == "l-bfgs" ||

@@ -85,11 +85,13 @@ otherwise.}
 details see the "CG" subsection of the "Optimization Methods" section.
 Ignored if \code{method} is not \code{"CG"}.}
 
-\item{preconditioner}{Type of preconditioner to use in Truncated Newton.
-Leave blank or set to \code{"L-BFGS"} to use a limited memory BFGS
-preconditioner. Use the \code{"memory"} parameter to control the number of
-updates to store. Applies only if \code{method = "TN"} or \code{"CG"},
-ignored otherwise.}
+\item{preconditioner}{For CG and TN, \code{""} (the default) disables
+preconditioning. \code{"L-BFGS"} uses up to \code{memory} curvature pairs.
+\code{"hi"} calls \code{fg$hi(par)} once per direction, starting with the first.
+Supply strictly positive diagonal entries or a positive definite matrix.
+CG multiplies gradients by this inverse approximation. TN reuses it for
+all residuals in the inner solve. Dense matrices require a Cholesky
+check at each direction. Other methods ignore this argument.}
 
 \item{tn_init}{Type of initialization to use in inner loop of Truncated
 Newton. Use \code{0} to use the zero vector (the usual TN initialization),
@@ -332,13 +334,14 @@ returns a square matrix with dimensions the same as the length of the input
 vector, containing the second derivatives. For \code{"NEWTON"}, it may also
 return a vector, which is treated as the diagonal of the Hessian. Required
 by \code{"PHESS"} and by \code{"NEWTON"} when no \code{hi} function is provided.
-\item \code{hi}. (Optional) inverse Hessian of the function. Takes a vector of
-parameters and returns either a square matrix with dimensions the same as
-the length of the input vector or a vector, which is treated as the
-diagonal of the inverse Hessian. Used by \code{"NEWTON"} when \code{hs} is not
+\item \code{hi}. (Optional) inverse Hessian or an approximation. Given \code{par}, return
+a finite numeric vector of length \code{length(par)} for a diagonal
+approximation to the inverse Hessian, or a finite symmetric numeric
+matrix with that many rows and columns. Used by \code{"NEWTON"} when \code{hs} is not
 provided, by \code{"BFGS"} and \code{"SR1"} to initialize their inverse-Hessian
 approximation, and by \code{"L-BFGS"} as the initial inverse-Hessian
-approximation in its two-loop recursion.
+approximation in its two-loop recursion. CG and TN use it only with
+\code{preconditioner = "hi"}.
 \item \code{hvp}. (Optional) Hessian-vector product for \code{"TN"}. Given the current
 parameters \code{par} and a direction \code{v}, return the Hessian at \code{par} times
 \code{v} as a finite numeric vector of length \code{length(par)}. An inner solve

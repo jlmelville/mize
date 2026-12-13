@@ -77,11 +77,10 @@ CG or TN preconditioner. Must be a positive integer.}
 details see the "CG" subsection of the "Optimization Methods" section.
 Ignored if \code{method} is not \code{"CG"}.}
 
-\item{preconditioner}{Type of preconditioner to use in Truncated Newton.
-Leave blank or set to  \code{"L-BFGS"} to use a limited memory BFGS
-preconditioner. Use the \code{"memory"} parameter to control the number of
-updates to store. Applies only if \code{method = "TN"}, or \code{"CG"},
-ignored otherwise.}
+\item{preconditioner}{For CG and TN, use \code{""} for no preconditioning
+(the default), \code{"L-BFGS"} to use up to \code{memory} curvature pairs or
+\code{"hi"} to supply a positive definite inverse approximation through
+\code{fg$hi(par)} as described in \code{\link[=mize]{mize()}}. Other methods ignore this argument.}
 
 \item{tn_init}{Type of initialization to use in inner loop of Truncated
 Newton. Use \code{0} to use the zero vector (the usual TN initialization),

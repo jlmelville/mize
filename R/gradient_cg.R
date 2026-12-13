@@ -11,11 +11,7 @@ cg_direction <- function(
   memory = 5,
   eps = .Machine$double.eps
 ) {
-  if (preconditioner == "l-bfgs") {
-    force(memory)
-  } else {
-    memory <- NULL
-  }
+  memory <- if (preconditioner == "l-bfgs") memory
   make_direction(list(
     cg_update = cg_update,
     eps = eps,
@@ -33,48 +29,35 @@ cg_direction <- function(
       gm_old <- opt$cache$gr_old
       pm_old <- sub_stage$pm_old
 
-      # direction is initially steepest descent
-      pm <- -gm
-      # wm = Pg or just g if we're not preconditioning
-      wm <- gm
+      pc <- prepare_preconditioner(preconditioner, opt, sub_stage, gm, par, fg)
+      sub_stage <- pc$sub_stage
+      wm <- if (is.null(pc$apply)) gm else pc$apply(gm)
+      pm <- -wm
       if (!is.null(gm_old)) {
-        precondition_fn <- NULL
-        if (preconditioner == "l-bfgs" && !is.null(opt$cache$gr_old)) {
-          lbfgs <- sub_stage$preconditioner
-          ym <- gm - opt$cache$gr_old
-          sm <- opt$cache$update_old
-          lbfgs <- lbfgs_memory_update(lbfgs, ym, sm)
-          precondition_fn <- function(rm) {
-            lbfgs_solve(rm, lbfgs, scale_inverse = TRUE)
-          }
-          wm <- precondition_fn(gm)
-          # p <- -Pg
-          pm <- -wm
-
-          sub_stage$preconditioner <- lbfgs
-        }
         beta <- sub_stage$cg_update(
           gm,
           gm_old,
           pm_old,
           sub_stage$eps,
           wm = wm,
-          preconditioner = precondition_fn
+          preconditioner = pc$apply
         )
+        # Keep the historical unscaled restart for L-BFGS.
+        restart_gradient <- if (preconditioner == "hi") wm else gm
         if (!is.finite(beta)) {
-          pm <- -gm
+          pm <- -restart_gradient
         } else {
           pm <- pm + (beta * pm_old)
           descent <- dot(gm, pm)
-          if (any(!is.finite(pm)) || !is.finite(descent) || descent >= 0) {
-            pm <- -gm
+          if (!is.finite(descent) || descent >= 0) {
+            pm <- -restart_gradient
           }
         }
       }
 
       sub_stage$value <- pm
 
-      list(opt = opt, sub_stage = sub_stage)
+      list(opt = pc$opt, sub_stage = sub_stage)
     },
     # A momentum restart only resets momentum. FR, for example, uses
     # this direction again even when the complete proposal was vetoed.
