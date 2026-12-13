@@ -43,7 +43,7 @@ compared.
 | `"BFGS"` | Dense state is affordable | Inverse-Hessian storage is quadratic in the parameter count |
 | `"SR1"` | You want a dense alternative to BFGS | Safeguards may fall back to BFGS or steepest descent |
 | `"NEWTON"` | A reliable Hessian or inverse Hessian is available | Construction and factorization can dominate; inspect `direction_reason` after a fallback |
-| `"TN"` | The problem is large and Hessian-free inner work is acceptable | Gradient differences drive an iterative inner solve |
+| `"TN"` | The problem is large and Hessian-free inner work is acceptable | Supply `fg$hvp` or allow extra gradients for difference estimates |
 | `"CG"` | Low storage matters and you can tune a nonlinear-CG configuration | Update choice, scaling, and line-search behavior all matter |
 | `"SD"` | You need a baseline or know a suitable learning rate | Progress depends strongly on the step-size strategy |
 | `"NAG"` or `"Momentum"` | Momentum behavior is the subject of the experiment | Define a schedule and compare nonmonotone trajectories explicitly |
@@ -55,11 +55,38 @@ completeness rather than recommended as a normal starting point. For
 algorithmic background on the general direction methods, see [Nocedal
 and Wright](https://doi.org/10.1007/978-0-387-40065-5).
 
-When supplied curvature is expensive, compare `nh` and `nhi` alongside
-`nf` and `ng`. The first pair count accepted `fg$hs` and `fg$hi`
-callback results; they do not count the internal updates used to
-construct BFGS, SR1, or L-BFGS approximations. This keeps callback cost
-distinct from algorithmic curvature work. See the [`mize()` result
+### Hessian-vector products for truncated Newton
+
+Suppose the objective is the sum of the squares of the parameters plus
+the square of their sum. Every pair of parameters interacts, so the
+Hessian is dense. Multiplying it by a vector takes just one sum and a
+few vector operations.
+
+``` r
+
+quadratic <- list(
+  fn = function(x) sum(x^2) + sum(x)^2,
+  gr = function(x) 2 * (x + sum(x)),
+  hvp = function(x, v) 2 * (v + sum(v))
+)
+start <- c(1, -2, 3)
+direct <- mize(start, quadratic, method = "TN")
+estimated <- mize(start, quadratic[c("fn", "gr")], method = "TN")
+rbind(
+  supplied = unlist(direct[c("nf", "ng", "nhvp")]),
+  estimated = unlist(estimated[c("nf", "ng", "nhvp")])
+)
+#>           nf ng nhvp
+#> supplied   6  6    8
+#> estimated  6 14    0
+```
+
+In general the product depends on both `x` and `v`. TN can request
+several directions at a single `x`. Count the cost of those products
+(`nhvp`) when comparing with the extra gradient evaluations (`ng`) in
+the second run. For other methods, `nh` and `nhi` count Hessian and
+inverse-Hessian callbacks. Internal quasi-Newton updates leave those
+counts unchanged. See the [`mize()` result
 reference](https://jlmelville.github.io/mize/dev/reference/mize.html#value)
 for the counting contract and the [Convergence
 guide](https://jlmelville.github.io/mize/dev/articles/convergence.html#evaluation-budgets)
@@ -234,6 +261,14 @@ poor proposals or you need to reproduce another implementation.
 Hager-Zhang uses its own first-step estimator by default; the other
 gradient searches default to Rasmussen. A positive finite numeric
 `step0` bypasses the named formulas.
+
+For L-BFGS with a tight evaluation budget, try `step_next_init = 1`.
+This starts each search after the first at the full quasi-Newton step.
+The search can still shorten it. If a gradient costs much more than an
+objective value, try `step0 = "hz", step_next_init = "hz"` with the
+default More-Thuente search. The extra objective probe can save gradient
+evaluations. If `fg` computes both together, measure the cost of a joint
+call before choosing.
 
 Exact initial-step formulas
 

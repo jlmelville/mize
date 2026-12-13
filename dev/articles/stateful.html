@@ -213,14 +213,14 @@ the summary to <code><a href="../reference/check_mize_convergence.html">check_mi
 <h2 id="optional-observations">Optional observations<a class="anchor" aria-label="anchor" href="#optional-observations"></a>
 </h2>
 <p><code><a href="../reference/mize_step.html">mize_step()</a></code> always returns <code>opt</code>,
-<code>par</code>, <code>nf</code>, <code>ng</code>, <code>nh</code>, and
-<code>nhi</code>. The last four fields are optimizer-lifetime callback
-counts; <code>nh</code> and <code>nhi</code> remain zero when no Hessian
-or inverse-Hessian callback has been accepted. The step returns
-<code>f</code> or <code>g</code> only when that value was calculated at
-the returned parameters. For example, constant-step steepest descent
-needs a gradient at the old parameters but does not observe either value
-at the new parameters:</p>
+<code>par</code> and the lifetime counts <code>nf</code>,
+<code>ng</code>, <code>nh</code>, <code>nhi</code> and
+<code>nhvp</code>. The last three count Hessian, inverse-Hessian and
+Hessian-vector product callbacks. The step returns <code>f</code> or
+<code>g</code> only when that value was calculated at the returned
+parameters. For example, constant-step steepest descent needs a gradient
+at the old parameters but does not observe either value at the new
+parameters:</p>
 <div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">observation_opt</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/make_mize.html">make_mize</a></span><span class="op">(</span></span>
 <span>  method <span class="op">=</span> <span class="st">"SD"</span>,</span>
@@ -237,7 +237,7 @@ at the new parameters:</p>
 <span><span class="op">)</span></span>
 <span><span class="va">observation_step</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mize_step.html">mize_step</a></span><span class="op">(</span><span class="va">observation_opt</span>, <span class="va">rb0</span>, <span class="va">rb_fg</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/names.html" class="external-link">names</a></span><span class="op">(</span><span class="va">observation_step</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] "opt" "par" "nf"  "ng"  "nh"  "nhi"</span></span></code></pre></div>
+<span><span class="co">#&gt; [1] "opt"  "par"  "nf"   "ng"   "nh"   "nhi"  "nhvp"</span></span></code></pre></div>
 <p>Code such as <code>if (step$f &lt; best_f)</code> is therefore
 unsafe. An absent observation is normal and leaves the step status
 unchanged.</p>
@@ -402,7 +402,7 @@ was not requested or its method did not produce it:</p>
 <td align="left">Core</td>
 <td align="left">
 <code>iter</code>, <code>nf</code>, <code>ng</code>,
-<code>nh</code>, <code>nhi</code>
+<code>nh</code>, <code>nhi</code>, <code>nhvp</code>
 </td>
 <td align="left">Generally available</td>
 </tr>
@@ -474,6 +474,7 @@ Complete executable state helpers
 <span>    ng <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">ng</span><span class="op">)</span>,</span>
 <span>    nh <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">nh</span><span class="op">)</span>,</span>
 <span>    nhi <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">nhi</span><span class="op">)</span>,</span>
+<span>    nhvp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">as.integer</a></span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">nhvp</span><span class="op">)</span>,</span>
 <span>    step <span class="op">=</span> <span class="fu">numeric_or_na</span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">step</span><span class="op">)</span>,</span>
 <span>    alpha <span class="op">=</span> <span class="fu">numeric_or_na</span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">alpha</span><span class="op">)</span>,</span>
 <span>    ls_outcome <span class="op">=</span> <span class="fu">character_or_na</span><span class="op">(</span><span class="va">step_info</span><span class="op">$</span><span class="va">ls_outcome</span><span class="op">)</span></span>
@@ -489,6 +490,7 @@ Complete executable state helpers
 <span>      ng <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>      nh <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>      nhi <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer</a></span><span class="op">(</span><span class="op">)</span>,</span>
+<span>      nhvp <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/integer.html" class="external-link">integer</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>      step <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/double.html" class="external-link">double</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>      alpha <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/double.html" class="external-link">double</a></span><span class="op">(</span><span class="op">)</span>,</span>
 <span>      ls_outcome <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/character.html" class="external-link">character</a></span><span class="op">(</span><span class="op">)</span></span>
@@ -624,6 +626,7 @@ unambiguous:</p>
 <th align="right">ng</th>
 <th align="right">nh</th>
 <th align="right">nhi</th>
+<th align="right">nhvp</th>
 <th align="right">step</th>
 <th align="right">alpha</th>
 <th align="left">ls_outcome</th>
@@ -634,6 +637,7 @@ unambiguous:</p>
 <td align="right">0.026689</td>
 <td align="right">38</td>
 <td align="right">38</td>
+<td align="right">0</td>
 <td align="right">0</td>
 <td align="right">0</td>
 <td align="right">0.127224</td>
@@ -647,6 +651,7 @@ unambiguous:</p>
 <td align="right">39</td>
 <td align="right">0</td>
 <td align="right">0</td>
+<td align="right">0</td>
 <td align="right">0.131488</td>
 <td align="right">1</td>
 <td align="left">wolfe</td>
@@ -656,6 +661,7 @@ unambiguous:</p>
 <td align="right">0.005003</td>
 <td align="right">40</td>
 <td align="right">40</td>
+<td align="right">0</td>
 <td align="right">0</td>
 <td align="right">0</td>
 <td align="right">0.047100</td>

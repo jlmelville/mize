@@ -167,7 +167,8 @@ being compared.</p>
 <tr class="odd">
 <td><code>"TN"</code></td>
 <td>The problem is large and Hessian-free inner work is acceptable</td>
-<td>Gradient differences drive an iterative inner solve</td>
+<td>Supply <code>fg$hvp</code> or allow extra gradients for difference
+estimates</td>
 </tr>
 <tr class="even">
 <td><code>"CG"</code></td>
@@ -201,14 +202,39 @@ is documented for completeness rather than recommended as a normal
 starting point. For algorithmic background on the general direction
 methods, see <a href="https://doi.org/10.1007/978-0-387-40065-5" class="external-link">Nocedal
 and Wright</a>.</p>
-<p>When supplied curvature is expensive, compare <code>nh</code> and
-<code>nhi</code> alongside <code>nf</code> and <code>ng</code>. The
-first pair count accepted <code>fg$hs</code> and <code>fg$hi</code>
-callback results; they do not count the internal updates used to
-construct BFGS, SR1, or L-BFGS approximations. This keeps callback cost
-distinct from algorithmic curvature work. See the <a href="../reference/mize.html#value"><code>mize()</code> result
+<div class="section level3">
+<h3 id="hessian-vector-products-for-truncated-newton">Hessian-vector products for truncated Newton<a class="anchor" aria-label="anchor" href="#hessian-vector-products-for-truncated-newton"></a>
+</h3>
+<p>Suppose the objective is the sum of the squares of the parameters
+plus the square of their sum. Every pair of parameters interacts, so the
+Hessian is dense. Multiplying it by a vector takes just one sum and a
+few vector operations.</p>
+<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">quadratic</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  fn <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">x</span><span class="op">^</span><span class="fl">2</span><span class="op">)</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span>,</span>
+<span>  gr <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fl">2</span> <span class="op">*</span> <span class="op">(</span><span class="va">x</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">x</span><span class="op">)</span><span class="op">)</span>,</span>
+<span>  hvp <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span>, <span class="va">v</span><span class="op">)</span> <span class="fl">2</span> <span class="op">*</span> <span class="op">(</span><span class="va">v</span> <span class="op">+</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">v</span><span class="op">)</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">start</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">1</span>, <span class="op">-</span><span class="fl">2</span>, <span class="fl">3</span><span class="op">)</span></span>
+<span><span class="va">direct</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span><span class="va">start</span>, <span class="va">quadratic</span>, method <span class="op">=</span> <span class="st">"TN"</span><span class="op">)</span></span>
+<span><span class="va">estimated</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span><span class="va">start</span>, <span class="va">quadratic</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"fn"</span>, <span class="st">"gr"</span><span class="op">)</span><span class="op">]</span>, method <span class="op">=</span> <span class="st">"TN"</span><span class="op">)</span></span>
+<span><span class="fu"><a href="https://rdrr.io/r/base/cbind.html" class="external-link">rbind</a></span><span class="op">(</span></span>
+<span>  supplied <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">direct</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"nf"</span>, <span class="st">"ng"</span>, <span class="st">"nhvp"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span>,</span>
+<span>  estimated <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/unlist.html" class="external-link">unlist</a></span><span class="op">(</span><span class="va">estimated</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"nf"</span>, <span class="st">"ng"</span>, <span class="st">"nhvp"</span><span class="op">)</span><span class="op">]</span><span class="op">)</span></span>
+<span><span class="op">)</span></span>
+<span><span class="co">#&gt;           nf ng nhvp</span></span>
+<span><span class="co">#&gt; supplied   6  6    8</span></span>
+<span><span class="co">#&gt; estimated  6 14    0</span></span></code></pre></div>
+<p>In general the product depends on both <code>x</code> and
+<code>v</code>. TN can request several directions at a single
+<code>x</code>. Count the cost of those products (<code>nhvp</code>)
+when comparing with the extra gradient evaluations (<code>ng</code>) in
+the second run. For other methods, <code>nh</code> and <code>nhi</code>
+count Hessian and inverse-Hessian callbacks. Internal quasi-Newton
+updates leave those counts unchanged. See the <a href="../reference/mize.html#value"><code>mize()</code> result
 reference</a> for the counting contract and the <a href="convergence.html#evaluation-budgets">Convergence guide</a> for its
 relationship to callback budgets.</p>
+</div>
 <div class="section level3">
 <h3 id="which-controls-apply">Which controls apply?<a class="anchor" aria-label="anchor" href="#which-controls-apply"></a>
 </h3>
@@ -424,7 +450,7 @@ only <code>c2</code>, holding the start, direction update, line search,
 initializer, and four-iteration budget fixed. Proposed and selected step
 lengths show how the search responded; local work reports function and
 gradient callbacks owned by that outer search.</p>
-<div class="sourceCode" id="cb1"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">c2_runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/lapply.html" class="external-link">lapply</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>`0.1` <span class="op">=</span> <span class="fl">0.1</span>, `0.5` <span class="op">=</span> <span class="fl">0.5</span><span class="op">)</span>, <span class="kw">function</span><span class="op">(</span><span class="va">c2_value</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span></span>
 <span>    <span class="va">rb0</span>,</span>
@@ -586,6 +612,14 @@ repeated poor proposals or you need to reproduce another implementation.
 Hager-Zhang uses its own first-step estimator by default; the other
 gradient searches default to Rasmussen. A positive finite numeric
 <code>step0</code> bypasses the named formulas.</p>
+<p>For L-BFGS with a tight evaluation budget, try
+<code>step_next_init = 1</code>. This starts each search after the first
+at the full quasi-Newton step. The search can still shorten it. If a
+gradient costs much more than an objective value, try
+<code>step0 = "hz", step_next_init = "hz"</code> with the default
+More-Thuente search. The extra objective probe can save gradient
+evaluations. If <code>fg</code> computes both together, measure the cost
+of a joint call before choosing.</p>
 <details><summary>
 Exact initial-step formulas
 </summary><p>On the first outer iteration, the named <code>step0</code> choices
@@ -643,7 +677,7 @@ provides the decrease controlled by <code>c1</code>. With
 interpolation and evaluates function and gradient at candidate points. A
 numeric <code>step_down</code> instead multiplies the candidate by that
 factor and uses function-only candidate evaluations.</p>
-<div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">backtracking_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span></span>
 <span>  <span class="va">rb0</span>,</span>
 <span>  <span class="va">rb_fg</span>,</span>
@@ -722,7 +756,7 @@ and largest momentum, to <code>1</code>, zero momentum. The default is
 <code>nest_convex_approx = FALSE</code>, callback counts match
 <code>method = "SD"</code> and progress data have no <code>mu</code>
 column.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">nag_runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  `q = 0` <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span><span class="st">"NAG"</span>, nest_q <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,</span>
 <span>  `q = 0.001` <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span><span class="st">"NAG"</span>, nest_q <span class="op">=</span> <span class="fl">0.001</span><span class="op">)</span></span>
@@ -769,7 +803,7 @@ column.</p>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">plot_current_objective</span><span class="op">(</span><span class="va">nag_runs</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
 <img src="methods_files/figure-html/nag-q-comparison-1.png" class="r-plt" alt="Log-scale line plot of objective against function callbacks. Both NAG paths rise and fall sharply; q = 0 has larger peaks, while q = 0.001 ends at a lower objective." width="672"><p class="caption">
@@ -836,7 +870,7 @@ interval <code>[0, 1]</code>. The <code>"switch"</code> and
 <code>mom_final</code>.</p>
 <p>A deterministic custom schedule is easiest to inspect independently
 of an optimizer trajectory:</p>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cosine_schedule</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">iter</span>, <span class="va">max_iter</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">phase</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">iter</span> <span class="op">/</span> <span class="va">max_iter</span>, <span class="fl">1</span><span class="op">)</span></span>
 <span>  <span class="fl">0.4</span> <span class="op">+</span> <span class="fl">0.2</span> <span class="op">*</span> <span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">cos</a></span><span class="op">(</span><span class="va">pi</span> <span class="op">*</span> <span class="va">phase</span><span class="op">)</span><span class="op">)</span></span>
@@ -891,7 +925,7 @@ Each saved <code>y</code> uses the coefficient in effect when it was
 formed.</p>
 <p>The next comparison holds the schedule, start, objective, and budget
 fixed.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">momentum_runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  Classical <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span><span class="st">"Momentum"</span>, mom_schedule <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span>,</span>
 <span>  Nesterov <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span></span>
@@ -942,7 +976,7 @@ fixed.</p>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">plot_current_objective</span><span class="op">(</span><span class="va">momentum_runs</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
 <img src="methods_files/figure-html/momentum-type-comparison-1.png" class="r-plt" alt="Log-scale line plot of objective against function callbacks. Classical momentum oscillates at much higher objective values than Nesterov momentum, which ends below one." width="672"><p class="caption">
@@ -988,7 +1022,7 @@ uses the current parameter scale.</p>
 the t-SNE-style variant. It demonstrates control semantics; adopting it
 for a smooth optimization problem requires problem-specific
 evidence.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dbd_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span></span>
 <span>  <span class="va">rb0</span>,</span>
 <span>  <span class="va">rb_fg</span>,</span>
@@ -1044,7 +1078,7 @@ restart is allowed.</p>
 <p>The comparison below uses classical momentum and varies only restart
 type and waiting period. The no-restart result is reused from the
 preceding comparison.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">restart_runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  None <span class="op">=</span> <span class="va">momentum_runs</span><span class="op">[[</span><span class="st">"Classical"</span><span class="op">]</span><span class="op">]</span>,</span>
 <span>  `fn, wait = 10` <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span></span>
@@ -1141,7 +1175,7 @@ preceding comparison.</p>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">plot_current_objective</span><span class="op">(</span><span class="va">restart_runs</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
 <img src="methods_files/figure-html/adaptive-restart-comparison-1.png" class="r-plt" alt="Log-scale line plot of objective against function callbacks. Without restart and with either ten-iteration wait, trajectories oscillate at high values. Both one-iteration waits fall to around 0.0001, with function restart falling sooner." width="672"><p class="caption">

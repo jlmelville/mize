@@ -59,18 +59,18 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="mize-development-version">mize (development version)<a class="anchor" aria-label="anchor" href="#mize-development-version"></a></h2>
-<ul><li>Plain steepest descent supports Barzilai-Borwein trial lengths with <code>step_next_init = "BB1"</code>, <code>"BB2"</code> or <code>"BB-alt"</code> and Armijo backtracking. Set <code>nonmonotone_window</code> above 1 to allow temporary increases. For adaptive steps without a search, use <code>line_search = "AdGD"</code> with a positive numeric <code>step0</code>. See <code><a href="../articles/spectral.html">vignette("spectral", package = "mize")</a></code>.</li>
-<li>
-<code><a href="../reference/mize.html">mize()</a></code> now compares the first checked update with the starting objective when available. This can stop a run on the first update. In a stateful loop, checking the same iteration twice no longer triggers convergence.</li>
-<li>Supply exact callback names in <code>fg</code>. A cached non-finite gradient now stops the next step before direction calculation. An attempt that stops before a search no longer reports the previous search’s diagnostics.</li>
-<li>
-<code><a href="../reference/mize.html">mize()</a></code> reports <code>best_iter</code> and <code>best_criterion</code>. The stopping reason and final progress row describe the last transition, even when an earlier point is returned. Missing steps and known non-finite observations cannot establish convergence.</li>
-<li>Active tolerances now determine initial observations independently of logging. This can change callback counts, the selected point, and when a run stops. Setting <code>store_progress</code> or <code>verbose</code> no longer changes the fit.</li>
-<li>Reinitializing DBD, TN, and preconditioned CG clears previous problem state. Optimizer checkpoints no longer retain the last line search’s callbacks.</li>
-<li>Weighted Nesterov momentum now damps each gradient contribution consistently. DBD with momentum uses the previous complete update for both momentum types.</li>
-<li>Line searches honor the first step, fixed Armijo contraction factors, and local evaluation limits including optional Hager-Zhang probes. Invalid active step and scaling controls are rejected earlier. Overflowed trial parameters are withheld from callbacks, including in TN gradient differences.</li>
-<li>BFGS and L-BFGS preserve small usable curvature pairs. Gradient checks use the actual spacing of representable probe coordinates.</li>
-<li>Stateful calls check initialization and parameter dimensions before evaluating callbacks. Recreate optimizers with <code><a href="../reference/make_mize.html">make_mize()</a></code> after upgrading. The private hook registration machinery has been removed.</li>
+<ul><li><p>Truncated Newton can use <code>fg$hvp(par, v)</code> to compute Hessian-vector products. Without it, TN continues to use gradient differences. Results, progress and stateful steps and summaries report product calls as <code>nhvp</code>.</p></li>
+<li><p>With <code>tn_init = "previous"</code>, truncated Newton now keeps the previous direction when it already solves the current Newton equation exactly.</p></li>
+<li><p>Plain steepest descent supports Barzilai-Borwein trial lengths with <code>step_next_init = "BB1"</code>, <code>"BB2"</code> or <code>"BB-alt"</code> and Armijo backtracking. Set <code>nonmonotone_window</code> above 1 to allow temporary increases. For adaptive steps without a search, use <code>line_search = "AdGD"</code> with a positive numeric <code>step0</code>. See <code><a href="../articles/spectral.html">vignette("spectral", package = "mize")</a></code>.</p></li>
+<li><p><code><a href="../reference/mize.html">mize()</a></code> now compares the first checked update with the starting objective when available. This can stop a run on the first update. In a stateful loop, checking the same iteration twice no longer triggers convergence.</p></li>
+<li><p>Supply exact callback names in <code>fg</code>. A cached non-finite gradient now stops the next step before direction calculation. An attempt that stops before a search no longer reports the previous search’s diagnostics.</p></li>
+<li><p><code><a href="../reference/mize.html">mize()</a></code> reports <code>best_iter</code> and <code>best_criterion</code>. The stopping reason and final progress row describe the last transition, even when an earlier point is returned. Missing steps and known non-finite observations cannot establish convergence.</p></li>
+<li><p>Active tolerances now determine initial observations independently of logging. This can change callback counts, the selected point, and when a run stops. Setting <code>store_progress</code> or <code>verbose</code> no longer changes the fit.</p></li>
+<li><p>Reinitializing DBD, TN, and preconditioned CG clears previous problem state. Optimizer checkpoints no longer retain the last line search’s callbacks.</p></li>
+<li><p>Weighted Nesterov momentum now damps each gradient contribution consistently. DBD with momentum uses the previous complete update for both momentum types.</p></li>
+<li><p>Line searches honor the first step, fixed Armijo contraction factors, and local evaluation limits including optional Hager-Zhang probes. Invalid active step and scaling controls are rejected earlier. Overflowed trial parameters are withheld from callbacks, including in TN gradient differences.</p></li>
+<li><p>BFGS and L-BFGS preserve small usable curvature pairs. Gradient checks use the actual spacing of representable probe coordinates.</p></li>
+<li><p>Stateful calls check initialization and parameter dimensions before evaluating callbacks. Recreate optimizers with <code><a href="../reference/make_mize.html">make_mize()</a></code> after upgrading. The private hook registration machinery has been removed.</p></li>
 </ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.0" id="mize-030">mize 0.3.0<a class="anchor" aria-label="anchor" href="#mize-030"></a></h2><p class="text-muted">CRAN release: 2026-10-31</p>

@@ -56,6 +56,9 @@ Result of the current optimization step, a list with components:
   [`mize_init()`](https://jlmelville.github.io/mize/dev/reference/mize_init.md)
   calls.
 
+- `nhvp`: Total number of accepted Hessian-vector product callback
+  evaluations over the optimizer's lifetime, including earlier runs.
+
 - `f`: Optional. The new value of the function, evaluated at the
   returned value of `par`. Only present if calculated as part of the
   optimization step (e.g. during a line search calculation).

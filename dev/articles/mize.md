@@ -113,7 +113,7 @@ Callback counts make the work behind the result inspectable:
 
 ``` r
 
-res[c("nf", "ng", "nh", "nhi")]
+res[c("nf", "ng", "nh", "nhi", "nhvp")]
 #> $nf
 #> [1] 49
 #> 
@@ -125,13 +125,15 @@ res[c("nf", "ng", "nh", "nhi")]
 #> 
 #> $nhi
 #> [1] 0
+#> 
+#> $nhvp
+#> [1] 0
 ```
 
-`nf` and `ng` count function and gradient callbacks. `nh` and `nhi`
-count accepted user-supplied Hessian and inverse-Hessian callback
-results. They are zero in this run because the default L-BFGS method
-builds its curvature model internally and `rb_fg` supplies neither
-curvature callback.
+`nf` and `ng` count function and gradient evaluations. The remaining
+counts track Hessian, inverse-Hessian and Hessian-vector product
+callbacks. All three are zero here because L-BFGS builds its curvature
+model internally and `rb_fg` supplies no curvature callbacks.
 
 ### Read the termination record
 
@@ -196,10 +198,10 @@ progress_view <- res$progress[, c("f", "step", "nf", "ng"), drop = FALSE]
 The initial row represents the starting point. Here `f` is the current
 objective, `step` is the size of the parameter update, and `nf` and `ng`
 are cumulative function and gradient callback counts. The progress data
-also contains cumulative `nh` and `nhi`; the compact table omits them
-because both remain zero for this run. The available columns depend on
-the method and calculations requested; see the [Progress section of the
-`mize()`
+also contains cumulative `nh`, `nhi` and `nhvp`. The table omits them
+because all three remain zero for this run. The available columns depend
+on the method and calculations requested; see the [Progress section of
+the `mize()`
 reference](https://jlmelville.github.io/mize/dev/reference/mize.html#progress)
 for the complete dynamic schema.
 

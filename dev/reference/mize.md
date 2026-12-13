@@ -373,6 +373,10 @@ A list with components:
   This is zero when no `fg$hi` callback was used. Internal quasi-Newton
   updates do not contribute to `nh` or `nhi`.
 
+- `nhvp`: Total number of accepted `fg$hvp` evaluations. Products
+  estimated by gradient differences contribute to `ng` and leave `nhvp`
+  at zero.
+
 - `f`: Value of the function at the returned value of `par`. This
   component is absent when the value is unavailable under the
   hard-budget behavior described in the 'Convergence' section.
@@ -462,14 +466,21 @@ parameter. Use the exact callback names below.
   approximation, and by `"L-BFGS"` as the initial inverse-Hessian
   approximation in its two-loop recursion.
 
-Calls to `hs` and `hi` are reported separately as `nh` and `nhi` in
+- `hvp`. (Optional) Hessian-vector product for `"TN"`. Given the current
+  parameters `par` and a direction `v`, return the Hessian at `par`
+  times `v` as a finite numeric vector of length `length(par)`. An inner
+  solve can request several directions at the same point. When omitted,
+  TN estimates each product from a gradient difference.
+
+Calls to `hs`, `hi` and `hvp` are reported as `nh`, `nhi` and `nhvp` in
 results and progress. These counts increase only after the callback
-result passes mize's Hessian or inverse-Hessian validation. Internal
-BFGS, SR1, and L-BFGS updates do not contribute. NEWTON requests its
-supplied curvature on each direction calculation; PHESS normally
-requests `hs` during initialization and reuses it; BFGS and SR1 request
-a supplied `hi` during initialization; and L-BFGS requests a supplied
-`hi` on each direction calculation.
+result passes validation. Product calls are outside the function and
+gradient budgets. Gradient differences count toward `ng` and the
+corresponding budgets. Internal BFGS, SR1, and L-BFGS updates do not
+contribute. NEWTON requests its supplied curvature on each direction
+calculation; PHESS normally requests `hs` during initialization and
+reuses it; BFGS and SR1 request a supplied `hi` during initialization;
+and L-BFGS requests a supplied `hi` on each direction calculation.
 
 The `fg` function is optional, but for some methods (e.g. line search
 methods based on the Wolfe criteria), both the function and gradient
@@ -533,9 +544,9 @@ The `method` specifies the optimization method:
     The `"PR+"` and `"HZ+"` are likely to be most robust in practice.
     Other updates are available more for curiosity purposes.
 
-- `"TN"` is the Truncated Newton method, which approximately solves the
-  Newton step without explicitly calculating the Hessian (at the expense
-  of extra gradient calculations).
+- `"TN"` is the Truncated Newton method, which approximately solves for
+  the Newton step using Hessian-vector products. Supply `fg$hvp` to
+  avoid the extra gradient evaluations needed to estimate them.
 
 - `"NEWTON"` is Newton's method using a Hessian or inverse Hessian
   supplied in `fg`. It is supported, but is less commonly used than the
@@ -811,12 +822,11 @@ momentum-specific reporting even if their schedule evaluates to zero.
 
 If `store_progress = TRUE`, the returned `progress` data frame records
 the information available at each stored iteration. Common columns are
-`f`, `g2n`, `ginfn`, cumulative callback counts `nf`, `ng`, `nh`, and
-`nhi`, the realized outer `step`, the gradient-descent step length
-`alpha`, and the momentum coefficient `mu`. The four cumulative count
-columns are always present; `nh` and `nhi` are zero when no Hessian or
-inverse-Hessian callback has been accepted. Other columns are included
-only when their owning method or calculation supplies them.
+`f`, `g2n`, `ginfn`, the realized outer `step`, the gradient-descent
+step length `alpha`, and the momentum coefficient `mu`. The cumulative
+callback counts `nf`, `ng`, `nh`, `nhi` and `nhvp` are always present.
+Each is zero until the corresponding callback has been used. Other
+columns depend on the method and the observations requested.
 
 `alpha` describes the selected gradient descent sub-step; `step`
 measures the complete parameter update, including momentum. For Bold

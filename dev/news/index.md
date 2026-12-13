@@ -2,43 +2,60 @@
 
 ## mize (development version)
 
+- Truncated Newton can use `fg$hvp(par, v)` to compute Hessian-vector
+  products. Without it, TN continues to use gradient differences.
+  Results, progress and stateful steps and summaries report product
+  calls as `nhvp`.
+
+- With `tn_init = "previous"`, truncated Newton now keeps the previous
+  direction when it already solves the current Newton equation exactly.
+
 - Plain steepest descent supports Barzilai-Borwein trial lengths with
   `step_next_init = "BB1"`, `"BB2"` or `"BB-alt"` and Armijo
   backtracking. Set `nonmonotone_window` above 1 to allow temporary
   increases. For adaptive steps without a search, use
   `line_search = "AdGD"` with a positive numeric `step0`. See
   [`vignette("spectral", package = "mize")`](https://jlmelville.github.io/mize/dev/articles/spectral.md).
+
 - [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
   now compares the first checked update with the starting objective when
   available. This can stop a run on the first update. In a stateful
   loop, checking the same iteration twice no longer triggers
   convergence.
+
 - Supply exact callback names in `fg`. A cached non-finite gradient now
   stops the next step before direction calculation. An attempt that
   stops before a search no longer reports the previous search’s
   diagnostics.
+
 - [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
   reports `best_iter` and `best_criterion`. The stopping reason and
   final progress row describe the last transition, even when an earlier
   point is returned. Missing steps and known non-finite observations
   cannot establish convergence.
+
 - Active tolerances now determine initial observations independently of
   logging. This can change callback counts, the selected point, and when
   a run stops. Setting `store_progress` or `verbose` no longer changes
   the fit.
+
 - Reinitializing DBD, TN, and preconditioned CG clears previous problem
   state. Optimizer checkpoints no longer retain the last line search’s
   callbacks.
+
 - Weighted Nesterov momentum now damps each gradient contribution
   consistently. DBD with momentum uses the previous complete update for
   both momentum types.
+
 - Line searches honor the first step, fixed Armijo contraction factors,
   and local evaluation limits including optional Hager-Zhang probes.
   Invalid active step and scaling controls are rejected earlier.
   Overflowed trial parameters are withheld from callbacks, including in
   TN gradient differences.
+
 - BFGS and L-BFGS preserve small usable curvature pairs. Gradient checks
   use the actual spacing of representable probe coordinates.
+
 - Stateful calls check initialization and parameter dimensions before
   evaluating callbacks. Recreate optimizers with
   [`make_mize()`](https://jlmelville.github.io/mize/dev/reference/make_mize.md)

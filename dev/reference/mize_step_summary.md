@@ -71,6 +71,8 @@ or calculation did not supply a value are omitted.
 
 - `nhi`: Number of accepted inverse-Hessian callback evaluations so far.
 
+- `nhvp`: Number of accepted Hessian-vector product callbacks so far.
+
 - `step`: Size of the step between `par_old` and `par`, when known. An
   unmeasured displacement cannot satisfy `step_tol`.
 

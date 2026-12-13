@@ -401,10 +401,12 @@ underlying path describes the same problem.</p>
 <p>When function or gradient callbacks dominate runtime, their counts
 can be a useful proxy for work. The relative costs still depend on the
 problem, and methods and line searches differ in which callbacks they
-need and can reuse. Accepted Hessian and inverse-Hessian callbacks are
-reported separately as <code>nh</code> and <code>nhi</code>; they are
-observational fields and are not governed by <code>max_fn</code>,
-<code>max_gr</code>, or <code>max_fg</code>.</p>
+need and can reuse. The limits <code>max_fn</code>, <code>max_gr</code>
+and <code>max_fg</code> exclude Hessian, inverse-Hessian and
+Hessian-vector product calls (<code>nh</code>, <code>nhi</code> and
+<code>nhvp</code>). Without <code>fg$hvp</code>, truncated Newton
+estimates products by taking gradient differences. Each extra gradient
+evaluation uses the gradient and combined budgets.</p>
 <p><code>max_fn</code> caps function evaluations, <code>max_gr</code>
 caps gradient evaluations, and <code>max_fg</code> caps their combined
 total. The following runs use the same problem and disable every
