@@ -101,9 +101,9 @@ both `mize_step()` and `mize_step_summary()`, then pass the summary to `check_mi
 
 ## Optional observations
 
-`mize_step()` always returns `opt`, `par`, `nf`, `ng`, `nh`, and `nhi`. The last four fields are
-optimizer-lifetime callback counts; `nh` and `nhi` remain zero when no Hessian or inverse-Hessian
-callback has been accepted. The step returns `f` or `g` only when that value was calculated at the
+`mize_step()` always returns `opt`, `par` and the lifetime counts `nf`, `ng`, `nh`, `nhi` and `nhvp`.
+The last three count Hessian, inverse-Hessian and Hessian-vector product callbacks.
+The step returns `f` or `g` only when that value was calculated at the
 returned parameters. For example, constant-step steepest descent needs a gradient at the old
 parameters but does not observe either value at the new parameters:
 
@@ -130,7 +130,8 @@ stopifnot(
   is.null(observation_step$f),
   is.null(observation_step$g),
   identical(observation_step$nh, 0),
-  identical(observation_step$nhi, 0)
+  identical(observation_step$nhi, 0),
+  identical(observation_step$nhvp, 0)
 )
 ```
 
@@ -240,7 +241,7 @@ summary_schema <- data.frame(
     "Momentum"
   ),
   Examples = c(
-    "`iter`, `nf`, `ng`, `nh`, `nhi`",
+    "`iter`, `nf`, `ng`, `nh`, `nhi`, `nhvp`",
     "`f`, `g2n`, `ginfn`",
     "`alpha`, `ls_reason`, `ls_outcome`, `ls_nf`, `ls_ng`",
     "`direction_reason`",
@@ -298,6 +299,7 @@ progress_record <- function(step_info) {
     ng = as.integer(step_info$ng),
     nh = as.integer(step_info$nh),
     nhi = as.integer(step_info$nhi),
+    nhvp = as.integer(step_info$nhvp),
     step = numeric_or_na(step_info$step),
     alpha = numeric_or_na(step_info$alpha),
     ls_outcome = character_or_na(step_info$ls_outcome)
@@ -313,6 +315,7 @@ bind_progress <- function(records) {
       ng = integer(),
       nh = integer(),
       nhi = integer(),
+      nhvp = integer(),
       step = double(),
       alpha = double(),
       ls_outcome = character()

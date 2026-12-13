@@ -268,6 +268,8 @@ when no \code{fg$hs} callback was used.
 \item \code{nhi}: Total number of accepted inverse-Hessian callback evaluations. This
 is zero when no \code{fg$hi} callback was used. Internal quasi-Newton updates do
 not contribute to \code{nh} or \code{nhi}.
+\item \code{nhvp}: Total number of accepted \code{fg$hvp} evaluations. Products estimated
+by gradient differences contribute to \code{ng} and leave \code{nhvp} at zero.
 \item \code{f}: Value of the function at the returned value of \code{par}. This component
 is absent when the value is unavailable under the hard-budget behavior
 described in the 'Convergence' section.
@@ -337,11 +339,18 @@ diagonal of the inverse Hessian. Used by \code{"NEWTON"} when \code{hs} is not
 provided, by \code{"BFGS"} and \code{"SR1"} to initialize their inverse-Hessian
 approximation, and by \code{"L-BFGS"} as the initial inverse-Hessian
 approximation in its two-loop recursion.
+\item \code{hvp}. (Optional) Hessian-vector product for \code{"TN"}. Given the current
+parameters \code{par} and a direction \code{v}, return the Hessian at \code{par} times
+\code{v} as a finite numeric vector of length \code{length(par)}. An inner solve
+can request several directions at the same point. When omitted, TN
+estimates each product from a gradient difference.
 }
 
-Calls to \code{hs} and \code{hi} are reported separately as \code{nh} and \code{nhi} in
+Calls to \code{hs}, \code{hi} and \code{hvp} are reported as \code{nh}, \code{nhi} and \code{nhvp} in
 results and progress. These counts increase only after the callback result
-passes mize's Hessian or inverse-Hessian validation. Internal BFGS, SR1, and
+passes validation. Product calls are outside the function and gradient
+budgets. Gradient differences count toward \code{ng} and the corresponding
+budgets. Internal BFGS, SR1, and
 L-BFGS updates do not contribute. NEWTON requests its supplied curvature on
 each direction calculation; PHESS normally requests \code{hs} during
 initialization and reuses it; BFGS and SR1 request a supplied \code{hi} during
@@ -396,8 +405,8 @@ The \code{"PR+"} and \code{"HZ+"} are likely to be most robust in practice.
 Other updates are available more for curiosity purposes.
 }
 \item \code{"TN"} is the Truncated Newton method, which approximately solves
-the Newton step without explicitly calculating the Hessian (at the expense
-of extra gradient calculations).
+for the Newton step using Hessian-vector products. Supply \code{fg$hvp} to
+avoid the extra gradient evaluations needed to estimate them.
 \item \code{"NEWTON"} is Newton's method using a Hessian or inverse Hessian
 supplied in \code{fg}. It is supported, but is less commonly used than the
 quasi-Newton and truncated Newton methods.
@@ -646,12 +655,11 @@ even if their schedule evaluates to zero.
 
 If \code{store_progress = TRUE}, the returned \code{progress} data frame records the
 information available at each stored iteration. Common columns are \code{f},
-\code{g2n}, \code{ginfn}, cumulative callback counts \code{nf}, \code{ng}, \code{nh}, and \code{nhi}, the
-realized outer \code{step}, the gradient-descent step length \code{alpha}, and the
-momentum coefficient \code{mu}. The four cumulative count columns are always
-present; \code{nh} and \code{nhi} are zero when no Hessian or inverse-Hessian callback
-has been accepted. Other columns are included only when their owning method
-or calculation supplies them.
+\code{g2n}, \code{ginfn}, the realized outer \code{step}, the gradient-descent step length
+\code{alpha}, and the momentum coefficient \code{mu}. The cumulative callback counts
+\code{nf}, \code{ng}, \code{nh}, \code{nhi} and \code{nhvp} are always present. Each is zero until
+the corresponding callback has been used. Other columns depend on the
+method and the observations requested.
 
 \code{alpha} describes the selected gradient descent sub-step; \code{step} measures the
 complete parameter update, including momentum. For Bold Driver, \code{alpha} is

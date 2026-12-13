@@ -90,7 +90,7 @@ check_mize_gradient <- function(
   gr <- fg[["gr"]]
 
   f0 <- mize_scalar_result(fn(par, ...), "fg$fn(par)")
-  analytic <- mize_gradient_result(gr(par, ...), length(par), "fg$gr(par)")
+  analytic <- mize_finite_vector_result(gr(par, ...), length(par), "fg$gr(par)")
   names(analytic) <- par_names
 
   fd <- mize_fd_gradient(par, fn, f0, step, method, ...)
@@ -180,18 +180,6 @@ mize_scalar_result <- function(value, label) {
   value <- mize_validate_objective_result(value, label)
   if (!is.finite(value)) {
     stop(label, " must return a finite numeric scalar", call. = FALSE)
-  }
-  as.numeric(value)
-}
-
-mize_gradient_result <- function(value, n, label) {
-  value <- mize_validate_gradient_result(value, n, label)
-  if (any(!is.finite(value))) {
-    stop(
-      label,
-      " must return a finite numeric vector with length matching par",
-      call. = FALSE
-    )
   }
   as.numeric(value)
 }
@@ -298,7 +286,7 @@ mize_fg_consistency <- function(fg, par, fn, gr, ...) {
   }
 
   fg_fn <- mize_scalar_result(combined[["fn"]], "fg$fg(par)$fn")
-  fg_gr <- mize_gradient_result(
+  fg_gr <- mize_finite_vector_result(
     combined[["gr"]],
     length(par),
     "fg$fg(par)$gr"

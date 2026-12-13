@@ -60,6 +60,8 @@
 #'  optimizer's lifetime. This count persists across [mize_init()] calls.
 #' * `nhi`: Total number of accepted inverse-Hessian callback evaluations over
 #'  the optimizer's lifetime. This count persists across [mize_init()] calls.
+#' * `nhvp`: Total number of accepted Hessian-vector product callback
+#'  evaluations over the optimizer's lifetime, including earlier runs.
 #' * `f`: Optional. The new value of the function, evaluated at the
 #'  returned value of `par`. Only present if calculated as part of the
 #'  optimization step (e.g. during a line search calculation).

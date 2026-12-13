@@ -222,8 +222,7 @@ tn_direction <- function(
       }
 
       if (init == 0) {
-        # Standard initialization. Saves on a finite difference gradient
-        # calculation because we know the residual is g
+        # A zero initial direction gives residual g without a product.
         zm <- 0
       } else {
         # "previous", i.e. use the result from the last iteration
@@ -261,7 +260,7 @@ tn_direction <- function(
 # Inner loop from Nocedal & Wright Chapter 7, Algo 7.1
 # with modification for preconditioner as in Chapter 5, Algo 5.3
 # Gives up when negative curvature or convergence occurs
-# returns a list with opt (containing updated gradient count)
+# returns a list with opt (containing updated callback counts)
 # and zm, the final estimate of pm solving Bp = -g
 # max_iter Maximum number of iterations for the inner CG loop. With exact
 #  arithmetic, we would expect the loop to terminate in N steps at most,
@@ -292,22 +291,16 @@ tn_inner_cg <- function(
   if (length(zm) == 1 && zm == 0) {
     rm <- gm
   } else {
-    terminate <- callback_budget_termination(opt, "gr")
-    if (!is.null(terminate)) {
-      opt <- set_mize_termination(opt, terminate)
-      zm <- -gm
-      return(list(
-        opt = opt,
-        zm = zm
-      ))
+    initial <- tn_product(opt, fg, par, zm, gm)
+    opt <- initial$opt
+    if (is.null(initial$value)) {
+      return(list(opt = opt, zm = -gm))
     }
-    bd_res <- bd_approx(fg, par, zm, gm)
-    if (bd_res$gr_evaluated) {
-      opt$counts$gr <- opt$counts$gr + 1
+    rm <- initial$value + gm
+    # A zero residual means the previous direction already solves Bp = -g.
+    if (all(rm == 0)) {
+      return(list(opt = opt, zm = zm))
     }
-    Bd <- bd_res$value
-
-    rm <- Bd + gm
   }
   if (!is.null(preconditioner)) {
     ym <- preconditioner(rm)
@@ -326,24 +319,12 @@ tn_inner_cg <- function(
 
   j <- 0
   while (j < max_iter) {
-    terminate <- callback_budget_termination(opt, "gr")
-    if (!is.null(terminate)) {
-      opt <- set_mize_termination(opt, terminate)
-      if (j == 0) {
-        zm <- -gm
-      }
-      return(list(
-        opt = opt,
-        zm = zm
-      ))
+    product <- tn_product(opt, fg, par, dm, gm)
+    opt <- product$opt
+    if (is.null(product$value)) {
+      return(list(opt = opt, zm = if (j == 0) -gm else zm))
     }
-
-    bd_res <- bd_approx(fg, par, dm, gm)
-    if (bd_res$gr_evaluated) {
-      opt$counts$gr <- opt$counts$gr + 1
-    }
-    Bd <- bd_res$value
-
+    Bd <- product$value
     dBd <- dot(dm, Bd)
     if (!is.finite(dBd) || dBd <= 0) {
       # -ve or unusable curvature, bail out
@@ -401,6 +382,31 @@ tn_inner_cg <- function(
     opt = opt,
     zm = zm
   )
+}
+
+# Both the initial residual and CG iterations need H(par) v. Only a
+# difference consumes a gradient. NULL means the budget blocked that call.
+tn_product <- function(opt, fg, par, v, gm) {
+  if (!is.null(fg[["hvp"]])) {
+    hvp <- problem_callback(fg, "hvp")
+    value <- mize_finite_vector_result(
+      hvp(par, v),
+      length(par),
+      "fg$hvp(par, v)"
+    )
+    opt$counts$hvp <- opt$counts$hvp + 1
+    return(list(opt = opt, value = value))
+  }
+
+  terminate <- callback_budget_termination(opt, "gr")
+  if (!is.null(terminate)) {
+    return(list(opt = set_mize_termination(opt, terminate), value = NULL))
+  }
+  result <- bd_approx(fg, par, v, gm)
+  if (result$gr_evaluated) {
+    opt$counts$gr <- opt$counts$gr + 1
+  }
+  list(opt = opt, value = result$value)
 }
 
 # Finite difference approximation of the Hessian-vector product, Bd

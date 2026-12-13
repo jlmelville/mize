@@ -1,5 +1,11 @@
 # mize (development version)
 
+* Truncated Newton can use `fg$hvp(par, v)` to compute Hessian-vector
+  products. Without it, TN continues to use gradient differences. Results,
+  progress and stateful steps and summaries report product calls as `nhvp`.
+* With `tn_init = "previous"`, truncated Newton now keeps the previous
+  direction when it already solves the current Newton equation exactly.
+
 * Plain steepest descent supports Barzilai-Borwein trial lengths with
   `step_next_init = "BB1"`, `"BB2"` or `"BB-alt"` and Armijo backtracking.
   Set `nonmonotone_window` above 1 to allow temporary increases. For

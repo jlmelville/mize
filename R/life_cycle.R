@@ -439,7 +439,8 @@ step_result <- function(opt, par, observations = FALSE) {
     nf = opt$counts$fn,
     ng = opt$counts$gr,
     nh = opt$counts$hs,
-    nhi = opt$counts$hi
+    nhi = opt$counts$hi,
+    nhvp = opt$counts$hvp
   )
   if (observations && has_fn_curr(opt, opt$iter + 1)) {
     res$f <- opt$cache$fn_curr

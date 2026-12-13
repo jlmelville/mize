@@ -332,6 +332,7 @@ make_progress <- function() {
     "ng",
     "nh",
     "nhi",
+    "nhvp",
     "step",
     "alpha",
     "mu",
@@ -454,7 +455,8 @@ make_counts <- function() {
     fn = 0,
     gr = 0,
     hs = 0,
-    hi = 0
+    hi = 0,
+    hvp = 0
   )
 }
 
@@ -483,6 +485,18 @@ mize_validate_gradient_result <- function(value, n, label) {
     )
   }
   value
+}
+
+mize_finite_vector_result <- function(value, n, label) {
+  value <- mize_validate_gradient_result(value, n, label)
+  if (any(!is.finite(value))) {
+    stop(
+      label,
+      " must return a finite numeric vector with length matching par",
+      call. = FALSE
+    )
+  }
+  as.numeric(value)
 }
 
 mize_validate_combined_result <- function(value, n, label) {
