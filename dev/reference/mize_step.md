@@ -51,10 +51,9 @@ Result of the current optimization step, a list with components:
   [`mize_init()`](https://jlmelville.github.io/mize/dev/reference/mize_init.md)
   calls.
 
-- `nhi`: Total number of accepted inverse-Hessian callback evaluations
-  over the optimizer's lifetime. This count persists across
-  [`mize_init()`](https://jlmelville.github.io/mize/dev/reference/mize_init.md)
-  calls.
+- `nhi`: Lifetime count of accepted calls to `fg$hi` or a directly
+  supplied preconditioner, excluding applications of a returned
+  operator.
 
 - `nhvp`: Total number of accepted Hessian-vector product callback
   evaluations over the optimizer's lifetime, including earlier runs.

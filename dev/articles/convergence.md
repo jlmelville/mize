@@ -247,9 +247,10 @@ be a useful proxy for work. The relative costs still depend on the
 problem, and methods and line searches differ in which callbacks they
 need and can reuse. The limits `max_fn`, `max_gr` and `max_fg` exclude
 Hessian, inverse-Hessian and Hessian-vector product calls (`nh`, `nhi`
-and `nhvp`). Without `fg$hvp`, truncated Newton estimates products by
-taking gradient differences. Each extra gradient evaluation uses the
-gradient and combined budgets.
+and `nhvp`). These limits also exclude preconditioner setup (counted in
+`nhi`) and applications of a returned operator. Without `fg$hvp`,
+truncated Newton estimates products by taking gradient differences. Each
+extra gradient evaluation uses the gradient and combined budgets.
 
 `max_fn` caps function evaluations, `max_gr` caps gradient evaluations,
 and `max_fg` caps their combined total. The following runs use the same

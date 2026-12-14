@@ -23,6 +23,7 @@
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
     <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
+    <li><a class="dropdown-item" href="../articles/preconditioning.html">Preconditioning CG and truncated Newton</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
     <li><a class="dropdown-item" href="../articles/stateful.html">Stateful optimization</a></li>
     <li><a class="dropdown-item" href="../articles/mmds.html">Metric MDS</a></li>
@@ -70,7 +71,7 @@
 <span>  scale_hess <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  memory <span class="op">=</span> <span class="fl">5</span>,</span>
 <span>  cg_update <span class="op">=</span> <span class="st">"PR+"</span>,</span>
-<span>  preconditioner <span class="op">=</span> <span class="st">""</span>,</span>
+<span>  preconditioner <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  tn_init <span class="op">=</span> <span class="fl">0</span>,</span>
 <span>  tn_exit <span class="op">=</span> <span class="st">"curvature"</span>,</span>
 <span>  nest_q <span class="op">=</span> <span class="fl">0</span>,</span>
@@ -152,11 +153,12 @@ Ignored if <code>method</code> is not <code>"CG"</code>.</p></dd>
 
 
 <dt id="arg-preconditioner">preconditioner<a class="anchor" aria-label="anchor" href="#arg-preconditioner"></a></dt>
-<dd><p>Type of preconditioner to use in Truncated Newton.
-Leave blank or set to  <code>"L-BFGS"</code> to use a limited memory BFGS
-preconditioner. Use the <code>"memory"</code> parameter to control the number of
-updates to store. Applies only if <code>method = "TN"</code>, or <code>"CG"</code>,
-ignored otherwise.</p></dd>
+<dd><p>For CG and TN, use <code>NULL</code> (the default) or <code>""</code>
+for no preconditioning, <code>"L-BFGS"</code> to use up to <code>memory</code> curvature
+pairs, <code>"hi"</code> to look up the current problem's <code>fg$hi</code>, or a function
+as described in <code><a href="mize.html">mize()</a></code>. A directly supplied function remains part of
+the optimizer across <code><a href="mize_init.html">mize_init()</a></code> calls. Other methods ignore this
+argument.</p></dd>
 
 
 <dt id="arg-tn-init">tn_init<a class="anchor" aria-label="anchor" href="#arg-tn-init"></a></dt>

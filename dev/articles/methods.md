@@ -84,13 +84,26 @@ rbind(
 In general the product depends on both `x` and `v`. TN can request
 several directions at a single `x`. Count the cost of those products
 (`nhvp`) when comparing with the extra gradient evaluations (`ng`) in
-the second run. For other methods, `nh` and `nhi` count Hessian and
-inverse-Hessian callbacks. Internal quasi-Newton updates leave those
-counts unchanged. See the [`mize()` result
+the second run. `nh` counts Hessian calls. `nhi` counts inverse-Hessian
+calls and custom preconditioner setups. Internal quasi-Newton updates
+leave those counts unchanged. See the [`mize()` result
 reference](https://jlmelville.github.io/mize/dev/reference/mize.html#value)
 for the counting contract and the [Convergence
 guide](https://jlmelville.github.io/mize/dev/articles/convergence.html#evaluation-budgets)
 for its relationship to callback budgets.
+
+### Preconditioning CG and TN
+
+When coordinates differ in scale, try a function that returns one
+positive multiplier per coordinate, such as the reciprocal of the
+corresponding Hessian diagonal. Pass it as `preconditioner` to CG or TN.
+If you don’t have a curvature estimate, `preconditioner = "L-BFGS"` uses
+information from previous steps.
+
+[Preconditioning CG and truncated
+Newton](https://jlmelville.github.io/mize/dev/articles/preconditioning.md)
+shows how to calculate the multipliers for logistic regression and how
+to handle interactions between variables without forming a dense matrix.
 
 ### Which controls apply?
 
@@ -98,8 +111,8 @@ for its relationship to callback budgets.
 |----|----|
 | L-BFGS | `memory = 5` pairs and `scale_hess = TRUE` |
 | BFGS, SR1 | `scale_hess = TRUE` for the first curvature update |
-| CG | `cg_update = "PR+"` and `preconditioner = ""` |
-| TN | `tn_init = 0`, `tn_exit = "curvature"` and `preconditioner = ""` |
+| CG | `cg_update = "PR+"` and `preconditioner = NULL` |
+| TN | `tn_init = 0`, `tn_exit = "curvature"` and `preconditioner = NULL` |
 | NEWTON, PHESS | Supply curvature through `fg`. PHESS requires `hs` |
 | SD, Momentum, NAG, DBD | `norm_direction = FALSE` |
 | Momentum, NAG | Default `mom_schedule` is 0.9 for Momentum and `"nsconvex"` for NAG |

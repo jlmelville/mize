@@ -7,10 +7,11 @@ articles:
   mize: mize.html
   mmds: mmds.html
   articles/nesterov: nesterov.html
+  preconditioning: preconditioning.html
   articles/qhm: qhm.html
   spectral: spectral.html
   stateful: stateful.html
-last_built: 2026-12-13T22:34Z
+last_built: 2026-12-14T02:18Z
 urls:
   reference: https://jlmelville.github.io/mize/reference
   article: https://jlmelville.github.io/mize/articles

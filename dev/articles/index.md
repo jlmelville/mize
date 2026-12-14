@@ -8,6 +8,8 @@
   tuning](https://jlmelville.github.io/mize/dev/articles/methods.md):
 - [Spectral
   steps](https://jlmelville.github.io/mize/dev/articles/spectral.md):
+- [Preconditioning CG and truncated
+  Newton](https://jlmelville.github.io/mize/dev/articles/preconditioning.md):
 - [Convergence](https://jlmelville.github.io/mize/dev/articles/convergence.md):
 - [Stateful
   optimization](https://jlmelville.github.io/mize/dev/articles/stateful.md):

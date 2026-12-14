@@ -535,10 +535,15 @@ callback calls outside hard-budget workflows.
 
 Checkpoint the complete caller-owned state needed to continue. Here that
 means the optimizer and parameters, plus the best observation and
-progress log. Supply the callbacks again after restoration, using the
-same data. A custom momentum schedule is part of the optimizer. If it
-closes over a large data set, serializing the optimizer can include that
-data.
+progress log. Supply `fg` again after restoration, using the same data.
+
+For CG and TN, `preconditioner = "hi"` looks up `fg$hi` in the current
+problem. With `preconditioner = fg$hi`, the optimizer keeps that
+particular function even after
+[`mize_init()`](https://jlmelville.github.io/mize/dev/reference/mize_init.md)
+starts a new run. Like a custom momentum schedule, it can bring captured
+data into a checkpoint. An operator returned for a single direction is
+discarded after use.
 
 ``` r
 

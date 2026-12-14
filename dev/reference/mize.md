@@ -14,7 +14,7 @@ mize(
   memory = 5,
   scale_hess = TRUE,
   cg_update = "PR+",
-  preconditioner = "",
+  preconditioner = NULL,
   tn_init = 0,
   tn_exit = "curvature",
   nest_q = 0,
@@ -105,10 +105,22 @@ mize(
 
 - preconditioner:
 
-  Type of preconditioner to use in Truncated Newton. Leave blank or set
-  to `"L-BFGS"` to use a limited memory BFGS preconditioner. Use the
-  `"memory"` parameter to control the number of updates to store.
-  Applies only if `method = "TN"` or `"CG"`, ignored otherwise.
+  For CG and TN, `NULL` (the default) or `""` disables preconditioning.
+  `"L-BFGS"` uses up to `memory` curvature pairs. `"hi"` looks up
+  `fg$hi` in the current problem. Other methods ignore this argument.
+
+  You can also pass a function directly, for example
+  `preconditioner = fg$hi`. CG and TN call the selected function with
+  `par` once per direction, starting with the first. Return a vector of
+  strictly positive inverse diagonal entries or a symmetric positive
+  definite inverse approximation, with the dimensions described for
+  `fg$hi`. Dense matrices require a Cholesky check at each direction.
+
+  A directly supplied function may also return a function of one vector
+  `v`. It must apply a fixed linear, symmetric positive definite inverse
+  approximation to `v` and return a finite numeric vector of the same
+  length. CG can apply it to several vectors in one direction
+  calculation. TN reuses it throughout the inner solve.
 
 - tn_init:
 
@@ -369,9 +381,9 @@ A list with components:
 - `nh`: Total number of accepted Hessian callback evaluations. This is
   zero when no `fg$hs` callback was used.
 
-- `nhi`: Total number of accepted inverse-Hessian callback evaluations.
-  This is zero when no `fg$hi` callback was used. Internal quasi-Newton
-  updates do not contribute to `nh` or `nhi`.
+- `nhi`: Total accepted calls to `fg$hi` or a directly supplied
+  preconditioner. Applying a returned operator does not increase this
+  count.
 
 - `nhvp`: Total number of accepted `fg$hvp` evaluations. Products
   estimated by gradient differences contribute to `ng` and leave `nhvp`
@@ -458,13 +470,14 @@ parameter. Use the exact callback names below.
   Hessian. Required by `"PHESS"` and by `"NEWTON"` when no `hi` function
   is provided.
 
-- `hi`. (Optional) inverse Hessian of the function. Takes a vector of
-  parameters and returns either a square matrix with dimensions the same
-  as the length of the input vector or a vector, which is treated as the
-  diagonal of the inverse Hessian. Used by `"NEWTON"` when `hs` is not
-  provided, by `"BFGS"` and `"SR1"` to initialize their inverse-Hessian
-  approximation, and by `"L-BFGS"` as the initial inverse-Hessian
-  approximation in its two-loop recursion.
+- `hi`. (Optional) inverse Hessian or an approximation. Given `par`,
+  return a finite numeric vector of length `length(par)` for a diagonal
+  approximation to the inverse Hessian, or a finite symmetric numeric
+  matrix with that many rows and columns. Used by `"NEWTON"` when `hs`
+  is not provided, by `"BFGS"` and `"SR1"` to initialize their
+  inverse-Hessian approximation, and by `"L-BFGS"` as the initial
+  inverse-Hessian approximation in its two-loop recursion. CG and TN
+  look up this callback only with `preconditioner = "hi"`.
 
 - `hvp`. (Optional) Hessian-vector product for `"TN"`. Given the current
   parameters `par` and a direction `v`, return the Hessian at `par`
@@ -473,14 +486,15 @@ parameter. Use the exact callback names below.
   TN estimates each product from a gradient difference.
 
 Calls to `hs`, `hi` and `hvp` are reported as `nh`, `nhi` and `nhvp` in
-results and progress. These counts increase only after the callback
-result passes validation. Product calls are outside the function and
-gradient budgets. Gradient differences count toward `ng` and the
-corresponding budgets. Internal BFGS, SR1, and L-BFGS updates do not
-contribute. NEWTON requests its supplied curvature on each direction
-calculation; PHESS normally requests `hs` during initialization and
-reuses it; BFGS and SR1 request a supplied `hi` during initialization;
-and L-BFGS requests a supplied `hi` on each direction calculation.
+results and progress. Calls to a function supplied as `preconditioner`
+also contribute to `nhi`. These counts increase after validation and
+fall outside the function and gradient budgets. Gradient differences
+count toward `ng` and the corresponding budgets. Internal BFGS, SR1 and
+L-BFGS updates do not contribute. NEWTON requests its supplied curvature
+on each direction calculation; PHESS normally requests `hs` during
+initialization and reuses it; BFGS and SR1 request a supplied `hi`
+during initialization; and L-BFGS requests a supplied `hi` on each
+direction calculation.
 
 The `fg` function is optional, but for some methods (e.g. line search
 methods based on the Wolfe criteria), both the function and gradient

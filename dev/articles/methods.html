@@ -40,6 +40,7 @@
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
     <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
+    <li><a class="dropdown-item" href="../articles/preconditioning.html">Preconditioning CG and truncated Newton</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
     <li><a class="dropdown-item" href="../articles/stateful.html">Stateful optimization</a></li>
     <li><a class="dropdown-item" href="../articles/mmds.html">Metric MDS</a></li>
@@ -229,11 +230,25 @@ few vector operations.</p>
 <code>v</code>. TN can request several directions at a single
 <code>x</code>. Count the cost of those products (<code>nhvp</code>)
 when comparing with the extra gradient evaluations (<code>ng</code>) in
-the second run. For other methods, <code>nh</code> and <code>nhi</code>
-count Hessian and inverse-Hessian callbacks. Internal quasi-Newton
-updates leave those counts unchanged. See the <a href="../reference/mize.html#value"><code>mize()</code> result
+the second run. <code>nh</code> counts Hessian calls. <code>nhi</code>
+counts inverse-Hessian calls and custom preconditioner setups. Internal
+quasi-Newton updates leave those counts unchanged. See the <a href="../reference/mize.html#value"><code>mize()</code> result
 reference</a> for the counting contract and the <a href="convergence.html#evaluation-budgets">Convergence guide</a> for its
 relationship to callback budgets.</p>
+</div>
+<div class="section level3">
+<h3 id="preconditioning-cg-and-tn">Preconditioning CG and TN<a class="anchor" aria-label="anchor" href="#preconditioning-cg-and-tn"></a>
+</h3>
+<p>When coordinates differ in scale, try a function that returns one
+positive multiplier per coordinate, such as the reciprocal of the
+corresponding Hessian diagonal. Pass it as <code>preconditioner</code>
+to CG or TN. If you don’t have a curvature estimate,
+<code>preconditioner = "L-BFGS"</code> uses information from previous
+steps.</p>
+<p><a href="preconditioning.html">Preconditioning CG and truncated
+Newton</a> shows how to calculate the multipliers for logistic
+regression and how to handle interactions between variables without
+forming a dense matrix.</p>
 </div>
 <div class="section level3">
 <h3 id="which-controls-apply">Which controls apply?<a class="anchor" aria-label="anchor" href="#which-controls-apply"></a>
@@ -264,14 +279,14 @@ relationship to callback budgets.</p>
 <td>CG</td>
 <td>
 <code>cg_update = "PR+"</code> and
-<code>preconditioner = ""</code>
+<code>preconditioner = NULL</code>
 </td>
 </tr>
 <tr class="even">
 <td>TN</td>
 <td>
 <code>tn_init = 0</code>, <code>tn_exit = "curvature"</code> and
-<code>preconditioner = ""</code>
+<code>preconditioner = NULL</code>
 </td>
 </tr>
 <tr class="odd">

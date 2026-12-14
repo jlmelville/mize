@@ -11,7 +11,7 @@ make_mize(
   scale_hess = TRUE,
   memory = 5,
   cg_update = "PR+",
-  preconditioner = "",
+  preconditioner = NULL,
   tn_init = 0,
   tn_exit = "curvature",
   nest_q = 0,
@@ -93,10 +93,14 @@ make_mize(
 
 - preconditioner:
 
-  Type of preconditioner to use in Truncated Newton. Leave blank or set
-  to `"L-BFGS"` to use a limited memory BFGS preconditioner. Use the
-  `"memory"` parameter to control the number of updates to store.
-  Applies only if `method = "TN"`, or `"CG"`, ignored otherwise.
+  For CG and TN, use `NULL` (the default) or `""` for no
+  preconditioning, `"L-BFGS"` to use up to `memory` curvature pairs,
+  `"hi"` to look up the current problem's `fg$hi`, or a function as
+  described in
+  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md). A
+  directly supplied function remains part of the optimizer across
+  [`mize_init()`](https://jlmelville.github.io/mize/dev/reference/mize_init.md)
+  calls. Other methods ignore this argument.
 
 - tn_init:
 

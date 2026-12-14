@@ -69,7 +69,8 @@ or calculation did not supply a value are omitted.
 
 - `nh`: Number of accepted Hessian callback evaluations so far.
 
-- `nhi`: Number of accepted inverse-Hessian callback evaluations so far.
+- `nhi`: Number of accepted calls to `fg$hi` or a directly supplied
+  preconditioner so far, excluding applications of a returned operator.
 
 - `nhvp`: Number of accepted Hessian-vector product callbacks so far.
 

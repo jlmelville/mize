@@ -40,6 +40,7 @@
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
     <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
+    <li><a class="dropdown-item" href="../articles/preconditioning.html">Preconditioning CG and truncated Newton</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
     <li><a class="dropdown-item" href="../articles/stateful.html">Stateful optimization</a></li>
     <li><a class="dropdown-item" href="../articles/mmds.html">Metric MDS</a></li>
@@ -404,9 +405,11 @@ problem, and methods and line searches differ in which callbacks they
 need and can reuse. The limits <code>max_fn</code>, <code>max_gr</code>
 and <code>max_fg</code> exclude Hessian, inverse-Hessian and
 Hessian-vector product calls (<code>nh</code>, <code>nhi</code> and
-<code>nhvp</code>). Without <code>fg$hvp</code>, truncated Newton
-estimates products by taking gradient differences. Each extra gradient
-evaluation uses the gradient and combined budgets.</p>
+<code>nhvp</code>). These limits also exclude preconditioner setup
+(counted in <code>nhi</code>) and applications of a returned operator.
+Without <code>fg$hvp</code>, truncated Newton estimates products by
+taking gradient differences. Each extra gradient evaluation uses the
+gradient and combined budgets.</p>
 <p><code>max_fn</code> caps function evaluations, <code>max_gr</code>
 caps gradient evaluations, and <code>max_fg</code> caps their combined
 total. The following runs use the same problem and disable every
