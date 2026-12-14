@@ -40,6 +40,8 @@ navbar:
           href: articles/methods.html
         - text: Spectral steps
           href: articles/spectral.html
+        - text: Preconditioning CG and truncated Newton
+          href: articles/preconditioning.html
         - text: Convergence
           href: articles/convergence.html
         - text: Stateful optimization
@@ -83,6 +85,7 @@ articles:
       - mize
       - methods
       - spectral
+      - preconditioning
       - convergence
       - stateful
       - mmds
