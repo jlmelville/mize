@@ -32,6 +32,7 @@ test_that("CG arithmetic fallback is usable or fails explicitly downstream", {
     "LS",
     "HZ",
     "HZ+",
+    "HZ2013",
     "PRFR"
   )) {
     result <- mize(

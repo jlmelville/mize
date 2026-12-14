@@ -316,6 +316,30 @@ hz_plus_update <- function(
   max(eta_k, beta)
 }
 
+# Hager and Zhang (2013), (2.8) and (2.10) with P = I, theta = 1
+# and eta = 0.4. An additive epsilon would change beta for small gradients.
+hz2013_update <- function(
+  gm,
+  gm_old,
+  pm_old,
+  eps = .Machine$double.eps,
+  wm = NULL,
+  preconditioner = NULL
+) {
+  ym <- gm - gm_old
+  py <- dot(pm_old, ym)
+  pp <- dot(pm_old)
+  if (!is.finite(py) || py <= 0 || !is.finite(pp) || pp <= 0) {
+    return(NA_real_)
+  }
+  beta <- (dot(ym, gm) - dot(ym) * (dot(pm_old, gm) / py)) / py
+  lower <- 0.4 * dot(pm_old, gm_old) / pp
+  if (!is.finite(beta) || !is.finite(lower)) {
+    return(NA_real_)
+  }
+  max(beta, lower)
+}
+
 # The PR-FR update suggested by Gilbert and Nocedal (1992)
 prfr_update <- function(
   gm,

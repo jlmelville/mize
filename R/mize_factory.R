@@ -188,8 +188,8 @@ mize_validate_initial_par <- function(par) {
 #'   otherwise.
 #' @param memory Number of curvature pairs to store for L-BFGS or its use as a
 #'   CG or TN preconditioner. Must be a positive integer.
-#' @param cg_update Type of update to use for the `"CG"` method. For
-#'   details see the "CG" subsection of the "Optimization Methods" section.
+#' @param cg_update Type of update to use for the `"CG"` method. See
+#'   "Optimization Methods" in [mize()]. `"HZ2013"` requires unpreconditioned CG.
 #'   Ignored if `method` is not `"CG"`.
 #' @param preconditioner For CG and TN, use `NULL` (the default) or `""`
 #'   for no preconditioning, `"L-BFGS"` to use up to `memory` curvature
@@ -462,9 +462,14 @@ make_mize <- function(
           "ls",
           "hz",
           "hz+",
+          "hz2013",
           "prfr"
         )
       )
+      # The general 2013 bound needs the inverse of the supplied operator.
+      if (cg_update == "hz2013" && preconditioner$type != "none") {
+        stop("cg_update = 'HZ2013' requires unpreconditioned CG", call. = FALSE)
+      }
       cg_update_fn <- switch(
         cg_update,
         fr = fr_update,
@@ -477,6 +482,7 @@ make_mize <- function(
         ls = ls_update,
         hz = hz_update,
         "hz+" = hz_plus_update,
+        hz2013 = hz2013_update,
         prfr = prfr_update
       )
       dir_type <- cg_direction(

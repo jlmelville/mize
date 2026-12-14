@@ -65,6 +65,7 @@ cg_update_variants <- function() {
     ls = ls_update,
     hz = hz_update,
     "hz+" = hz_plus_update,
+    hz2013 = hz2013_update,
     prfr = prfr_update
   )
 }

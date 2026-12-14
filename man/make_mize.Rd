@@ -73,8 +73,8 @@ otherwise.}
 \item{memory}{Number of curvature pairs to store for L-BFGS or its use as a
 CG or TN preconditioner. Must be a positive integer.}
 
-\item{cg_update}{Type of update to use for the \code{"CG"} method. For
-details see the "CG" subsection of the "Optimization Methods" section.
+\item{cg_update}{Type of update to use for the \code{"CG"} method. See
+"Optimization Methods" in \code{\link[=mize]{mize()}}. \code{"HZ2013"} requires unpreconditioned CG.
 Ignored if \code{method} is not \code{"CG"}.}
 
 \item{preconditioner}{For CG and TN, use \code{NULL} (the default) or \code{""}

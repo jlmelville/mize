@@ -408,9 +408,12 @@ steepest descent if conjugacy is lost. The default.
 \item \code{"HS+"} Hestenes and Stiefel with a nonnegative coefficient.
 \item \code{"LS"} The method of Liu and Storey.
 \item \code{"DY"} The method of Dai and Yuan.
-\item \code{"HZ"} The method of Hager and Zhang.
-\item \code{"HZ+"} The method of Hager and Zhang with restart, as used
-in CG_DESCENT.
+\item \code{"HZ"} The Hager-Zhang update with theta = 2.
+\item \code{"HZ+"} The same update with the original CG_DESCENT lower bound.
+\item \code{"HZ2013"} The full-space update of Hager and Zhang (2013),
+equations (2.8) and (2.10), with theta = 1 and eta = 0.4. The
+scale-invariant lower bound allows negative coefficients. This
+option requires unpreconditioned CG and uses no subspace iterations.
 \item \code{"PRFR"} The modified PR-FR method of Gilbert and Nocedal
 (1992).
 The \code{"PR+"} and \code{"HZ+"} are likely to be most robust in practice.
@@ -882,6 +885,11 @@ A new conjugate gradient method with guaranteed descent and an efficient line se
 Hager, W. W., & Zhang, H. (2006).
 Algorithm 851: CG_DESCENT, a conjugate gradient method with guaranteed descent.
 \emph{ACM Transactions on Mathematical Software (TOMS)}, \emph{32}(1), 113-137.
+
+Hager, W. W., & Zhang, H. (2013).
+The limited memory conjugate gradient method.
+\emph{SIAM Journal on Optimization}, \emph{23}(4), 2150-2168.
+\doi{10.1137/120898097}
 
 Jacobs, R. A. (1988).
 Increased rates of convergence through learning rate adaptation.
