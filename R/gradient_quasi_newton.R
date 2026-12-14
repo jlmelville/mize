@@ -432,11 +432,27 @@ lbfgs_solve <- function(
   pm
 }
 
-# Update lbfgs_state with new ym, sm, rho, removing old values if we've
-# reached the memory limit
-# One real calculation (rho), otherwise just lots of boring housekeeping
+# L-BFGS stores only s, y and rho. The two-loop solve computes its own scale.
+lbfgs_pair <- function(sm, ym, eps_curv = 1e-8) {
+  if (is.vector(sm, "double") && is.vector(ym, "double")) {
+    ss <- crossprod(sm)[1L]
+    yy <- crossprod(ym)[1L]
+    # Keep the norm product, reciprocal and inverse scale in range.
+    if (is.finite(ss + yy) && min(ss, yy) >= 1e-120 && max(ss, yy) <= 1e120) {
+      # Preserve the summation order for rho. Near the cutoff let the
+      # original scaled norms decide, including pairs just above it.
+      ys <- dot(ym, sm)
+      if (is.finite(ys) && ys > (1 + 1e-6) * eps_curv * sqrt(ss * yy)) {
+        return(list(s = sm, y = ym, rho = 1 / ys))
+      }
+    }
+  }
+  bfgs_pair(sm, ym, eps_curv)
+}
+
+# Append an accepted pair, dropping the oldest one when memory is full.
 lbfgs_memory_update <- function(lbfgs_state, ym, sm) {
-  pair <- bfgs_pair(sm, ym)
+  pair <- lbfgs_pair(sm, ym)
   if (is.null(pair)) {
     return(lbfgs_state)
   }

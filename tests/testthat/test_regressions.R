@@ -242,6 +242,40 @@ test_that("L-BFGS memory update skips bad curvature pairs", {
   )
 })
 
+test_that("L-BFGS preserves the reciprocal when dot products nearly cancel", {
+  sm <- c(1, 1, 1)
+  ym <- c(1e8, 1e-8, -1e8 + 10)
+  state <- lbfgs_memory_update(lbfgs_history(1), ym, sm)
+
+  expect_identical(state$sms, list(sm))
+  expect_identical(state$yms, list(ym))
+  expect_identical(state$rhos, list(1 / sum(ym * sm)))
+})
+
+test_that("L-BFGS retains the relative curvature cutoff across scales", {
+  state <- lbfgs_memory_update(lbfgs_history(1), c(0, 2), c(0, 1))
+  for (scale in c(1e-180, 1, 1e180)) {
+    sm <- scale * c(1, 0)
+    below <- scale * c(1e-8 * (1 - 1e-7), 1)
+    above <- scale * c(1e-8 * (1 + 1e-7), 1)
+    expect_identical(lbfgs_memory_update(state, below, sm), state)
+
+    # A pair just above the cutoff must still displace the old pair.
+    expected <- bfgs_pair(sm, above)
+    updated <- lbfgs_memory_update(state, above, sm)
+    expect_identical(updated$sms, list(expected$s))
+    expect_identical(updated$yms, list(expected$y))
+    expect_identical(updated$rhos, list(expected$rho))
+  }
+})
+
+test_that("L-BFGS skips unusable pairs without disturbing its history", {
+  state <- lbfgs_memory_update(lbfgs_history(1), c(0, 2), c(0, 1))
+  for (ym in list(c(0, 0), c(Inf, 1), c(NA_real_, 1), c(1e-200, 0))) {
+    expect_identical(lbfgs_memory_update(state, ym, c(1, 0)), state)
+  }
+})
+
 test_that("L-BFGS supports memory of one through the public API", {
   res <- mize(
     rb0,
