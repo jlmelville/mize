@@ -549,10 +549,14 @@ The `method` specifies the optimization method:
 
   - `"DY"` The method of Dai and Yuan.
 
-  - `"HZ"` The method of Hager and Zhang.
+  - `"HZ"` The Hager-Zhang update with theta = 2.
 
-  - `"HZ+"` The method of Hager and Zhang with restart, as used in
-    CG_DESCENT.
+  - `"HZ+"` The same update with the original CG_DESCENT lower bound.
+
+  - `"HZ2013"` The full-space update of Hager and Zhang (2013),
+    equations (2.8) and (2.10), with theta = 1 and eta = 0.4. The
+    scale-invariant lower bound allows negative coefficients. This
+    option requires unpreconditioned CG and uses no subspace iterations.
 
   - `"PRFR"` The modified PR-FR method of Gilbert and Nocedal (1992).
     The `"PR+"` and `"HZ+"` are likely to be most robust in practice.
@@ -1027,6 +1031,10 @@ Optimization*, *16*(1), 170-192.
 Hager, W. W., & Zhang, H. (2006). Algorithm 851: CG_DESCENT, a conjugate
 gradient method with guaranteed descent. *ACM Transactions on
 Mathematical Software (TOMS)*, *32*(1), 113-137.
+
+Hager, W. W., & Zhang, H. (2013). The limited memory conjugate gradient
+method. *SIAM Journal on Optimization*, *23*(4), 2150-2168.
+[doi:10.1137/120898097](https://doi.org/10.1137/120898097)
 
 Jacobs, R. A. (1988). Increased rates of convergence through learning
 rate adaptation. *Neural networks*, *1*(4), 295-307.

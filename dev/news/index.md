@@ -2,6 +2,10 @@
 
 ## mize (development version)
 
+- For unpreconditioned CG, `cg_update = "HZ2013"` selects the full-space
+  Hager-Zhang update with the scale-invariant lower bound from their
+  2013 paper. The existing `"HZ"` and `"HZ+"` updates are unchanged.
+
 - CG and truncated Newton accept a `preconditioner` function returning a
   diagonal, matrix or function that applies an approximate inverse. Use
   `"hi"` to look up the current problem’s `fg$hi`. The new default

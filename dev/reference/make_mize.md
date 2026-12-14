@@ -87,9 +87,11 @@ make_mize(
 
 - cg_update:
 
-  Type of update to use for the `"CG"` method. For details see the "CG"
-  subsection of the "Optimization Methods" section. Ignored if `method`
-  is not `"CG"`.
+  Type of update to use for the `"CG"` method. See "Optimization
+  Methods" in
+  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md).
+  `"HZ2013"` requires unpreconditioned CG. Ignored if `method` is not
+  `"CG"`.
 
 - preconditioner:
 
