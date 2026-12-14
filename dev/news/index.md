@@ -2,6 +2,9 @@
 
 ## mize (development version)
 
+- L-BFGS uses a cheaper curvature check for well-scaled steps, including
+  when used as a preconditioner for CG or truncated Newton.
+
 - For unpreconditioned CG, `cg_update = "HZ2013"` selects the full-space
   Hager-Zhang update with the scale-invariant lower bound from their
   2013 paper. The existing `"HZ"` and `"HZ+"` updates are unchanged.
