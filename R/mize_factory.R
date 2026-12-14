@@ -122,6 +122,27 @@ mize_validate_flag <- function(value, argument) {
   invisible(value)
 }
 
+# Resolve the selection without calling user code or needing a problem.
+preconditioner_config <- function(value = NULL) {
+  if (is.function(value)) {
+    return(list(type = "custom", build = value))
+  }
+  if (is.null(value)) {
+    value <- ""
+  }
+  if (is.character(value) && length(value) == 1 && !is.na(value)) {
+    type <- tolower(value)
+    if (type == "") {
+      return(list(type = "none"))
+    }
+    if (type %in% c("l-bfgs", "hi")) return(list(type = type))
+  }
+  stop(
+    "preconditioner must be NULL, '', 'L-BFGS', 'hi' or a function",
+    call. = FALSE
+  )
+}
+
 mize_validate_initial_par <- function(par) {
   if (!is.numeric(par) || !is.null(dim(par)) || length(par) == 0) {
     stop("par must be a non-empty numeric vector", call. = FALSE)
@@ -170,10 +191,12 @@ mize_validate_initial_par <- function(par) {
 #' @param cg_update Type of update to use for the `"CG"` method. For
 #'   details see the "CG" subsection of the "Optimization Methods" section.
 #'   Ignored if `method` is not `"CG"`.
-#' @param preconditioner For CG and TN, use `""` for no preconditioning
-#'   (the default), `"L-BFGS"` to use up to `memory` curvature pairs or
-#'   `"hi"` to supply a positive definite inverse approximation through
-#'   `fg$hi(par)` as described in [mize()]. Other methods ignore this argument.
+#' @param preconditioner For CG and TN, use `NULL` (the default) or `""`
+#'   for no preconditioning, `"L-BFGS"` to use up to `memory` curvature
+#'   pairs, `"hi"` to look up the current problem's `fg$hi`, or a function
+#'   as described in [mize()]. A directly supplied function remains part of
+#'   the optimizer across [mize_init()] calls. Other methods ignore this
+#'   argument.
 #' @param tn_init Type of initialization to use in inner loop of Truncated
 #'   Newton. Use `0` to use the zero vector (the usual TN initialization),
 #'   or `"previous"` to use the final result from the previous iteration,
@@ -315,7 +338,7 @@ make_mize <- function(
   memory = 5,
   # CG
   cg_update = "PR+",
-  preconditioner = "",
+  preconditioner = NULL,
   # TN
   tn_init = 0,
   tn_exit = "curvature",
@@ -399,24 +422,11 @@ make_mize <- function(
   mize_validate_convergence_controls(convergence)
 
   if (method %in% c("cg", "tn")) {
-    if (
-      !is.character(preconditioner) ||
-        length(preconditioner) != 1 ||
-        is.na(preconditioner) ||
-        !(tolower(preconditioner) %in% c("", "l-bfgs", "hi"))
-    ) {
-      stop(
-        "preconditioner for ",
-        toupper(method),
-        " must be '', 'L-BFGS' or 'hi' (to use fg$hi)",
-        call. = FALSE
-      )
-    }
-    preconditioner <- tolower(preconditioner)
+    preconditioner <- preconditioner_config(preconditioner)
   }
   if (
     method == "l-bfgs" ||
-      (method %in% c("cg", "tn") && preconditioner == "l-bfgs")
+      (method %in% c("cg", "tn") && preconditioner$type == "l-bfgs")
   ) {
     mize_validate_count(memory, "memory", minimum = 1)
   }

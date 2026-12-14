@@ -10,7 +10,7 @@ make_mize(
   scale_hess = TRUE,
   memory = 5,
   cg_update = "PR+",
-  preconditioner = "",
+  preconditioner = NULL,
   tn_init = 0,
   tn_exit = "curvature",
   nest_q = 0,
@@ -77,10 +77,12 @@ CG or TN preconditioner. Must be a positive integer.}
 details see the "CG" subsection of the "Optimization Methods" section.
 Ignored if \code{method} is not \code{"CG"}.}
 
-\item{preconditioner}{For CG and TN, use \code{""} for no preconditioning
-(the default), \code{"L-BFGS"} to use up to \code{memory} curvature pairs or
-\code{"hi"} to supply a positive definite inverse approximation through
-\code{fg$hi(par)} as described in \code{\link[=mize]{mize()}}. Other methods ignore this argument.}
+\item{preconditioner}{For CG and TN, use \code{NULL} (the default) or \code{""}
+for no preconditioning, \code{"L-BFGS"} to use up to \code{memory} curvature
+pairs, \code{"hi"} to look up the current problem's \code{fg$hi}, or a function
+as described in \code{\link[=mize]{mize()}}. A directly supplied function remains part of
+the optimizer across \code{\link[=mize_init]{mize_init()}} calls. Other methods ignore this
+argument.}
 
 \item{tn_init}{Type of initialization to use in inner loop of Truncated
 Newton. Use \code{0} to use the zero vector (the usual TN initialization),

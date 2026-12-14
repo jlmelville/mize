@@ -126,3 +126,108 @@ test_that("hi preconditioning requires a positive definite inverse", {
     expect_error(run(), "fg\\$hi.*positive")
   }
 })
+
+test_that("direct preconditioners agree with hi and NULL disables it", {
+  w <- c(1, 8)
+  x <- c(1, 1 / 8)
+  fg <- list(
+    fn = function(x) sum(w * x^2) / 2,
+    gr = function(x) w * x,
+    hvp = function(x, v) w * v,
+    hi = function(x) c(1, 0.5)
+  )
+  for (method in c("CG", "TN")) {
+    run <- function(pc) {
+      mize(
+        x,
+        fg,
+        method = method,
+        preconditioner = pc,
+        max_iter = 2,
+        store_progress = TRUE
+      )
+    }
+    expect_identical(run(NULL), run(""))
+    ref <- run("hi")
+    expect_identical(run(fg$hi), ref)
+    expect_identical(run(function(x) diag(fg$hi(x))), ref)
+    expect_identical(run(function(x) function(v) c(v[1], v[2] / 2)), ref)
+    expect_equal(ref$nhi, 2)
+  }
+})
+
+test_that("a direct operator is prepared once and reused within a TN step", {
+  points <- list()
+  calls <- 0L
+  build <- function(x) {
+    points[[length(points) + 1L]] <<- x
+    function(v) {
+      calls <<- calls + 1L
+      c(v[1], v[2] / 2)
+    }
+  }
+  x <- c(1, 1 / 8)
+  fg <- list(
+    gr = function(x) c(x[1], 8 * x[2]),
+    hvp = function(x, v) c(v[1], 8 * v[2]),
+    hi = function(x) stop("unused")
+  )
+  opt <- make_mize(
+    "TN",
+    preconditioner = build,
+    par = x,
+    fg = fg,
+    line_search = "constant",
+    step0 = 0.5
+  )
+  expect_length(points, 0)
+  first <- mize_step(opt, x, fg)
+  expect_equal(first$par, x / 2)
+  expect_equal(first$nhi, 1)
+  expect_equal(calls, 2)
+  second <- mize_step(first$opt, first$par, fg)
+  expect_equal(points, list(x, first$par))
+  expect_equal(second$nhi, 2)
+  expect_equal(calls, 4)
+})
+
+test_that("only the hi selector follows the problem across reinitialization", {
+  fg <- list(gr = identity, hi = function(x) 0.25)
+  step <- function(pc) {
+    opt <- make_mize(
+      "CG",
+      preconditioner = pc,
+      line_search = "constant",
+      step0 = 1,
+      par = 1,
+      fg = fg
+    )
+    first <- mize_step(opt, 1, fg)
+    saved <- unserialize(serialize(first$opt, NULL))
+    other <- list(gr = identity, hi = function(x) 0.5)
+    mize_step(mize_init(saved, 1, other), 1, other)
+  }
+  expect_equal(step("hi")$par, 0.5)
+  direct <- step(fg$hi)
+  expect_equal(direct$par, 0.75)
+  expect_equal(direct$nhi, 2)
+})
+
+test_that("direct builders and applications have distinct contracts", {
+  x <- c(1, 2)
+  fg <- list(fn = function(x) sum(x^2) / 2, gr = identity)
+  run <- function(pc) mize(x, fg, method = "CG", preconditioner = pc)
+  expect_error(run(function(x) NULL), "preconditioner.*function")
+  for (bad in list(1, c(1, Inf), matrix(1:4, 2))) {
+    expect_error(run(function(x) bad), "preconditioner.*finite")
+  }
+  for (bad in list(c(-1, 1), matrix(1, 2, 2))) {
+    expect_error(run(function(x) bad), "preconditioner.*positive")
+  }
+  for (bad in list(1, matrix(1:2), c(1, NA_real_), c(1, Inf))) {
+    expect_error(run(function(x) function(v) bad), "operator.*numeric vector")
+  }
+  expect_error(run(function(x) function(v) -v), "operator.*inner product")
+  fg$hi <- function(x) function(v) v
+  expect_error(run("hi"), "fg\\$hi.*numeric vector")
+})

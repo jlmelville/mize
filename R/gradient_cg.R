@@ -7,16 +7,16 @@
 #   below, e.g. pr_plus_update
 cg_direction <- function(
   cg_update = pr_plus_update,
-  preconditioner = "",
+  preconditioner = preconditioner_config(),
   memory = 5,
   eps = .Machine$double.eps
 ) {
-  memory <- if (preconditioner == "l-bfgs") memory
+  memory <- if (preconditioner$type == "l-bfgs") memory
   make_direction(list(
     cg_update = cg_update,
     eps = eps,
     init = function(opt, stage, sub_stage, par, fg, iter) {
-      if (preconditioner == "l-bfgs") {
+      if (preconditioner$type == "l-bfgs") {
         sub_stage$preconditioner <- lbfgs_history(memory)
       }
       sub_stage$value <- rep(0, length(par))
@@ -43,7 +43,7 @@ cg_direction <- function(
           preconditioner = pc$apply
         )
         # Keep the historical unscaled restart for L-BFGS.
-        restart_gradient <- if (preconditioner == "hi") wm else gm
+        restart_gradient <- if (preconditioner$type == "l-bfgs") gm else wm
         if (!is.finite(beta)) {
           pm <- -restart_gradient
         } else {

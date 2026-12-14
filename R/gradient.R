@@ -55,7 +55,7 @@ prepare_preconditioner <- function(
   fg
 ) {
   apply <- NULL
-  if (preconditioner == "l-bfgs" && !is.null(opt$cache$gr_old)) {
+  if (preconditioner$type == "l-bfgs" && !is.null(opt$cache$gr_old)) {
     history <- lbfgs_memory_update(
       sub_stage$preconditioner,
       gm - opt$cache$gr_old,
@@ -63,45 +63,78 @@ prepare_preconditioner <- function(
     )
     sub_stage$preconditioner <- history
     apply <- function(v) lbfgs_solve(v, history, scale_inverse = TRUE)
-  } else if (preconditioner == "hi") {
+  } else if (preconditioner$type == "hi") {
     curvature <- calc_hi(opt, par, fg)
     opt <- curvature$opt
-    apply <- hi_preconditioner(curvature$value)
+    apply <- hi_preconditioner(curvature$value, "fg$hi(par)")
+  } else if (preconditioner$type == "custom") {
+    value <- preconditioner$build(par)
+    apply <- custom_preconditioner(value, length(par))
+    opt$counts$hi <- opt$counts$hi + 1
   }
   list(opt = opt, sub_stage = sub_stage, apply = apply)
 }
 
-# calc_hi checks shape, finiteness and symmetry for all consumers. Only
-# preconditioning requires a positive definite approximation.
-hi_preconditioner <- function(hi) {
+# Resolve the representation once, when the direction needs it. The returned
+# operator is local to this calculation, even when several vectors need it.
+custom_preconditioner <- function(value, n) {
+  if (is.function(value)) {
+    force(n)
+    return(function(v) {
+      result <- mize_finite_vector_result(
+        value(v),
+        n,
+        "preconditioner operator"
+      )
+      check_preconditioned_product(v, result, "preconditioner operator")
+    })
+  }
+  if (!is.numeric(value)) {
+    stop(
+      "preconditioner(par) must return a numeric vector, matrix or function",
+      call. = FALSE
+    )
+  }
+  hi <- validate_inverse_hessian(value, n, label = "preconditioner(par)")
+  hi_preconditioner(hi, "preconditioner(par)")
+}
+
+# Only preconditioning requires a positive definite inverse approximation.
+hi_preconditioner <- function(hi, label) {
   if (is.matrix(hi)) {
     tryCatch(
       chol(hi),
       error = function(e) {
         stop(
-          "fg$hi(par) must be positive definite for preconditioning",
+          label,
+          " must be positive definite for preconditioning",
           call. = FALSE
         )
       }
     )
+    multiply <- function(v) as.vector(hi %*% v)
   } else {
     if (any(hi <= 0)) {
       stop(
-        "fg$hi(par) must have strictly positive entries for preconditioning",
+        label,
+        " must have strictly positive entries for preconditioning",
         call. = FALSE
       )
     }
     hi <- as.double(hi)
+    multiply <- function(v) hi * v
   }
-  function(v) {
-    result <- if (is.matrix(hi)) as.vector(hi %*% v) else hi * v
-    product <- dot(v, result)
-    if (!is.finite(product) || (product <= 0 && any(v != 0))) {
-      stop(
-        "fg$hi(par) produced an invalid preconditioned inner product",
-        call. = FALSE
-      )
-    }
-    result
+  function(v) check_preconditioned_product(v, multiply(v), label)
+}
+
+check_preconditioned_product <- function(v, result, label) {
+  product <- dot(v, result)
+  if (!is.finite(product) || (product <= 0 && any(v != 0))) {
+    stop(
+      label,
+      " produced an invalid preconditioned inner product",
+      call. = FALSE
+    )
   }
+  result
 }

@@ -117,7 +117,8 @@ stopifnot(
 In general the product depends on both `x` and `v`. TN can request several
 directions at a single `x`. Count the cost of those products (`nhvp`) when
 comparing with the extra gradient evaluations (`ng`) in the second run.
-`nh` and `nhi` count Hessian and inverse-Hessian callbacks.
+`nh` counts Hessian calls. `nhi` counts inverse-Hessian calls and custom
+preconditioner setups.
 Internal quasi-Newton updates leave those counts unchanged.
 See the [`mize()` result reference](../reference/mize.html#value) for the
 counting contract and the [Convergence guide](convergence.html#evaluation-budgets)
@@ -197,8 +198,8 @@ saved. When the main difficulty is coupling between coordinates, try
 |---|---|
 | L-BFGS | `memory = 5` pairs and `scale_hess = TRUE` |
 | BFGS, SR1 | `scale_hess = TRUE` for the first curvature update |
-| CG | `cg_update = "PR+"` and `preconditioner = ""` |
-| TN | `tn_init = 0`, `tn_exit = "curvature"` and `preconditioner = ""` |
+| CG | `cg_update = "PR+"` and `preconditioner = NULL` |
+| TN | `tn_init = 0`, `tn_exit = "curvature"` and `preconditioner = NULL` |
 | NEWTON, PHESS | Supply curvature through `fg`. PHESS requires `hs` |
 | SD, Momentum, NAG, DBD | `norm_direction = FALSE` |
 | Momentum, NAG | Default `mom_schedule` is 0.9 for Momentum and `"nsconvex"` for NAG |

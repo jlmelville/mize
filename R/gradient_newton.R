@@ -178,16 +178,16 @@ safe_chol <- function(hm, eps = 1e-10) {
 tn_direction <- function(
   init = 0,
   exit_criterion = "curvature",
-  preconditioner = "",
+  preconditioner = preconditioner_config(),
   memory = 5
 ) {
   force(init)
   force(exit_criterion)
-  memory <- if (preconditioner == "l-bfgs") memory
+  memory <- if (preconditioner$type == "l-bfgs") memory
   make_direction(list(
-    uses_history = preconditioner == "l-bfgs",
+    uses_history = preconditioner$type == "l-bfgs",
     init = function(opt, stage, sub_stage, par, fg, iter) {
-      if (preconditioner == "l-bfgs") {
+      if (preconditioner$type == "l-bfgs") {
         sub_stage$preconditioner <- lbfgs_history(memory)
       }
 

@@ -12,7 +12,7 @@ mize(
   memory = 5,
   scale_hess = TRUE,
   cg_update = "PR+",
-  preconditioner = "",
+  preconditioner = NULL,
   tn_init = 0,
   tn_exit = "curvature",
   nest_q = 0,
@@ -85,13 +85,23 @@ otherwise.}
 details see the "CG" subsection of the "Optimization Methods" section.
 Ignored if \code{method} is not \code{"CG"}.}
 
-\item{preconditioner}{For CG and TN, \code{""} (the default) disables
+\item{preconditioner}{For CG and TN, \code{NULL} (the default) or \code{""} disables
 preconditioning. \code{"L-BFGS"} uses up to \code{memory} curvature pairs.
-\code{"hi"} calls \code{fg$hi(par)} once per direction, starting with the first.
-Supply strictly positive diagonal entries or a positive definite matrix.
-CG multiplies gradients by this inverse approximation. TN reuses it for
-all residuals in the inner solve. Dense matrices require a Cholesky
-check at each direction. Other methods ignore this argument.}
+\code{"hi"} looks up \code{fg$hi} in the current problem. Other methods ignore
+this argument.
+
+You can also pass a function directly, for example
+\code{preconditioner = fg$hi}. CG and TN call the selected function with
+\code{par} once per direction, starting with the first. Return a vector of
+strictly positive inverse diagonal entries or a symmetric positive
+definite inverse approximation, with the dimensions described for
+\code{fg$hi}. Dense matrices require a Cholesky check at each direction.
+
+A directly supplied function may also return a function of one vector
+\code{v}. It must apply a fixed linear, symmetric positive definite inverse
+approximation to \code{v} and return a finite numeric vector of the same
+length. CG can apply it to several vectors in one direction calculation.
+TN reuses it throughout the inner solve.}
 
 \item{tn_init}{Type of initialization to use in inner loop of Truncated
 Newton. Use \code{0} to use the zero vector (the usual TN initialization),
@@ -267,9 +277,8 @@ instead use the smallest observed infinity norm of the gradient. See the
 observations for convergence and final reporting.
 \item \code{nh}: Total number of accepted Hessian callback evaluations. This is zero
 when no \code{fg$hs} callback was used.
-\item \code{nhi}: Total number of accepted inverse-Hessian callback evaluations. This
-is zero when no \code{fg$hi} callback was used. Internal quasi-Newton updates do
-not contribute to \code{nh} or \code{nhi}.
+\item \code{nhi}: Total accepted calls to \code{fg$hi} or a directly supplied
+preconditioner. Applying a returned operator does not increase this count.
 \item \code{nhvp}: Total number of accepted \code{fg$hvp} evaluations. Products estimated
 by gradient differences contribute to \code{ng} and leave \code{nhvp} at zero.
 \item \code{f}: Value of the function at the returned value of \code{par}. This component
@@ -340,8 +349,8 @@ approximation to the inverse Hessian, or a finite symmetric numeric
 matrix with that many rows and columns. Used by \code{"NEWTON"} when \code{hs} is not
 provided, by \code{"BFGS"} and \code{"SR1"} to initialize their inverse-Hessian
 approximation, and by \code{"L-BFGS"} as the initial inverse-Hessian
-approximation in its two-loop recursion. CG and TN use it only with
-\code{preconditioner = "hi"}.
+approximation in its two-loop recursion. CG and TN look up this
+callback only with \code{preconditioner = "hi"}.
 \item \code{hvp}. (Optional) Hessian-vector product for \code{"TN"}. Given the current
 parameters \code{par} and a direction \code{v}, return the Hessian at \code{par} times
 \code{v} as a finite numeric vector of length \code{length(par)}. An inner solve
@@ -350,10 +359,10 @@ estimates each product from a gradient difference.
 }
 
 Calls to \code{hs}, \code{hi} and \code{hvp} are reported as \code{nh}, \code{nhi} and \code{nhvp} in
-results and progress. These counts increase only after the callback result
-passes validation. Product calls are outside the function and gradient
-budgets. Gradient differences count toward \code{ng} and the corresponding
-budgets. Internal BFGS, SR1, and
+results and progress. Calls to a function supplied as \code{preconditioner}
+also contribute to \code{nhi}. These counts increase after validation and
+fall outside the function and gradient budgets. Gradient differences
+count toward \code{ng} and the corresponding budgets. Internal BFGS, SR1 and
 L-BFGS updates do not contribute. NEWTON requests its supplied curvature on
 each direction calculation; PHESS normally requests \code{hs} during
 initialization and reuses it; BFGS and SR1 request a supplied \code{hi} during

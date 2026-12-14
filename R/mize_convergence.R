@@ -53,7 +53,8 @@
 #' * `nf`: Number of function evaluations so far.
 #' * `ng`: Number of gradient evaluations so far.
 #' * `nh`: Number of accepted Hessian callback evaluations so far.
-#' * `nhi`: Number of accepted inverse-Hessian callback evaluations so far.
+#' * `nhi`: Number of accepted calls to `fg$hi` or a directly supplied
+#'  preconditioner so far, excluding applications of a returned operator.
 #' * `nhvp`: Number of accepted Hessian-vector product callbacks so far.
 #' * `step`: Size of the step between `par_old` and `par`,
 #'  when known. An unmeasured displacement cannot satisfy `step_tol`.

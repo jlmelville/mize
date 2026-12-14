@@ -31,7 +31,8 @@ is_valid_curvature_matrix <- function(
 validate_inverse_hessian <- function(
   hm,
   n,
-  symmetry_tol = sqrt(.Machine$double.eps)
+  symmetry_tol = sqrt(.Machine$double.eps),
+  label = "fg$hi(par)"
 ) {
   valid_vector <- is.numeric(hm) && is.null(dim(hm)) && length(hm) == n
   valid_matrix <- is_valid_curvature_matrix(
@@ -46,7 +47,8 @@ validate_inverse_hessian <- function(
       (valid_vector && any(!is.finite(hm)))
   ) {
     stop(
-      "fg$hi(par) must return a finite numeric vector of length ",
+      label,
+      " must return a finite numeric vector of length ",
       n,
       " or a finite symmetric numeric ",
       n,

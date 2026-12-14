@@ -41,7 +41,8 @@ counts).
 \item \code{nf}: Number of function evaluations so far.
 \item \code{ng}: Number of gradient evaluations so far.
 \item \code{nh}: Number of accepted Hessian callback evaluations so far.
-\item \code{nhi}: Number of accepted inverse-Hessian callback evaluations so far.
+\item \code{nhi}: Number of accepted calls to \code{fg$hi} or a directly supplied
+preconditioner so far, excluding applications of a returned operator.
 \item \code{nhvp}: Number of accepted Hessian-vector product callbacks so far.
 \item \code{step}: Size of the step between \code{par_old} and \code{par},
 when known. An unmeasured displacement cannot satisfy \code{step_tol}.

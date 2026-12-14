@@ -30,8 +30,8 @@ This count persists across \code{\link[=mize_init]{mize_init()}} calls.
 This count persists across \code{\link[=mize_init]{mize_init()}} calls.
 \item \code{nh}: Total number of accepted Hessian callback evaluations over the
 optimizer's lifetime. This count persists across \code{\link[=mize_init]{mize_init()}} calls.
-\item \code{nhi}: Total number of accepted inverse-Hessian callback evaluations over
-the optimizer's lifetime. This count persists across \code{\link[=mize_init]{mize_init()}} calls.
+\item \code{nhi}: Lifetime count of accepted calls to \code{fg$hi} or a directly
+supplied preconditioner, excluding applications of a returned operator.
 \item \code{nhvp}: Total number of accepted Hessian-vector product callback
 evaluations over the optimizer's lifetime, including earlier runs.
 \item \code{f}: Optional. The new value of the function, evaluated at the
