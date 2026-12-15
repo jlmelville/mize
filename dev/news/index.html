@@ -60,7 +60,8 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="mize-development-version">mize (development version)<a class="anchor" aria-label="anchor" href="#mize-development-version"></a></h2>
-<ul><li><p>L-BFGS uses a cheaper curvature check for well-scaled steps, including when used as a preconditioner for CG or truncated Newton.</p></li>
+<ul><li><p>After a momentum restart, quadratic line search initialization now reuses <code>step0</code>. This avoids starting the next search at machine precision after rolling back a step.</p></li>
+<li><p>L-BFGS uses a cheaper curvature check for well-scaled steps, including when used as a preconditioner for CG or truncated Newton.</p></li>
 <li><p>For unpreconditioned CG, <code>cg_update = "HZ2013"</code> selects the full-space Hager-Zhang update with the scale-invariant lower bound from their 2013 paper. The existing <code>"HZ"</code> and <code>"HZ+"</code> updates are unchanged.</p></li>
 <li><p>CG and truncated Newton accept a <code>preconditioner</code> function returning a diagonal, matrix or function that applies an approximate inverse. Use <code>"hi"</code> to look up the current problem’s <code>fg$hi</code>. The new default <code>NULL</code> and the previous default <code>""</code> both disable preconditioning. <code>nhi</code> counts setup calls, excluding applications of a returned operator.</p></li>
 <li><p>Truncated Newton can use <code>fg$hvp(par, v)</code> to compute Hessian-vector products. Without it, TN continues to use gradient differences. Results, progress and stateful steps and summaries report product calls as <code>nhvp</code>.</p></li>

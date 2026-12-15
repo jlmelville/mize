@@ -321,7 +321,9 @@ quadratic interpolation, the Hager-Zhang `"hz"` rule, or a fixed
 positive number. If the previous search returned a zero step, the named
 rules use `step0` again. This matters for momentum methods, which can
 move the parameters even when the gradient search fails and so continue
-to another iteration.
+to another iteration. After a momentum restart, quadratic interpolation
+also reuses `step0`. Rolling back the proposed move leaves no change in
+the objective from which to estimate a step length.
 
 With unnormalized SD and no momentum, backtracking also accepts `"BB1"`,
 `"BB2"`, or `"BB-alt"`. These estimate a step from the last change in
@@ -681,21 +683,21 @@ knitr::kable(summarize_runs(restart_runs), digits = 6)
 | Run | Best objective | Last objective | Function callbacks | Gradient callbacks | Status | Termination |
 |:---|---:|---:|---:|---:|:---|:---|
 | None | 3.423736 | 20.331401 | 1272 | 1271 | budget_exhausted | max_iter |
-| fn, wait = 10 | 0.687237 | 2.964871 | 1184 | 1174 | budget_exhausted | max_iter |
-| gr, wait = 10 | 0.687237 | 2.964871 | 1175 | 1174 | budget_exhausted | max_iter |
-| fn, wait = 1 | 0.000175 | 0.000175 | 470 | 461 | budget_exhausted | max_iter |
-| gr, wait = 1 | 0.000097 | 0.000119 | 797 | 796 | budget_exhausted | max_iter |
+| fn, wait = 10 | 0.000766 | 0.000766 | 303 | 299 | budget_exhausted | max_iter |
+| gr, wait = 10 | 0.019920 | 110.588608 | 1057 | 1056 | budget_exhausted | max_iter |
+| fn, wait = 1 | 0.000766 | 0.000766 | 303 | 299 | budget_exhausted | max_iter |
+| gr, wait = 1 | 0.000000 | 0.000000 | 408 | 407 | budget_exhausted | max_iter |
 
 ``` r
 
 plot_current_objective(restart_runs)
 ```
 
-![Log-scale line plot of objective against function callbacks. Without
-restart and with either ten-iteration wait, trajectories oscillate at
-high values. Both one-iteration waits fall to around 0.0001, with
-function restart falling
-sooner.](methods_files/figure-html/adaptive-restart-comparison-1.png)
+![Log-scale objective against function callbacks. The two function
+restart curves overlap. Gradient restart with a one-iteration wait ends
+lowest. With a ten-iteration wait it oscillates and uses more callbacks
+than either function restart
+run.](methods_files/figure-html/adaptive-restart-comparison-1.png)
 
 Current objective for classical momentum with no restart and four
 adaptive-restart configurations under the same 100-iteration budget.

@@ -670,7 +670,8 @@ $$\frac{1}{\left|g\right|_1}$$</p></li>
 the CG_DESCENT software.</p></li>
 </ul><p>These arguments can be abbreviated.</p></li>
 <li><p><code>step_next_init</code> selects the first trial length for later searches.</p><ul><li><p><code>"slope ratio"</code>: Slope ratio method.</p></li>
-<li><p><code>"quadratic"</code>: Quadratic interpolation method.</p></li>
+<li><p><code>"quadratic"</code>: Quadratic interpolation. The first search after a
+momentum restart reuses the <code>step0</code> rule.</p></li>
 <li><p><code>"hz"</code>: The QuadStep method of Hager and Zhang (2006) for
 the CG_DESCENT software.</p></li>
 <li><p>A positive number such as <code>1</code> starts each search at that length.</p></li>

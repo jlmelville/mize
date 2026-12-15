@@ -680,7 +680,10 @@ slope ratio, quadratic interpolation, the Hager-Zhang <code>"hz"</code>
 rule, or a fixed positive number. If the previous search returned a zero
 step, the named rules use <code>step0</code> again. This matters for
 momentum methods, which can move the parameters even when the gradient
-search fails and so continue to another iteration.</p>
+search fails and so continue to another iteration. After a momentum
+restart, quadratic interpolation also reuses <code>step0</code>. Rolling
+back the proposed move leaves no change in the objective from which to
+estimate a step length.</p>
 <p>With unnormalized SD and no momentum, backtracking also accepts
 <code>"BB1"</code>, <code>"BB2"</code>, or <code>"BB-alt"</code>. These
 estimate a step from the last change in gradient. To allow uphill steps,
@@ -1174,37 +1177,37 @@ preceding comparison.</p>
 </tr>
 <tr class="even">
 <td align="left">fn, wait = 10</td>
-<td align="right">0.687237</td>
-<td align="right">2.964871</td>
-<td align="right">1184</td>
-<td align="right">1174</td>
+<td align="right">0.000766</td>
+<td align="right">0.000766</td>
+<td align="right">303</td>
+<td align="right">299</td>
 <td align="left">budget_exhausted</td>
 <td align="left">max_iter</td>
 </tr>
 <tr class="odd">
 <td align="left">gr, wait = 10</td>
-<td align="right">0.687237</td>
-<td align="right">2.964871</td>
-<td align="right">1175</td>
-<td align="right">1174</td>
+<td align="right">0.019920</td>
+<td align="right">110.588608</td>
+<td align="right">1057</td>
+<td align="right">1056</td>
 <td align="left">budget_exhausted</td>
 <td align="left">max_iter</td>
 </tr>
 <tr class="even">
 <td align="left">fn, wait = 1</td>
-<td align="right">0.000175</td>
-<td align="right">0.000175</td>
-<td align="right">470</td>
-<td align="right">461</td>
+<td align="right">0.000766</td>
+<td align="right">0.000766</td>
+<td align="right">303</td>
+<td align="right">299</td>
 <td align="left">budget_exhausted</td>
 <td align="left">max_iter</td>
 </tr>
 <tr class="odd">
 <td align="left">gr, wait = 1</td>
-<td align="right">0.000097</td>
-<td align="right">0.000119</td>
-<td align="right">797</td>
-<td align="right">796</td>
+<td align="right">0.000000</td>
+<td align="right">0.000000</td>
+<td align="right">408</td>
+<td align="right">407</td>
 <td align="left">budget_exhausted</td>
 <td align="left">max_iter</td>
 </tr>
@@ -1213,7 +1216,7 @@ preceding comparison.</p>
 <div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">plot_current_objective</span><span class="op">(</span><span class="va">restart_runs</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
-<img src="methods_files/figure-html/adaptive-restart-comparison-1.png" class="r-plt" alt="Log-scale line plot of objective against function callbacks. Without restart and with either ten-iteration wait, trajectories oscillate at high values. Both one-iteration waits fall to around 0.0001, with function restart falling sooner." width="672"><p class="caption">
+<img src="methods_files/figure-html/adaptive-restart-comparison-1.png" class="r-plt" alt="Log-scale objective against function callbacks. The two function restart curves overlap. Gradient restart with a one-iteration wait ends lowest. With a ten-iteration wait it oscillates and uses more callbacks than either function restart run." width="672"><p class="caption">
 Current objective for classical momentum with no restart and four
 adaptive-restart configurations under the same 100-iteration budget.
 </p>

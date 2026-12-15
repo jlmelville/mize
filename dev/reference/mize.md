@@ -684,7 +684,8 @@ used to control the line search:
 
   - `"slope ratio"`: Slope ratio method.
 
-  - `"quadratic"`: Quadratic interpolation method.
+  - `"quadratic"`: Quadratic interpolation. The first search after a
+    momentum restart reuses the `step0` rule.
 
   - `"hz"`: The QuadStep method of Hager and Zhang (2006) for the
     CG_DESCENT software.
