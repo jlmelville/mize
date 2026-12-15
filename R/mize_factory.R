@@ -263,8 +263,11 @@ mize_validate_initial_par <- function(par) {
 #' @param approx_armijo (Optional). If `TRUE` use the approximate Armijo
 #'   condition in Wolfe line search. See the 'Line Search' section of
 #'   [mize()] for details.
-#' @param mom_type Momentum type, either `"classical"` or
-#'   `"nesterov"`.
+#' @param mom_type Momentum type. Choose `"classical"`, `"nesterov"` or
+#'   `"unified"`. See the Momentum section of [mize()].
+#' @param mom_lambda Fixed unified momentum weight from 0 (classical) to 1
+#'   (Nesterov). Supplying it selects `mom_type = "unified"` when `mom_type`
+#'   is omitted. Explicitly selecting `"unified"` alone uses 0.5.
 #' @param mom_schedule Momentum schedule. See 'Details' of [mize()].
 #' @param mom_init Numeric initial momentum value. Required for the
 #'   `"ramp"` and `"switch"` momentum schedules.
@@ -387,7 +390,8 @@ make_mize <- function(
   grad_tol = NULL,
   ginf_tol = NULL,
   step_tol = NULL,
-  nonmonotone_window = 1
+  nonmonotone_window = 1,
+  mom_lambda = NULL
 ) {
   # Gradient Descent Direction configuration
   dir_type <- NULL
@@ -833,40 +837,22 @@ make_mize <- function(
   opt <- make_opt(gradient_stage(direction = dir_type, step_size = step_type))
 
   # Momentum Configuration
-  if (is.null(mom_type)) {
-    mom_type <- "classical"
-  }
-  mom_type <- match.arg(tolower(mom_type), c("classical", "nesterov"))
-
-  mom_direction <- if (mom_type == "nesterov") {
-    nesterov_momentum_direction()
-  } else {
-    momentum_direction()
-  }
+  lambda <- resolve_momentum_lambda(method, mom_type, mom_lambda, mom_schedule)
   static_zero_momentum <- FALSE
-
-  if (method == "nag") {
-    # Nesterov Accelerated Gradient
-    mom_type <- "classical"
-    if (is.null(mom_schedule)) {
+  if (is.null(mom_schedule)) {
+    if (method == "nag") {
       mom_schedule <- "nsconvex"
     }
-    mom_direction <- nesterov_momentum_direction()
-  } else if (method == "momentum") {
-    # Default momentum values
-    if (is.null(mom_schedule)) {
-      mom_schedule <- 0.9
-    }
+    if (method == "momentum") mom_schedule <- 0.9
   }
 
-  # Momentum configuration
   if (!is.null(mom_schedule)) {
     mize_validate_flag(use_init_mom, "use_init_mom")
     mize_validate_flag(mom_linear_weight, "mom_linear_weight")
     if (is.numeric(mom_schedule)) {
       mize_validate_finite_numeric(mom_schedule, "mom_schedule")
       static_zero_momentum <- method == "momentum" &&
-        mom_type == "classical" &&
+        lambda == 0 &&
         mom_schedule == 0
       mom_step <- make_momentum_step(
         mu_fn = make_constant(value = mom_schedule),
@@ -928,6 +914,11 @@ make_mize <- function(
     }
 
     if (!static_zero_momentum) {
+      mom_direction <- if (lambda == 0) {
+        momentum_direction()
+      } else {
+        nesterov_momentum_direction(lambda)
+      }
       mom_stage <- momentum_stage(
         direction = mom_direction,
         step_size = mom_step
@@ -960,6 +951,42 @@ make_mize <- function(
   opt
 }
 
+
+resolve_momentum_lambda <- function(
+  method,
+  mom_type,
+  mom_lambda,
+  mom_schedule
+) {
+  if (is.null(mom_type)) {
+    mom_type <- if (is.null(mom_lambda)) "classical" else "unified"
+  }
+  type <- match.arg(tolower(mom_type), c("classical", "nesterov", "unified"))
+  if (type != "unified") {
+    if (!is.null(mom_lambda)) {
+      stop("mom_lambda requires unified momentum", call. = FALSE)
+    }
+    return(if (method == "nag" || type == "nesterov") 1 else 0)
+  }
+  if (method == "nag") {
+    stop(
+      "NAG uses Nesterov momentum. For unified momentum with its schedule, ",
+      "use method = 'Momentum' and mom_schedule = 'nsconvex'",
+      call. = FALSE
+    )
+  }
+  if (method != "momentum" && is.null(mom_schedule)) {
+    stop(
+      "Unified momentum requires a mom_schedule or method = 'Momentum'",
+      call. = FALSE
+    )
+  }
+  if (is.null(mom_lambda)) {
+    return(0.5)
+  }
+  mize_validate_range(mom_lambda, "mom_lambda", 0, 1)
+  mom_lambda
+}
 
 resolve_step_rule <- function(
   method,

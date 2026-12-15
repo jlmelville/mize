@@ -58,7 +58,8 @@ mize(
   log_every = check_conv_every,
   verbose = FALSE,
   store_progress = FALSE,
-  nonmonotone_window = 1
+  nonmonotone_window = 1,
+  mom_lambda = NULL
 )
 }
 \arguments{
@@ -189,8 +190,8 @@ for details.}
 \item{approx_armijo}{(Optional). If \code{TRUE} use the approximate Armijo
 condition in Wolfe line search. See the 'Line Search' section for details.}
 
-\item{mom_type}{Momentum type, either \code{"classical"} or
-\code{"nesterov"}. See 'Details'.}
+\item{mom_type}{Momentum type. Choose \code{"classical"}, \code{"nesterov"} or
+\code{"unified"}. See the Momentum section.}
 
 \item{mom_schedule}{Momentum schedule. See 'Details'.}
 
@@ -264,6 +265,10 @@ does not independently request objective or gradient calculations. See the
 objective values in the Armijo reference, including the current value.
 The default of 1 requires decrease from the current point. Larger windows
 require \code{method = "SD"} with backtracking, no normalization and no momentum.}
+
+\item{mom_lambda}{Fixed unified momentum weight from 0 (classical) to 1
+(Nesterov). Supplying it selects \code{mom_type = "unified"} when \code{mom_type}
+is omitted. Explicitly selecting \code{"unified"} alone uses 0.5.}
 }
 \value{
 A list with components:
@@ -597,17 +602,25 @@ previously found step size by \code{step_up}.
 
 \section{Momentum}{
 
-Momentum controls apply to \code{method = "Momentum"} and to any other method
-given a \code{mom_schedule}:
+Use \code{method = "Momentum"} for steepest descent with momentum, or supply
+a \code{mom_schedule} to add momentum to another method that supports it.
 \itemize{
-\item \code{mom_type}: Momentum type, either \code{"classical"} or
-\code{"nesterov"} (case insensitive, can be abbreviated). Both calculate
-the gradient at the starting \code{par}. For Nesterov momentum, including
-\code{"NAG"}, \code{par} is the extrapolated point. Write \code{s} for the gradient
-step and \code{mu} for the current momentum. Form \code{y = par + s}, then
-update \code{par} to \code{y + mu * (y - y_old)}. Initially \code{y_old} is the
-starting point. With \code{mom_linear_weight = TRUE}, each iteration uses
-\code{(1 - mu) * s} in place of \code{s}, including when saving \code{y} for later.
+\item \code{mom_type}: Choose \code{"classical"} (the default), \code{"nesterov"} or
+\code{"unified"}. Names are case insensitive and can be abbreviated.
+Write \code{s} for the gradient step including its step length, \code{mu} for
+the current momentum coefficient and \code{v_old} for the previous complete
+displacement. Classical momentum adds \code{s + mu * v_old} to \code{par}.
+Nesterov momentum uses the extrapolated point as \code{par}. It forms
+\code{y = par + s} and moves to \code{y + mu * (y - y_old)}, with \code{y_old}
+initially equal to the starting point.
+\item \code{mom_lambda}: Unified momentum adds
+\code{mom_lambda * mu * (s - s_old)} to the classical displacement.
+Both \code{v_old} and \code{s_old} start at zero and reset on restart. With
+\code{mom_linear_weight = TRUE}, each gradient step uses its own
+\code{(1 - mu) * s} throughout. The line search selects the gradient step
+before momentum is added. To vary the correction under the NAG schedule,
+use \code{method = "Momentum"} and \code{mom_schedule = "nsconvex"}.
+\code{method = "NAG"} always uses the full Nesterov correction.
 \item \code{mom_schedule}: How the momentum changes over the course of the
 optimization:
 \itemize{
@@ -646,7 +659,7 @@ longer (as measured by Euclidean 2-norm) in consecutive iterations.
 
 The effect of the restart is to "forget" any previous momentum update vector,
 and, for those momentum schemes that change with iteration number, to
-reset the schedule. For either momentum type, \code{restart = "gr"} rejects
+reset the schedule. For any momentum type, \code{restart = "gr"} rejects
 a proposed complete update whose inner product with the starting gradient
 is zero or positive. The
 \code{restart_wait} parameter controls how many iterations to wait after a
@@ -658,9 +671,10 @@ for the NAG method, but can be employed with any momentum type and schedule.
 If \code{method} type \code{"momentum"} is specified with no other values,
 the momentum scheme will default to a constant value of \code{0.9}.
 
-For the fixed zero-momentum forms of classical Momentum
-(\code{mom_schedule = 0}) and NAG's built-in schedule (\code{nest_q = 1},
-\code{nest_convex_approx = FALSE}), status reporting follows \code{method = "SD"}, so
+Classical Momentum (including \code{mom_lambda = 0}) with \code{mom_schedule = 0}
+and NAG's built-in schedule with \code{nest_q = 1} and
+\code{nest_convex_approx = FALSE} both reduce to steepest descent.
+In these cases, status reporting follows \code{method = "SD"}, so
 momentum-specific fields such as \code{mu} are omitted. Adaptive restart also has
 no effect. Other momentum configurations retain momentum-specific reporting
 even if their schedule evaluates to zero.
@@ -861,6 +875,12 @@ res <- mize(rb0, rosenbrock_fg, method = "CG", cg_update = "FR", c2 = 0.1)
 
 # Steepest decent with constant momentum = 0.9
 res <- mize(rb0, rosenbrock_fg, method = "MOM", mom_schedule = 0.9)
+
+# Apply half the Nesterov correction with objective restart
+res <- mize(
+  rb0, rosenbrock_fg, method = "Momentum", mom_lambda = 0.5,
+  line_search = "Hager-Zhang", restart = "fn", restart_wait = 1
+)
 
 # Steepest descent with constant momentum in the Nesterov style as described
 # in papers by Sutskever and Bengio

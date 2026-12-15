@@ -175,7 +175,8 @@ momentum_correction_direction <- function() {
   ))
 }
 
-# The momentum correction step size: mu times the gradient descent step size.
+# The gradient and correction stages together contribute
+# (1 - mu) * (1 + lambda * mu) times the unweighted gradient step.
 momentum_correction_step <- function() {
   make_step_size(list(
     name = "momentum_correction_step",
@@ -186,8 +187,9 @@ momentum_correction_step <- function() {
       mom_stage <- opt$stages[["momentum"]]
       mom_step <- mom_stage$step_size$value
 
-      if (identical(mom_stage$direction$name, "nesterov")) {
-        mom_step <- mom_step^2
+      lambda <- mom_stage$direction$lambda
+      if (!is.null(lambda)) {
+        mom_step <- mom_step * ((1 - lambda) + lambda * mom_step)
       }
       sub_stage$value <- grad_step * mom_step
       list(opt = opt, sub_stage = sub_stage)

@@ -258,18 +258,25 @@
 #' previously found step size by `step_up`.
 #'
 #' @section Momentum:
-#' Momentum controls apply to `method = "Momentum"` and to any other method
-#' given a `mom_schedule`:
+#' Use `method = "Momentum"` for steepest descent with momentum, or supply
+#' a `mom_schedule` to add momentum to another method that supports it.
 #'
-#'
-#' * `mom_type`: Momentum type, either `"classical"` or
-#'   `"nesterov"` (case insensitive, can be abbreviated). Both calculate
-#'   the gradient at the starting `par`. For Nesterov momentum, including
-#'   `"NAG"`, `par` is the extrapolated point. Write `s` for the gradient
-#'   step and `mu` for the current momentum. Form `y = par + s`, then
-#'   update `par` to `y + mu * (y - y_old)`. Initially `y_old` is the
-#'   starting point. With `mom_linear_weight = TRUE`, each iteration uses
-#'   `(1 - mu) * s` in place of `s`, including when saving `y` for later.
+#' * `mom_type`: Choose `"classical"` (the default), `"nesterov"` or
+#'   `"unified"`. Names are case insensitive and can be abbreviated.
+#'   Write `s` for the gradient step including its step length, `mu` for
+#'   the current momentum coefficient and `v_old` for the previous complete
+#'   displacement. Classical momentum adds `s + mu * v_old` to `par`.
+#'   Nesterov momentum uses the extrapolated point as `par`. It forms
+#'   `y = par + s` and moves to `y + mu * (y - y_old)`, with `y_old`
+#'   initially equal to the starting point.
+#' * `mom_lambda`: Unified momentum adds
+#'   `mom_lambda * mu * (s - s_old)` to the classical displacement.
+#'   Both `v_old` and `s_old` start at zero and reset on restart. With
+#'   `mom_linear_weight = TRUE`, each gradient step uses its own
+#'   `(1 - mu) * s` throughout. The line search selects the gradient step
+#'   before momentum is added. To vary the correction under the NAG schedule,
+#'   use `method = "Momentum"` and `mom_schedule = "nsconvex"`.
+#'   `method = "NAG"` always uses the full Nesterov correction.
 #' * `mom_schedule`: How the momentum changes over the course of the
 #'   optimization:
 #'   * If a finite numerical scalar is provided, a constant momentum will be
@@ -304,7 +311,7 @@
 #'
 #' The effect of the restart is to "forget" any previous momentum update vector,
 #' and, for those momentum schemes that change with iteration number, to
-#' reset the schedule. For either momentum type, `restart = "gr"` rejects
+#' reset the schedule. For any momentum type, `restart = "gr"` rejects
 #' a proposed complete update whose inner product with the starting gradient
 #' is zero or positive. The
 #' `restart_wait` parameter controls how many iterations to wait after a
@@ -316,9 +323,10 @@
 #' If `method` type `"momentum"` is specified with no other values,
 #' the momentum scheme will default to a constant value of `0.9`.
 #'
-#' For the fixed zero-momentum forms of classical Momentum
-#' (`mom_schedule = 0`) and NAG's built-in schedule (`nest_q = 1`,
-#' `nest_convex_approx = FALSE`), status reporting follows `method = "SD"`, so
+#' Classical Momentum (including `mom_lambda = 0`) with `mom_schedule = 0`
+#' and NAG's built-in schedule with `nest_q = 1` and
+#' `nest_convex_approx = FALSE` both reduce to steepest descent.
+#' In these cases, status reporting follows `method = "SD"`, so
 #' momentum-specific fields such as `mu` are omitted. Adaptive restart also has
 #' no effect. Other momentum configurations retain momentum-specific reporting
 #' even if their schedule evaluates to zero.
@@ -591,8 +599,11 @@
 #' for details.
 #' @param approx_armijo (Optional). If `TRUE` use the approximate Armijo
 #' condition in Wolfe line search. See the 'Line Search' section for details.
-#' @param mom_type Momentum type, either `"classical"` or
-#' `"nesterov"`. See 'Details'.
+#' @param mom_type Momentum type. Choose `"classical"`, `"nesterov"` or
+#'   `"unified"`. See the Momentum section.
+#' @param mom_lambda Fixed unified momentum weight from 0 (classical) to 1
+#'   (Nesterov). Supplying it selects `mom_type = "unified"` when `mom_type`
+#'   is omitted. Explicitly selecting `"unified"` alone uses 0.5.
 #' @param mom_schedule Momentum schedule. See 'Details'.
 #' @param mom_init Numeric initial momentum value. Required for the
 #' `"ramp"` and `"switch"` momentum schedules.
@@ -793,6 +804,12 @@
 #' # Steepest decent with constant momentum = 0.9
 #' res <- mize(rb0, rosenbrock_fg, method = "MOM", mom_schedule = 0.9)
 #'
+#' # Apply half the Nesterov correction with objective restart
+#' res <- mize(
+#'   rb0, rosenbrock_fg, method = "Momentum", mom_lambda = 0.5,
+#'   line_search = "Hager-Zhang", restart = "fn", restart_wait = 1
+#' )
+#'
 #' # Steepest descent with constant momentum in the Nesterov style as described
 #' # in papers by Sutskever and Bengio
 #' res <- mize(rb0, rosenbrock_fg,
@@ -870,7 +887,8 @@ mize <- function(
   log_every = check_conv_every,
   verbose = FALSE,
   store_progress = FALSE,
-  nonmonotone_window = 1
+  nonmonotone_window = 1,
+  mom_lambda = NULL
 ) {
   opt <- make_mize(
     method = method,
@@ -905,6 +923,7 @@ mize <- function(
     strong_curvature = strong_curvature,
     approx_armijo = approx_armijo,
     mom_type = mom_type,
+    mom_lambda = mom_lambda,
     mom_schedule = mom_schedule,
     mom_init = mom_init,
     mom_final = mom_final,

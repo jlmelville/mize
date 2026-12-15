@@ -54,7 +54,8 @@ make_mize(
   grad_tol = NULL,
   ginf_tol = NULL,
   step_tol = NULL,
-  nonmonotone_window = 1
+  nonmonotone_window = 1,
+  mom_lambda = NULL
 )
 }
 \arguments{
@@ -168,8 +169,8 @@ curvature condition in Wolfe line search. See the 'Line Search' section of
 condition in Wolfe line search. See the 'Line Search' section of
 \code{\link[=mize]{mize()}} for details.}
 
-\item{mom_type}{Momentum type, either \code{"classical"} or
-\code{"nesterov"}.}
+\item{mom_type}{Momentum type. Choose \code{"classical"}, \code{"nesterov"} or
+\code{"unified"}. See the Momentum section of \code{\link[=mize]{mize()}}.}
 
 \item{mom_schedule}{Momentum schedule. See 'Details' of \code{\link[=mize]{mize()}}.}
 
@@ -235,6 +236,10 @@ update. See the 'Convergence' section of \code{\link[=mize]{mize()}} for details
 objective values in the Armijo reference, including the current value.
 The default of 1 requires decrease from the current point. Larger windows
 require \code{method = "SD"} with backtracking, no normalization and no momentum.}
+
+\item{mom_lambda}{Fixed unified momentum weight from 0 (classical) to 1
+(Nesterov). Supplying it selects \code{mom_type = "unified"} when \code{mom_type}
+is omitted. Explicitly selecting \code{"unified"} alone uses 0.5.}
 }
 \description{
 Factory function for creating a (possibly uninitialized) optimizer.

@@ -1,11 +1,12 @@
 # Nesterov Accelerated Gradient ------------------------------------------------
 
-# par is the extrapolated point. Store the last complete displacement minus
-# its gradient contribution. With damping, the current gradient contributes
-# (1 - mu^2) * s overall, supplied by the gradient and correction stages.
-nesterov_momentum_direction <- function() {
+# Store v - lambda * s from the last accepted step. Adding lambda * s from
+# the current step gives the direction multiplied by mu. For weighted steps
+# the correction stage supplies the current gradient coefficient instead.
+nesterov_momentum_direction <- function(lambda = 1) {
   make_direction(list(
-    name = "nesterov",
+    name = if (lambda == 1) "nesterov" else "unified",
+    lambda = lambda,
     init = function(opt, stage, sub_stage, par, fg, iter) {
       sub_stage$value <- rep(0, length(par))
       sub_stage$update <- rep(0, length(par))
@@ -14,7 +15,11 @@ nesterov_momentum_direction <- function() {
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
       sub_stage$value <- sub_stage$update
       if (is.null(opt$stages$momentum_correction)) {
-        sub_stage$value <- opt$stages$gradient_descent$result + sub_stage$value
+        s <- opt$stages$gradient_descent$result
+        if (sub_stage$lambda != 1) {
+          s <- sub_stage$lambda * s
+        }
+        sub_stage$value <- s + sub_stage$value
       }
       list(opt = opt, sub_stage = sub_stage)
     },
@@ -24,6 +29,9 @@ nesterov_momentum_direction <- function() {
         gradient_step <- opt$stages$gradient_descent$result
         if (!is.null(opt$stages$momentum_correction)) {
           gradient_step <- (1 - stage$step_size$value) * gradient_step
+        }
+        if (sub_stage$lambda != 1) {
+          gradient_step <- sub_stage$lambda * gradient_step
         }
         sub_stage$update <- step$update - gradient_step
       }
