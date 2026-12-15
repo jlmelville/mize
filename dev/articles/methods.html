@@ -620,6 +620,26 @@ override those choices. Such an override changes the conditions whose
 theory applies, so make it an explicit part of the experiment.</p>
 </div>
 <div class="section level3">
+<h3 id="when-the-objective-stops-changing">When the objective stops changing<a class="anchor" aria-label="anchor" href="#when-the-objective-stops-changing"></a>
+</h3>
+<p>Suppose a nonnegative objective has rounded to zero, but the gradient
+is still larger than you want. Check <code>res$terminate$what</code>
+first. If <code>abs_tol</code> or <code>rel_tol</code> stopped the run,
+changing the line search alone may make no difference. To test just the
+largest absolute gradient component, set <code>ginf_tol</code> to your
+target and set <code>abs_tol</code>, <code>rel_tol</code>,
+<code>grad_tol</code> and <code>step_tol</code> to
+<code>NULL</code>.</p>
+<p>What if you get <code>line_search_failed</code> with More-Thuente?
+Its usual Armijo test can ask for a decrease that would take the
+objective below zero. If you can, rewrite the objective to preserve
+small differences. Otherwise, with a reliable gradient, try the same run
+with <code>approx_armijo = TRUE</code>. This lets the search use the
+slopes to accept a step even when the objective values tie. It can also
+allow a small increase. Compare both <code>res$last_f</code> and the
+gradient at <code>res$last_par</code> between runs.</p>
+</div>
+<div class="section level3">
 <h3 id="initial-step-estimates">Initial step estimates<a class="anchor" aria-label="anchor" href="#initial-step-estimates"></a>
 </h3>
 <p>Leave the initializer defaults in place unless diagnostics show

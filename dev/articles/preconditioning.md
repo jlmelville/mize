@@ -297,8 +297,8 @@ towards `ng` and `nhvp` stays at zero.
 
 | Preconditioner | CG iter | CG ng | TN nhvp |
 |:---------------|--------:|------:|--------:|
-| None           |     209 |   373 |     140 |
-| L-BFGS         |     178 |   320 |     148 |
+| None           |     208 |   373 |     140 |
+| L-BFGS         |     176 |   316 |     148 |
 | Diagonal       |       8 |    18 |      12 |
 
 All six fits reach the same objective value to six decimal places

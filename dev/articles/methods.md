@@ -267,6 +267,23 @@ condition with the approximate Armijo condition by default.
 an override changes the conditions whose theory applies, so make it an
 explicit part of the experiment.
 
+### When the objective stops changing
+
+Suppose a nonnegative objective has rounded to zero, but the gradient is
+still larger than you want. Check `res$terminate$what` first. If
+`abs_tol` or `rel_tol` stopped the run, changing the line search alone
+may make no difference. To test just the largest absolute gradient
+component, set `ginf_tol` to your target and set `abs_tol`, `rel_tol`,
+`grad_tol` and `step_tol` to `NULL`.
+
+What if you get `line_search_failed` with More-Thuente? Its usual Armijo
+test can ask for a decrease that would take the objective below zero. If
+you can, rewrite the objective to preserve small differences. Otherwise,
+with a reliable gradient, try the same run with `approx_armijo = TRUE`.
+This lets the search use the slopes to accept a step even when the
+objective values tie. It can also allow a small increase. Compare both
+`res$last_f` and the gradient at `res$last_par` between runs.
+
 ### Initial step estimates
 
 Leave the initializer defaults in place unless diagnostics show repeated
