@@ -948,7 +948,7 @@ of an optimizer trajectory:</p>
 schedule. <code>mize</code> clamps custom schedules to the supported
 momentum range. Prefer a built-in schedule when it already expresses the
 intended experiment.</p>
-<p>Both momentum types evaluate the gradient at the current
+<p>All three momentum types evaluate the gradient at the current
 <code>par</code>. Write <code>s</code> for the gradient step and
 <code>mu</code> for the momentum coefficient. Classical momentum adds
 <code>s</code> and <code>mu</code> times the previous complete
@@ -958,11 +958,18 @@ displacement to <code>par</code>.</p>
 next <code>par</code> is the extrapolated point
 <code>y + mu * (y - y_old)</code>. On the first step, <code>y_old</code>
 is the starting point. Setting <code>mom_linear_weight = TRUE</code>
-replaces <code>s</code> with <code>(1 - mu) * s</code> in either method.
-Each saved <code>y</code> uses the coefficient in effect when it was
-formed.</p>
+replaces <code>s</code> with <code>(1 - mu) * s</code> in all three
+methods. Each saved <code>y</code> uses the coefficient in effect when
+it was formed.</p>
+<p>Unified momentum adds <code>mom_lambda * mu * (s - s_old)</code> to
+the classical update. The difference uses the actual step lengths chosen
+by the two line searches. Try
+<code>method = "Momentum", mom_lambda = 0.5</code> for half the Nesterov
+correction. Set the weight to 0 for classical momentum or 1 for Nesterov
+momentum. Keep <code>mom_schedule</code> fixed when comparing weights.
+For the NAG schedule, use <code>mom_schedule = "nsconvex"</code>.</p>
 <p>The next comparison holds the schedule, start, objective, and budget
-fixed.</p>
+fixed at the two endpoints.</p>
 <div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">momentum_runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  Classical <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span><span class="st">"Momentum"</span>, mom_schedule <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span>,</span>
@@ -1073,8 +1080,8 @@ evidence.</p>
 <span>  max_iter <span class="op">=</span> <span class="fl">10</span></span>
 <span><span class="op">)</span></span></code></pre></div>
 <p>If a momentum schedule is supplied with DBD, <code>dbd_weight</code>
-is ignored and the previous complete update supplies the history for
-both momentum types. DBD’s step calculation is gradient-based, although
+is ignored and the previous complete update supplies the history for all
+three types. DBD’s step calculation is gradient-based, although
 function-based convergence criteria and best-result reporting may still
 request objective evaluations. Budget explicitly for the observations
 selected by the convergence controls.</p>
@@ -1107,12 +1114,11 @@ applied to any optimizer configuration that uses momentum.</p>
 </tr>
 </tbody>
 </table>
-<p>For both momentum types, gradient restart compares the proposed
-complete displacement with the gradient at the starting
-<code>par</code>. A zero or positive inner product triggers a restart.
-The optimizer discards the proposal and resets the schedule.
-<code>restart_wait</code> defaults to 10 iterations before another
-restart is allowed.</p>
+<p>For all three types, gradient restart compares the proposed complete
+displacement with the gradient at the starting <code>par</code>. A zero
+or positive inner product triggers a restart. The optimizer discards the
+proposal and resets the schedule. <code>restart_wait</code> defaults to
+10 iterations before another restart is allowed.</p>
 <p>The comparison below uses classical momentum and varies only restart
 type and waiting period. The no-restart result is reused from the
 preceding comparison.</p>

@@ -2,6 +2,13 @@
 
 ## mize (development version)
 
+- [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
+  and
+  [`make_mize()`](https://jlmelville.github.io/mize/dev/reference/make_mize.md)
+  now support unified momentum. Set `mom_lambda` to a fixed weight
+  between 0 (classical momentum) and 1 (Nesterov). Choosing
+  `mom_type = "unified"` alone uses 0.5.
+
 - After a momentum restart, quadratic line search initialization now
   reuses `step0`. This avoids starting the next search at machine
   precision after rolling back a step.

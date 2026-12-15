@@ -115,7 +115,8 @@
 <span>  grad_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  ginf_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  step_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  nonmonotone_window <span class="op">=</span> <span class="fl">1</span></span>
+<span>  nonmonotone_window <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  mom_lambda <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -290,8 +291,8 @@ condition in Wolfe line search. See the 'Line Search' section of
 
 
 <dt id="arg-mom-type">mom_type<a class="anchor" aria-label="anchor" href="#arg-mom-type"></a></dt>
-<dd><p>Momentum type, either <code>"classical"</code> or
-<code>"nesterov"</code>.</p></dd>
+<dd><p>Momentum type. Choose <code>"classical"</code>, <code>"nesterov"</code> or
+<code>"unified"</code>. See the Momentum section of <code><a href="mize.html">mize()</a></code>.</p></dd>
 
 
 <dt id="arg-mom-schedule">mom_schedule<a class="anchor" aria-label="anchor" href="#arg-mom-schedule"></a></dt>
@@ -397,6 +398,12 @@ update. See the 'Convergence' section of <code><a href="mize.html">mize()</a></c
 objective values in the Armijo reference, including the current value.
 The default of 1 requires decrease from the current point. Larger windows
 require <code>method = "SD"</code> with backtracking, no normalization and no momentum.</p></dd>
+
+
+<dt id="arg-mom-lambda">mom_lambda<a class="anchor" aria-label="anchor" href="#arg-mom-lambda"></a></dt>
+<dd><p>Fixed unified momentum weight from 0 (classical) to 1
+(Nesterov). Supplying it selects <code>mom_type = "unified"</code> when <code>mom_type</code>
+is omitted. Explicitly selecting <code>"unified"</code> alone uses 0.5.</p></dd>
 
 </dl></div>
     <div class="section level2">

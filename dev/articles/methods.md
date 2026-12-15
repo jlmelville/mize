@@ -522,8 +522,8 @@ schedule. `mize` clamps custom schedules to the supported momentum
 range. Prefer a built-in schedule when it already expresses the intended
 experiment.
 
-Both momentum types evaluate the gradient at the current `par`. Write
-`s` for the gradient step and `mu` for the momentum coefficient.
+All three momentum types evaluate the gradient at the current `par`.
+Write `s` for the gradient step and `mu` for the momentum coefficient.
 Classical momentum adds `s` and `mu` times the previous complete
 displacement to `par`.
 
@@ -531,11 +531,18 @@ With `mom_type = "nesterov"` or `method = "NAG"`, first form
 `y = par + s`. The next `par` is the extrapolated point
 `y + mu * (y - y_old)`. On the first step, `y_old` is the starting
 point. Setting `mom_linear_weight = TRUE` replaces `s` with
-`(1 - mu) * s` in either method. Each saved `y` uses the coefficient in
-effect when it was formed.
+`(1 - mu) * s` in all three methods. Each saved `y` uses the coefficient
+in effect when it was formed.
+
+Unified momentum adds `mom_lambda * mu * (s - s_old)` to the classical
+update. The difference uses the actual step lengths chosen by the two
+line searches. Try `method = "Momentum", mom_lambda = 0.5` for half the
+Nesterov correction. Set the weight to 0 for classical momentum or 1 for
+Nesterov momentum. Keep `mom_schedule` fixed when comparing weights. For
+the NAG schedule, use `mom_schedule = "nsconvex"`.
 
 The next comparison holds the schedule, start, objective, and budget
-fixed.
+fixed at the two endpoints.
 
 ``` r
 
@@ -617,8 +624,8 @@ dbd_res <- mize(
 ```
 
 If a momentum schedule is supplied with DBD, `dbd_weight` is ignored and
-the previous complete update supplies the history for both momentum
-types. DBD’s step calculation is gradient-based, although function-based
+the previous complete update supplies the history for all three types.
+DBD’s step calculation is gradient-based, although function-based
 convergence criteria and best-result reporting may still request
 objective evaluations. Budget explicitly for the observations selected
 by the convergence controls.
@@ -637,7 +644,7 @@ any optimizer configuration that uses momentum.
 | `"gr"`    | The proposed update is not a descent direction            |
 | `"speed"` | The update vector does not grow in Euclidean norm         |
 
-For both momentum types, gradient restart compares the proposed complete
+For all three types, gradient restart compares the proposed complete
 displacement with the gradient at the starting `par`. A zero or positive
 inner product triggers a restart. The optimizer discards the proposal
 and resets the schedule. `restart_wait` defaults to 10 iterations before

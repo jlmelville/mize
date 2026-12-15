@@ -563,6 +563,10 @@ v_{t+1} = \mu_t v_t + s_t + \lambda_t\mu_t(s_t-s_{t-1})
 </span> Setting <span class="math inline">\lambda_t = 0</span> gives
 classical momentum and <span class="math inline">\lambda_t = 1</span>
 gives NAG.</p>
+<p>In <code>mize</code> you can try a fixed <span class="math inline">\lambda</span> with <code>method = "Momentum"</code>
+and <code>mom_lambda = 0.5</code>, for example. To compare the two
+endpoints, change just <code>mom_lambda</code> and keep the same
+momentum schedule.</p>
 <p>For our one-parameter quadratic, the same substitution we used above
 gives:</p>
 <p><span class="math display">

@@ -122,7 +122,8 @@ Broyden-Fletcher-Goldfarb-Shanno (BFGS), and the limited memory BFGS.</p>
 <span>  log_every <span class="op">=</span> <span class="va">check_conv_every</span>,</span>
 <span>  verbose <span class="op">=</span> <span class="cn">FALSE</span>,</span>
 <span>  store_progress <span class="op">=</span> <span class="cn">FALSE</span>,</span>
-<span>  nonmonotone_window <span class="op">=</span> <span class="fl">1</span></span>
+<span>  nonmonotone_window <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  mom_lambda <span class="op">=</span> <span class="cn">NULL</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -316,8 +317,8 @@ condition in Wolfe line search. See the 'Line Search' section for details.</p></
 
 
 <dt id="arg-mom-type">mom_type<a class="anchor" aria-label="anchor" href="#arg-mom-type"></a></dt>
-<dd><p>Momentum type, either <code>"classical"</code> or
-<code>"nesterov"</code>. See 'Details'.</p></dd>
+<dd><p>Momentum type. Choose <code>"classical"</code>, <code>"nesterov"</code> or
+<code>"unified"</code>. See the Momentum section.</p></dd>
 
 
 <dt id="arg-mom-schedule">mom_schedule<a class="anchor" aria-label="anchor" href="#arg-mom-schedule"></a></dt>
@@ -435,6 +436,12 @@ does not independently request objective or gradient calculations. See the
 objective values in the Armijo reference, including the current value.
 The default of 1 requires decrease from the current point. Larger windows
 require <code>method = "SD"</code> with backtracking, no normalization and no momentum.</p></dd>
+
+
+<dt id="arg-mom-lambda">mom_lambda<a class="anchor" aria-label="anchor" href="#arg-mom-lambda"></a></dt>
+<dd><p>Fixed unified momentum weight from 0 (classical) to 1
+(Nesterov). Supplying it selects <code>mom_type = "unified"</code> when <code>mom_type</code>
+is omitted. Explicitly selecting <code>"unified"</code> alone uses 0.5.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -732,15 +739,23 @@ previously found step size by <code>step_up</code>.</p>
     <h2 id="momentum">Momentum<a class="anchor" aria-label="anchor" href="#momentum"></a></h2>
 
 
-<p>Momentum controls apply to <code>method = "Momentum"</code> and to any other method
-given a <code>mom_schedule</code>:</p><ul><li><p><code>mom_type</code>: Momentum type, either <code>"classical"</code> or
-<code>"nesterov"</code> (case insensitive, can be abbreviated). Both calculate
-the gradient at the starting <code>par</code>. For Nesterov momentum, including
-<code>"NAG"</code>, <code>par</code> is the extrapolated point. Write <code>s</code> for the gradient
-step and <code>mu</code> for the current momentum. Form <code>y = par + s</code>, then
-update <code>par</code> to <code>y + mu * (y - y_old)</code>. Initially <code>y_old</code> is the
-starting point. With <code>mom_linear_weight = TRUE</code>, each iteration uses
-<code>(1 - mu) * s</code> in place of <code>s</code>, including when saving <code>y</code> for later.</p></li>
+<p>Use <code>method = "Momentum"</code> for steepest descent with momentum, or supply
+a <code>mom_schedule</code> to add momentum to another method that supports it.</p><ul><li><p><code>mom_type</code>: Choose <code>"classical"</code> (the default), <code>"nesterov"</code> or
+<code>"unified"</code>. Names are case insensitive and can be abbreviated.
+Write <code>s</code> for the gradient step including its step length, <code>mu</code> for
+the current momentum coefficient and <code>v_old</code> for the previous complete
+displacement. Classical momentum adds <code>s + mu * v_old</code> to <code>par</code>.
+Nesterov momentum uses the extrapolated point as <code>par</code>. It forms
+<code>y = par + s</code> and moves to <code>y + mu * (y - y_old)</code>, with <code>y_old</code>
+initially equal to the starting point.</p></li>
+<li><p><code>mom_lambda</code>: Unified momentum adds
+<code>mom_lambda * mu * (s - s_old)</code> to the classical displacement.
+Both <code>v_old</code> and <code>s_old</code> start at zero and reset on restart. With
+<code>mom_linear_weight = TRUE</code>, each gradient step uses its own
+<code>(1 - mu) * s</code> throughout. The line search selects the gradient step
+before momentum is added. To vary the correction under the NAG schedule,
+use <code>method = "Momentum"</code> and <code>mom_schedule = "nsconvex"</code>.
+<code>method = "NAG"</code> always uses the full Nesterov correction.</p></li>
 <li><p><code>mom_schedule</code>: How the momentum changes over the course of the
 optimization:</p><ul><li><p>If a finite numerical scalar is provided, a constant momentum will be
 applied throughout. Values outside <code>[0, 1]</code> are clamped to that range.</p></li>
@@ -769,7 +784,7 @@ optimization is not a descent direction.</p></li>
 longer (as measured by Euclidean 2-norm) in consecutive iterations.</p></li>
 </ul><p>The effect of the restart is to "forget" any previous momentum update vector,
 and, for those momentum schemes that change with iteration number, to
-reset the schedule. For either momentum type, <code>restart = "gr"</code> rejects
+reset the schedule. For any momentum type, <code>restart = "gr"</code> rejects
 a proposed complete update whose inner product with the starting gradient
 is zero or positive. The
 <code>restart_wait</code> parameter controls how many iterations to wait after a
@@ -779,9 +794,10 @@ cause premature convergence. These methods were developed specifically
 for the NAG method, but can be employed with any momentum type and schedule.</p>
 <p>If <code>method</code> type <code>"momentum"</code> is specified with no other values,
 the momentum scheme will default to a constant value of <code>0.9</code>.</p>
-<p>For the fixed zero-momentum forms of classical Momentum
-(<code>mom_schedule = 0</code>) and NAG's built-in schedule (<code>nest_q = 1</code>,
-<code>nest_convex_approx = FALSE</code>), status reporting follows <code>method = "SD"</code>, so
+<p>Classical Momentum (including <code>mom_lambda = 0</code>) with <code>mom_schedule = 0</code>
+and NAG's built-in schedule with <code>nest_q = 1</code> and
+<code>nest_convex_approx = FALSE</code> both reduce to steepest descent.
+In these cases, status reporting follows <code>method = "SD"</code>, so
 momentum-specific fields such as <code>mu</code> are omitted. Adaptive restart also has
 no effect. Other momentum configurations retain momentum-specific reporting
 even if their schedule evaluates to zero.</p>
@@ -1023,6 +1039,12 @@ A more lenient stopping rule for line search algorithms.
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Steepest decent with constant momentum = 0.9</span></span></span>
 <span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">mize</span><span class="op">(</span><span class="va">rb0</span>, <span class="va">rosenbrock_fg</span>, method <span class="op">=</span> <span class="st">"MOM"</span>, mom_schedule <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span></span></span>
+<span class="r-in"><span></span></span>
+<span class="r-in"><span><span class="co"># Apply half the Nesterov correction with objective restart</span></span></span>
+<span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">mize</span><span class="op">(</span></span></span>
+<span class="r-in"><span>  <span class="va">rb0</span>, <span class="va">rosenbrock_fg</span>, method <span class="op">=</span> <span class="st">"Momentum"</span>, mom_lambda <span class="op">=</span> <span class="fl">0.5</span>,</span></span>
+<span class="r-in"><span>  line_search <span class="op">=</span> <span class="st">"Hager-Zhang"</span>, restart <span class="op">=</span> <span class="st">"fn"</span>, restart_wait <span class="op">=</span> <span class="fl">1</span></span></span>
+<span class="r-in"><span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Steepest descent with constant momentum in the Nesterov style as described</span></span></span>
 <span class="r-in"><span><span class="co"># in papers by Sutskever and Bengio</span></span></span>

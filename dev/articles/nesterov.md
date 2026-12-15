@@ -447,6 +447,10 @@ choose how much of the gradient step correction to use:
 v\_{t+1} = \mu_t v_t + s_t + \lambda_t\mu_t(s_t-s\_{t-1}) Setting
 \lambda_t = 0 gives classical momentum and \lambda_t = 1 gives NAG.
 
+In `mize` you can try a fixed \lambda with `method = "Momentum"` and
+`mom_lambda = 0.5`, for example. To compare the two endpoints, change
+just `mom_lambda` and keep the same momentum schedule.
+
 For our one-parameter quadratic, the same substitution we used above
 gives:
 

@@ -55,7 +55,8 @@ make_mize(
   grad_tol = NULL,
   ginf_tol = NULL,
   step_tol = NULL,
-  nonmonotone_window = 1
+  nonmonotone_window = 1,
+  mom_lambda = NULL
 )
 ```
 
@@ -236,7 +237,9 @@ make_mize(
 
 - mom_type:
 
-  Momentum type, either `"classical"` or `"nesterov"`.
+  Momentum type. Choose `"classical"`, `"nesterov"` or `"unified"`. See
+  the Momentum section of
+  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md).
 
 - mom_schedule:
 
@@ -357,6 +360,12 @@ make_mize(
   Armijo reference, including the current value. The default of 1
   requires decrease from the current point. Larger windows require
   `method = "SD"` with backtracking, no normalization and no momentum.
+
+- mom_lambda:
+
+  Fixed unified momentum weight from 0 (classical) to 1 (Nesterov).
+  Supplying it selects `mom_type = "unified"` when `mom_type` is
+  omitted. Explicitly selecting `"unified"` alone uses 0.5.
 
 ## Details
 
