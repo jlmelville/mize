@@ -1,5 +1,9 @@
 # mize (development version)
 
+* After a momentum restart, quadratic line search initialization now reuses
+  `step0`. This avoids starting the next search at machine precision after
+  rolling back a step.
+
 * L-BFGS uses a cheaper curvature check for well-scaled steps, including
   when used as a preconditioner for CG or truncated Newton.
 

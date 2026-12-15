@@ -526,7 +526,8 @@ These arguments can be abbreviated.
 \item \code{step_next_init} selects the first trial length for later searches.
 \itemize{
 \item \code{"slope ratio"}: Slope ratio method.
-\item \code{"quadratic"}: Quadratic interpolation method.
+\item \code{"quadratic"}: Quadratic interpolation. The first search after a
+momentum restart reuses the \code{step0} rule.
 \item \code{"hz"}: The QuadStep method of Hager and Zhang (2006) for
 the CG_DESCENT software.
 \item A positive number such as \code{1} starts each search at that length.

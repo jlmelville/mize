@@ -191,7 +191,8 @@
 #'    These arguments can be abbreviated.
 #' * `step_next_init` selects the first trial length for later searches.
 #'   * `"slope ratio"`: Slope ratio method.
-#'   * `"quadratic"`: Quadratic interpolation method.
+#'   * `"quadratic"`: Quadratic interpolation. The first search after a
+#'     momentum restart reuses the `step0` rule.
 #'   * `"hz"`: The QuadStep method of Hager and Zhang (2006) for
 #'      the CG_DESCENT software.
 #'   * A positive number such as `1` starts each search at that length.

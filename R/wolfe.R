@@ -393,6 +393,11 @@ calculate_search <- function(opt, stage, sub_stage, par, fg, iter) {
     calc_gradient_default = TRUE
   )
   budget <- search_allowance(opt, search$limits)
+  # A rollback leaves the same objective at both ends of the quadratic
+  # estimate. Use the first-step rule until we have a new pair of points.
+  if (search$initializer == "quadratic" && is_restart_iter(opt, iter - 1)) {
+    search$previous_value <- NULL
+  }
   start <- propose_search_start(search, origin, evaluate, budget)
   if (!is.null(search$bb_rule)) {
     search$used_pair <- start$used_pair

@@ -50,6 +50,36 @@ test_that("speed adaptive restart rolls back and resets momentum state", {
   expect_equal(fourth$opt$cache$update_old, -0.108)
 })
 
+test_that("quadratic initialization reuses step0 after a momentum rollback", {
+  fg <- list(
+    fn = function(x) x[1]^2 + 2 * x[2]^2,
+    gr = function(x) c(2 * x[1], 4 * x[2])
+  )
+  par <- c(1, 1)
+  opt <- make_mize(
+    method = "Momentum",
+    mom_schedule = 0.9,
+    restart = "fn",
+    line_search = "More-Thuente",
+    step0 = 0.25,
+    step_next_init = "quadratic",
+    par = par,
+    fg = fg
+  )
+
+  first <- mize_step(opt, par, fg)
+  second <- mize_step(first$opt, first$par, fg)
+  expect_equal(first$par, c(0.5, 0))
+  # The first move reduced the objective from 3 to 0.25 with next slope -1.
+  expect_equal(second$opt$last_step$alpha_init, 5.5)
+  expect_identical(second$opt$last_step$state, "restarted")
+  expect_equal(second$par, first$par)
+
+  third <- mize_step(second$opt, second$par, fg)
+  expect_identical(third$opt$last_step$alpha_init, 0.25)
+  expect_equal(third$par, c(0, 0))
+})
+
 test_that("function restart safely rejects a non-finite candidate objective", {
   function_calls <- 0L
   fg <- list(
