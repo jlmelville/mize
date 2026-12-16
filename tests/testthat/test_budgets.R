@@ -1721,9 +1721,43 @@ test_that("stateful summaries honor zero and exact callback budgets", {
       expect_identical(witness$counts()[[actual]], expected)
       expect_equal(summary$nf, witness$counts()[["fn"]])
       expect_equal(summary$ng, witness$counts()[["gr"]])
+      if (case$calc_gr && limit == 1) {
+        expect_equal(summary[["g"]], 2)
+      } else {
+        expect_false("g" %in% names(summary))
+      }
       expect_equal(checked$terminate$what, case$budget)
     }
   }
+})
+
+test_that("requesting the gradient shares one evaluation with the next step", {
+  witness <- make_budget_witness()
+  x <- c(2, -1)
+  opt <- make_mize(
+    "SD",
+    par = x,
+    fg = witness$fg,
+    line_search = "constant",
+    step0 = 0.25,
+    grad_tol = 1e-6
+  )
+
+  initial <- mize_step_summary(opt, x, witness$fg, calc_gr = TRUE)
+  expect_equal(initial[["g"]], 2 * x)
+  expect_equal(initial$ng, 1)
+  saved <- unserialize(serialize(initial$opt, NULL))
+  for (request in list(NULL, FALSE)) {
+    compact <- mize_step_summary(saved, x, witness$fg, calc_gr = request)
+    expect_false("g" %in% names(compact))
+    expect_equal(compact$g2n, sqrt(20))
+  }
+  cached <- mize_step_summary(saved, x, witness$fg, calc_gr = TRUE)
+  expect_equal(cached[["g"]], 2 * x)
+  step <- mize_step(cached$opt, x, witness$fg)
+  expect_equal(step$par, x / 2)
+  expect_equal(step$ng, 1)
+  expect_identical(witness$counts(), c(fn = 0, gr = 1))
 })
 
 test_that("cached summary values consume no remaining budget", {

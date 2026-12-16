@@ -24,9 +24,10 @@ a line search that selected no step.}
 not already cached in \code{opt}, even if it would not be needed for
 convergence checking.}
 
-\item{calc_gr}{(Optional). If \code{TRUE}, force calculation of gradient if
-not already cached in \code{opt}, even if it would not be needed for
-convergence checking.}
+\item{calc_gr}{(Optional). Set to \code{TRUE} to return the gradient and both
+norms, evaluating the gradient if needed. The default \code{NULL} lets the
+gradient tolerances determine whether to evaluate it. \code{FALSE} prevents
+a new gradient evaluation.}
 }
 \value{
 A list containing the available items below. Items whose owning
@@ -36,6 +37,7 @@ method or calculation did not supply a value are omitted.
 counts).
 \item \code{iter}: Iteration number.
 \item \code{f}: Function value at \code{par}.
+\item \code{g}: Gradient vector at \code{par}, only when \code{calc_gr = TRUE}.
 \item \code{g2n}: 2-norm of the gradient at \code{par}.
 \item \code{ginfn}: Infinity-norm of the gradient at \code{par}.
 \item \code{nf}: Number of function evaluations so far.
@@ -66,20 +68,15 @@ Produces a result summary for an optimization iteration. Information such as
 function value, gradient norm and step size may be returned.
 }
 \details{
-By default, convergence tolerance parameters will be used to determine what
-function and gradient data is returned. The function value will be returned if
-it was already calculated and cached in the optimization iteration. Otherwise,
-it will be calculated only if a non-null absolute or relative tolerance value
-was asked for. A gradient norm will be returned only if a non-null gradient
-tolerance was specified, even if the gradient is available.
+By default, the summary returns the cached function value, or calculates
+it if an absolute or relative tolerance requires it. Gradient tolerances
+request the corresponding norms. Set \code{calc_gr = TRUE} to get the gradient
+vector and both norms, for example to record the gradient before the first
+call to \code{\link[=mize_step]{mize_step()}}.
 
-If a function value is required by a tolerance but is not cached for the
-relevant value of \code{par}, it will be calculated here. The calculation
-contributes to the total function count and is cached for potential use in
-the next iteration. The same rule applies when a gradient tolerance requires
-a gradient calculation. Function and gradient calculation can also be forced
-here by setting the \code{calc_fn} and \code{calc_gr} parameters, respectively, to
-\code{TRUE}.
+The summary reuses observations cached at \code{par}. New evaluations count
+towards the optimizer's totals. Keep the returned \code{opt} so the next step
+can reuse the observations when applicable.
 
 Requested objective and gradient calculations honor the optimizer's hard
 callback budgets. If a request would exceed a budget, the corresponding

@@ -3,20 +3,15 @@
 #' Produces a result summary for an optimization iteration. Information such as
 #' function value, gradient norm and step size may be returned.
 #'
-#' By default, convergence tolerance parameters will be used to determine what
-#' function and gradient data is returned. The function value will be returned if
-#' it was already calculated and cached in the optimization iteration. Otherwise,
-#' it will be calculated only if a non-null absolute or relative tolerance value
-#' was asked for. A gradient norm will be returned only if a non-null gradient
-#' tolerance was specified, even if the gradient is available.
+#' By default, the summary returns the cached function value, or calculates
+#' it if an absolute or relative tolerance requires it. Gradient tolerances
+#' request the corresponding norms. Set `calc_gr = TRUE` to get the gradient
+#' vector and both norms, for example to record the gradient before the first
+#' call to [mize_step()].
 #'
-#' If a function value is required by a tolerance but is not cached for the
-#' relevant value of `par`, it will be calculated here. The calculation
-#' contributes to the total function count and is cached for potential use in
-#' the next iteration. The same rule applies when a gradient tolerance requires
-#' a gradient calculation. Function and gradient calculation can also be forced
-#' here by setting the `calc_fn` and `calc_gr` parameters, respectively, to
-#' `TRUE`.
+#' The summary reuses observations cached at `par`. New evaluations count
+#' towards the optimizer's totals. Keep the returned `opt` so the next step
+#' can reuse the observations when applicable.
 #'
 #' Requested objective and gradient calculations honor the optimizer's hard
 #' callback budgets. If a request would exceed a budget, the corresponding
@@ -38,9 +33,10 @@
 #' @param calc_fn (Optional). If `TRUE`, force calculation of function if
 #'  not already cached in `opt`, even if it would not be needed for
 #'  convergence checking.
-#' @param calc_gr (Optional). If `TRUE`, force calculation of gradient if
-#'  not already cached in `opt`, even if it would not be needed for
-#'  convergence checking.
+#' @param calc_gr (Optional). Set to `TRUE` to return the gradient and both
+#'   norms, evaluating the gradient if needed. The default `NULL` lets the
+#'   gradient tolerances determine whether to evaluate it. `FALSE` prevents
+#'   a new gradient evaluation.
 #' @return A list containing the available items below. Items whose owning
 #' method or calculation did not supply a value are omitted.
 #'
@@ -48,6 +44,7 @@
 #'  counts).
 #' * `iter`: Iteration number.
 #' * `f`: Function value at `par`.
+#' * `g`: Gradient vector at `par`, only when `calc_gr = TRUE`.
 #' * `g2n`: 2-norm of the gradient at `par`.
 #' * `ginfn`: Infinity-norm of the gradient at `par`.
 #' * `nf`: Number of function evaluations so far.
@@ -146,13 +143,12 @@ mize_step_summary <- function(
   if (is_finite_numeric(opt$convergence$ginf_tol)) {
     gr_norms <- c(gr_norms, Inf)
   }
-  if (isTRUE(calc_gr)) {
-    gr_norms <- unique(c(gr_norms, 2, Inf))
+  return_gr <- isTRUE(calc_gr)
+  if (return_gr) {
+    gr_norms <- c(2, Inf)
   }
   if (is.null(calc_gr)) {
     calc_gr <- length(gr_norms) > 0
-  } else {
-    calc_gr <- isTRUE(calc_gr)
   }
 
   f <- NULL
@@ -214,6 +210,9 @@ mize_step_summary <- function(
     facts$mu <- 0
   }
   res <- c(res, facts)
+  if (return_gr) {
+    res$g <- g
+  }
   Filter(Negate(is.null), res)
 }
 

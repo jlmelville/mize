@@ -38,11 +38,11 @@ fg <- list(
   gr = function(x) c(x[1], 4 * x[2])
 )
 x <- c(2, 1)
-g0 <- c(2, 4) # Known gradient at x
 opt <- make_mize("SD", par = x, fg = fg)
-first <- mize_step(opt, x, fg)
+start <- mize_step_summary(opt, x, fg, calc_gr = TRUE)
+first <- mize_step(start$opt, x, fg)
 S <- cbind(first$par - x)
-Y <- cbind(first$g - g0)
+Y <- cbind(first$g - start$g)
 H <- lbfgs_operator(S, Y)
 H(Y[, 1]) # The newest gradient change maps to the corresponding step.
 second <- mize_step(first$opt, first$par, fg, direction = -H(first$g))

@@ -665,7 +665,7 @@ test_that("stale current caches do not corrupt best-result tracking", {
   }
 })
 
-test_that("mize_step_summary can force gradient norm calculation", {
+test_that("mize_step_summary can request the new gradient and both norms", {
   quadratic_fg <- list(
     fn = function(x) {
       sum(x^2)
@@ -699,6 +699,7 @@ test_that("mize_step_summary can force gradient norm calculation", {
     calc_gr = TRUE
   )
   grad <- quadratic_fg$gr(step$par)
+  expect_equal(forced_summary[["g"]], grad)
   expect_equal(forced_summary$g2n, norm2(grad))
   expect_equal(forced_summary$ginfn, norm_inf(grad))
   expect_equal(forced_summary$ng, step$ng + 1)
