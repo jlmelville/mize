@@ -162,7 +162,10 @@ conclusion the run must support.
 
 ## Gradient tolerances
 
-`grad_tol` tests the Euclidean (2-)norm of the current gradient.
+`grad_tol` tests the Euclidean (2-)norm of the current gradient. If you
+need the *returned* point to meet this tolerance, check its `g2n` too.
+We’ll see [how rotating the axes can change which point you
+get](#rotating-the-axes).
 
 ``` r
 
@@ -471,6 +474,181 @@ budget can also prevent a final observation. In that case, an objective
 result field can be absent, and `last_f` can be `NA` when `last_par`
 differs from `par`. Check that the required field is present and
 non-missing before using it programmatically.
+
+### Why did we get the starting point back?
+
+Suppose we take one steepest descent step and manage to find the *exact*
+minimum along the search direction. Surely we can at least expect to get
+that point back?
+
+``` r
+
+x0 <- c(1, 0.001)
+quad <- list(
+  fn = function(x) {
+    (x[1]^2 + 100 * x[2]^2) / 2
+  },
+  gr = function(x) {
+    c(x[1], 100 * x[2])
+  }
+)
+```
+
+The gradient at `x0` is `c(1, 0.1)`. If we take a step of size *t* along
+the negative gradient, the objective becomes
+
+½ \[(1 − *t*)² + 100(0.001 − 0.1*t*)²\].
+
+Differentiating with respect to *t* gives 2*t* − 1.01, so we can do the
+line search a favor and suggest `step0 = 0.505`. Let’s allow four
+evaluations in total and see what happens when we switch on objective
+tracking.
+
+``` r
+
+one_step <- function(tol) {
+  mize(
+    x0,
+    quad,
+    method = "SD",
+    step0 = 0.505,
+    max_iter = 1,
+    max_fg = 4,
+    abs_tol = tol,
+    rel_tol = NULL,
+    step_tol = NULL,
+    ginf_tol = 1e-6
+  )
+}
+
+by_gradient <- one_step(NULL)
+by_objective <- one_step(0)
+last <- by_gradient$last_par
+identical(last, by_objective$last_par)
+#> [1] TRUE
+
+rbind(
+  Gradient = by_gradient$par,
+  Objective = by_objective$par,
+  Last = last
+)
+#>            [,1]    [,2]
+#> Gradient  1.000  0.0010
+#> Objective 0.495 -0.0495
+#> Last      0.495 -0.0495
+```
+
+Both runs got to the same place. Why did the first one give us `x0`
+back? Each run used two function and two gradient evaluations. With no
+budget left to evaluate the objective at the restored point,
+`by_gradient` has no `f` component. Let’s compare the two points
+ourselves.
+
+``` r
+
+values <- function(x) {
+  ginfn <- max(abs(quad$gr(x)))
+  c(f = quad$fn(x), ginfn = ginfn)
+}
+rbind(
+  Start = values(x0),
+  End = values(last)
+)
+#>              f ginfn
+#> Start 0.500050  1.00
+#> End   0.245025  4.95
+```
+
+We’ve more than halved the objective, but the largest absolute component
+of the gradient has gone from 1 to 4.95. An exact line search makes the
+new gradient perpendicular to the search direction. It can still be
+quite large in another direction.
+
+With only the gradient tolerance enabled, `mize` saw the gradient first
+and stuck with it for the comparison (`by_gradient$best_criterion` is
+`"gr"`). To keep the gradient as our only stopping tolerance but return
+the lowest observed objective, we changed `abs_tol` from `NULL` to zero.
+This requests the objective at each check, but the absolute change can
+never be strictly less than zero. Those evaluations still count towards
+your budget.
+
+### Can we change the answer by rotating the axes?
+
+In the last example we asked `mize` to check the largest absolute
+component of the gradient. What if we switch to `grad_tol`? Now we’re
+checking the length of the gradient, which stays the same when we rotate
+the axes.
+
+Let’s try a different quadratic, (3*x*₁² + *x*₂²) / 2, starting at
+`c(1, 3)`. The gradient is `c(3, 3)`. A steepest descent step of size
+0.75 takes us to `c(-1.25, 0.75)`, where the gradient is
+`c(-3.75, 0.75)`. Its length has fallen from 4.24 to 3.82, just enough
+to satisfy `grad_tol = 4`.
+
+We’ll do this twice, first with the original axes and then with the axes
+rotated by 45 degrees. The columns of `Q` are the new axes. We use
+`crossprod(Q, x)` to express a point in the new coordinates and
+`Q %*% y` to get back to the original ones.
+
+``` r
+
+solve_in <- function(Q) {
+  H <- crossprod(Q, diag(c(3, 1)) %*% Q)
+  fg <- list(
+    fn = function(y) {
+      sum(y * (H %*% y)) / 2
+    },
+    gr = function(y) drop(H %*% y)
+  )
+  mize(
+    drop(crossprod(Q, c(1, 3))),
+    fg,
+    method = "SD",
+    line_search = "constant",
+    step0 = 0.75,
+    abs_tol = NULL,
+    rel_tol = NULL,
+    step_tol = NULL,
+    grad_tol = 4
+  )
+}
+
+Q <- matrix(c(1, 1, -1, 1), 2) / sqrt(2)
+original <- solve_in(diag(2))
+rotated <- solve_in(Q)
+back <- drop(Q %*% rotated$last_par)
+all.equal(original$last_par, back)
+#> [1] TRUE
+
+gradient_lengths <- function(res) {
+  c(
+    Stopped = res$terminate$val,
+    Returned = res$g2n
+  )
+}
+rbind(
+  Original = gradient_lengths(original),
+  Rotated = gradient_lengths(rotated)
+)
+#>           Stopped Returned
+#> Original 3.824265 4.242641
+#> Rotated  3.824265 3.824265
+```
+
+Both runs stopped at the same point. But the first one returned the
+starting point again! When `best_criterion` is `"gr"`, `mize` ranks the
+points by the **largest absolute component** of the gradient, even when
+we use its **length** to decide when to stop.
+
+In the original coordinates the largest absolute component grew from 3
+to 3.75. After rotation the entire starting gradient lies along the
+first axis. Its largest absolute component is now 4.24. No component of
+the new gradient can be that large because the whole vector is only 3.82
+long. So this time the step wins.
+
+If `terminate$what` is `"grad_tol"`, `last_par` gives you the point that
+passed the test. Its gradient length is `terminate$val`. If you’re going
+to use `par`, check `g2n` against your tolerance.
 
 ## See also
 
