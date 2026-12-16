@@ -4,7 +4,7 @@
 \alias{mize_step}
 \title{One Step of Optimization}
 \usage{
-mize_step(opt, par, fg)
+mize_step(opt, par, fg, direction = NULL)
 }
 \arguments{
 \item{opt}{Optimizer, created by \code{\link[=make_mize]{make_mize()}}.}
@@ -15,6 +15,10 @@ next call.}
 
 \item{fg}{Function and gradient list. See the documentation of
 \code{\link[=mize]{mize()}}.}
+
+\item{direction}{Optional finite numeric vector the same length as \code{par}.
+Supply a descent direction for this step only. The default \code{NULL} lets
+the optimizer choose the direction.}
 }
 \value{
 Result of the current optimization step, a list with components:
@@ -83,6 +87,23 @@ reduced the value returned from the function being optimized.
 Details of the \code{fg} list can be found in the 'Details' section of
 \code{\link[=mize]{mize()}}.
 }
+\section{Supplying a direction}{
+
+Use unpreconditioned CG or unnormalized SD with a Wolfe line search
+(\code{"HZ"}, \code{"More-Thuente"}, \code{"Rasmussen"} or \code{"Schmidt"}) and no momentum
+or restart rule. The search tries points of the form
+\code{par + alpha * direction}. It keeps its usual initial step estimates,
+callback budgets and diagnostics. An ordinary CG step after this call
+uses the supplied vector as its previous direction.
+
+Unsupported configurations and malformed vectors raise an error before
+any callbacks. The slope at \code{par} must be finite and strictly negative.
+Otherwise the optimizer stops before the search with
+\code{opt$terminate$what = "invalid_direction"} and the slope in
+\code{opt$terminate$val}. The result keeps \code{par} and counts any gradient
+evaluation needed to check the slope.
+}
+
 \examples{
 rosenbrock_fg <- list(
   fn = function(x) {
@@ -118,6 +139,14 @@ while (!opt$is_terminated) {
   }
   opt <- check_mize_convergence(step_info)
 }
+
+# Search along the first coordinate, then let CG choose the next direction.
+fg <- list(fn = function(x) sum(x^2) / 2, gr = function(x) x)
+x <- c(2, 1)
+cg <- make_mize("CG", cg_update = "FR", step0 = 0.5, par = x, fg = fg)
+first <- mize_step(cg, x, fg, direction = c(-4, 0))
+second <- mize_step(first$opt, first$par, fg)
+second$par
 }
 \seealso{
 \code{\link[=make_mize]{make_mize()}} to create a value to pass to \code{opt},

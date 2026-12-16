@@ -39,12 +39,30 @@
 #' Details of the `fg` list can be found in the 'Details' section of
 #' [mize()].
 #'
+#' @section Supplying a direction:
+#' Use unpreconditioned CG or unnormalized SD with a Wolfe line search
+#' (`"HZ"`, `"More-Thuente"`, `"Rasmussen"` or `"Schmidt"`) and no momentum
+#' or restart rule. The search tries points of the form
+#' `par + alpha * direction`. It keeps its usual initial step estimates,
+#' callback budgets and diagnostics. An ordinary CG step after this call
+#' uses the supplied vector as its previous direction.
+#'
+#' Unsupported configurations and malformed vectors raise an error before
+#' any callbacks. The slope at `par` must be finite and strictly negative.
+#' Otherwise the optimizer stops before the search with
+#' `opt$terminate$what = "invalid_direction"` and the slope in
+#' `opt$terminate$val`. The result keeps `par` and counts any gradient
+#' evaluation needed to check the slope.
+#'
 #' @param opt Optimizer, created by [make_mize()].
 #' @param par Current parameter vector with the dimension supplied to
 #'   [mize_init()]. Use the returned `par` with its matching `opt` on the
 #'   next call.
 #' @param fg Function and gradient list. See the documentation of
 #'  [mize()].
+#' @param direction Optional finite numeric vector the same length as `par`.
+#'   Supply a descent direction for this step only. The default `NULL` lets
+#'   the optimizer choose the direction.
 #' @return Result of the current optimization step, a list with components:
 #'
 #' * `opt`: Updated version of the optimizer passed to the `opt`
@@ -108,8 +126,16 @@
 #'   }
 #'   opt <- check_mize_convergence(step_info)
 #' }
+#'
+#' # Search along the first coordinate, then let CG choose the next direction.
+#' fg <- list(fn = function(x) sum(x^2) / 2, gr = function(x) x)
+#' x <- c(2, 1)
+#' cg <- make_mize("CG", cg_update = "FR", step0 = 0.5, par = x, fg = fg)
+#' first <- mize_step(cg, x, fg, direction = c(-4, 0))
+#' second <- mize_step(first$opt, first$par, fg)
+#' second$par
 #' @export
-mize_step <- function(opt, par, fg) {
+mize_step <- function(opt, par, fg, direction = NULL) {
   check_optimizer_state(opt, par, "mize_step")
   if (!opt$is_terminated) {
     opt <- terminate_on_budget(opt)
@@ -118,7 +144,28 @@ mize_step <- function(opt, par, fg) {
     return(step_result(opt, par))
   }
 
-  trial <- propose_step(opt, par, fg)
+  if (!is.null(direction)) {
+    if (!isTRUE(opt$allow_direction)) {
+      stop(
+        "direction requires unpreconditioned CG or unnormalized SD ",
+        "with a Wolfe search and no momentum or restart",
+        call. = FALSE
+      )
+    }
+    if (
+      !is.numeric(direction) ||
+        !is.null(dim(direction)) ||
+        length(direction) != length(par) ||
+        any(!is.finite(direction))
+    ) {
+      stop(
+        "direction must be a finite numeric vector matching par",
+        call. = FALSE
+      )
+    }
+    direction <- as.double(direction)
+  }
+  trial <- propose_step(opt, par, fg, direction)
   if (!identical(trial$state, "stopped")) {
     trial <- decide_step(trial, fg)
   }

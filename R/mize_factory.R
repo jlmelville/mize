@@ -562,6 +562,7 @@ make_mize <- function(
     norm_direction,
     mom_schedule
   )
+  wolfe_searches <- c("mt", "rasmussen", "schmidt", "hz")
   if (line_search == "adgd") {
     mize_validate_positive_numeric(step0, "step0")
     step_type <- adaptive_gradient_step(step0)
@@ -630,7 +631,6 @@ make_mize <- function(
       c2 <- if (newton_like) 0.9 else 0.1
     }
 
-    wolfe_searches <- c("mt", "rasmussen", "schmidt", "hz")
     gradient_searches <- c(wolfe_searches, "backtracking")
 
     if (line_search %in% gradient_searches) {
@@ -942,6 +942,13 @@ make_mize <- function(
   }
 
   opt$convergence <- convergence
+  # Only skip direction calculations that maintain no history of their own.
+  # Plain CG records the direction in finish(), after the search.
+  opt$allow_direction <- is_single_stage(opt) &&
+    is.null(opt$restart_rule) &&
+    line_search %in% wolfe_searches &&
+    ((method == "cg" && preconditioner$type == "none") ||
+      (method == "sd" && !norm_direction))
 
   # Initialize for specific dataset if par and fg are provided
   if (!is.null(par) && !is.null(fg)) {

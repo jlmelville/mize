@@ -1120,8 +1120,8 @@ test_that("nesterov momentum with bold driver and adaptive fn", {
 record_stage_values <- function(env = parent.frame()) {
   propose <- propose_stage
   local_mocked_bindings(
-    propose_stage = function(opt, name, par, fg) {
-      result <- propose(opt, name, par, fg)
+    propose_stage = function(opt, name, par, fg, ...) {
+      result <- propose(opt, name, par, fg, ...)
       obs <- observe_point(result$opt, result$par, fg, "fn")
       opt <- obs$opt
       opt$all_fs <- c(opt$all_fs, obs$value)

@@ -1,5 +1,9 @@
 # mize (development version)
 
+* `mize_step()` accepts a search direction for one step of unpreconditioned
+  CG or unnormalized SD with a Wolfe line search and no momentum or restart.
+  CG uses the supplied direction in its next update.
+
 * `mize()` and `make_mize()` now support unified momentum. Set
   `mom_lambda` to a fixed weight between 0 (classical momentum) and
   1 (Nesterov). Choosing `mom_type = "unified"` alone uses 0.5.

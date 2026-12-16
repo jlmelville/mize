@@ -252,12 +252,25 @@ step_diagnostics <- function(size) {
 
 # A stage proposes one contribution. Only eager compositions pass an
 # intermediate point to the next stage (e.g. a momentum-first search).
-propose_stage <- function(opt, name, par, fg) {
+propose_stage <- function(opt, name, par, fg, direction = NULL) {
   if (name == "gradient_descent") {
     opt <- prepare_gradient(opt, par, fg)
   }
-  if (!opt$is_terminated) {
+  if (opt$is_terminated) {
+    return(list(opt = opt, par = par))
+  }
+  if (is.null(direction)) {
     opt <- calculate_component(opt, name, "direction", par, fg)
+  } else {
+    slope <- dot(get_gr_curr(opt, opt$iter), direction)
+    if (!is.finite(slope) || slope >= 0) {
+      opt <- set_mize_termination(
+        opt,
+        list(what = "invalid_direction", val = slope)
+      )
+    } else {
+      opt$stages[[name]]$direction$value <- direction
+    }
   }
   if (!opt$is_terminated) {
     opt <- calculate_component(opt, name, "step_size", par, fg)
@@ -282,7 +295,7 @@ propose_stage <- function(opt, name, par, fg) {
 
 # The standard proposal combines direction and step size, then any momentum
 # and correction stages. Keep the sum distinct from the gradient sub-step.
-propose_step <- function(opt, par, fg) {
+propose_step <- function(opt, par, fg, direction = NULL) {
   opt$iter <- opt$iter + 1
   opt$last_step <- list()
   par0 <- par
@@ -297,7 +310,7 @@ propose_step <- function(opt, par, fg) {
     if (opt$is_terminated) {
       break
     }
-    result <- propose_stage(opt, name, par, fg)
+    result <- propose_stage(opt, name, par, fg, direction)
     opt <- result$opt
     if (opt$is_terminated) {
       break

@@ -182,6 +182,10 @@ mize_termination_summary <- function(terminate) {
     status <- "budget_exhausted"
     converged <- FALSE
     message <- paste0("Budget exhausted: ", what, " reached.")
+  } else if (what == "invalid_direction") {
+    status <- "failed"
+    converged <- FALSE
+    message <- "Failed: supplied direction needs a finite negative slope."
   } else if (what == "line_search_failed") {
     status <- "failed"
     converged <- FALSE

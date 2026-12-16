@@ -232,6 +232,34 @@ budget_test_args <- function(fg, ...) {
   )
 }
 
+test_that("a bad supplied slope keeps the gradient charge and skips the search", {
+  x <- c(2, 1)
+  for (d in list(x, c(-1, 2), c(-1e308, 0))) {
+    w <- make_budget_witness()
+    opt <- make_mize("CG", par = x, fg = w$fg)
+    s <- mize_step(opt, x, w$fg, direction = d)
+    expect_identical(s$par, x)
+    expect_identical(s$opt$status, "failed")
+    expect_identical(s$opt$terminate$what, "invalid_direction")
+    expect_equal(s$opt$terminate$val, sum(2 * x * d))
+    expect_equal(c(s$nf, s$ng), c(0, 1))
+    expect_equal(w$counts(), c(fn = 0, gr = 1))
+  }
+})
+
+test_that("supplied directions respect budgets and stopped runs", {
+  x <- c(2, 1)
+  w <- make_budget_witness()
+  opt <- make_mize("SD", max_fg = 1, par = x, fg = w$fg)
+  s <- mize_step(opt, x, w$fg, direction = -x)
+  expect_identical(s$par, x)
+  expect_identical(s$opt$terminate$what, "max_fg")
+  expect_equal(c(s$nf, s$ng), c(0, 1))
+  again <- mize_step(s$opt, s$par, w$fg, direction = -x)
+  expect_identical(again$opt, s$opt)
+  expect_equal(w$counts(), c(fn = 0, gr = 1))
+})
+
 test_that("public zero budgets invoke no callbacks and return no objective", {
   budgets <- c("max_fn", "max_gr", "max_fg")
 
