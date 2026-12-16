@@ -5,7 +5,7 @@ Performs one iteration of optimization using a specified optimizer.
 ## Usage
 
 ``` r
-mize_step(opt, par, fg)
+mize_step(opt, par, fg, direction = NULL)
 ```
 
 ## Arguments
@@ -25,6 +25,12 @@ mize_step(opt, par, fg)
 
   Function and gradient list. See the documentation of
   [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md).
+
+- direction:
+
+  Optional finite numeric vector the same length as `par`. Supply a
+  descent direction for this step only. The default `NULL` lets the
+  optimizer choose the direction.
 
 ## Value
 
@@ -113,6 +119,22 @@ the function being optimized.
 Details of the `fg` list can be found in the 'Details' section of
 [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md).
 
+## Supplying a direction
+
+Use unpreconditioned CG or unnormalized SD with a Wolfe line search
+(`"HZ"`, `"More-Thuente"`, `"Rasmussen"` or `"Schmidt"`) and no momentum
+or restart rule. The search tries points of the form
+`par + alpha * direction`. It keeps its usual initial step estimates,
+callback budgets and diagnostics. An ordinary CG step after this call
+uses the supplied vector as its previous direction.
+
+Unsupported configurations and malformed vectors raise an error before
+any callbacks. The slope at `par` must be finite and strictly negative.
+Otherwise the optimizer stops before the search with
+`opt$terminate$what = "invalid_direction"` and the slope in
+`opt$terminate$val`. The result keeps `par` and counts any gradient
+evaluation needed to check the slope.
+
 ## See also
 
 [`make_mize()`](https://jlmelville.github.io/mize/dev/reference/make_mize.md)
@@ -160,4 +182,13 @@ while (!opt$is_terminated) {
   }
   opt <- check_mize_convergence(step_info)
 }
+
+# Search along the first coordinate, then let CG choose the next direction.
+fg <- list(fn = function(x) sum(x^2) / 2, gr = function(x) x)
+x <- c(2, 1)
+cg <- make_mize("CG", cg_update = "FR", step0 = 0.5, par = x, fg = fg)
+first <- mize_step(cg, x, fg, direction = c(-4, 0))
+second <- mize_step(first$opt, first$par, fg)
+second$par
+#> [1] -0.4878049  0.3902439
 ```

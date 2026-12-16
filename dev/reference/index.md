@@ -17,6 +17,8 @@
   : Mize Step Summary
 - [`check_mize_convergence()`](https://jlmelville.github.io/mize/dev/reference/check_mize_convergence.md)
   : Check Optimization Convergence
+- [`lbfgs_operator()`](https://jlmelville.github.io/mize/dev/reference/lbfgs_operator.md)
+  : Apply an L-BFGS Inverse Hessian Approximation
 
 ## Diagnostics
 

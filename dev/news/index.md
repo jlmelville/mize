@@ -2,6 +2,15 @@
 
 ## mize (development version)
 
+- [`mize_step()`](https://jlmelville.github.io/mize/dev/reference/mize_step.md)
+  accepts a search direction for one step of unpreconditioned CG or
+  unnormalized SD with a Wolfe line search and no momentum or restart.
+  CG uses the supplied direction in its next update.
+
+- `lbfgs_operator(S, Y)` builds a function that applies the scaled
+  L-BFGS inverse Hessian approximation from your own steps and gradient
+  changes.
+
 - [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
   and
   [`make_mize()`](https://jlmelville.github.io/mize/dev/reference/make_mize.md)
