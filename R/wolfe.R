@@ -1,10 +1,10 @@
 # Functions for line searches
 
 # p62 of Nocedal & Wright defines a "loose" line search as c1 = 1.e-4, c2 = 0.9
-# But note that CG and SD methods are not considered suitable for loose line
-# search because of the search directions are not well-scaled. c2 = 0.1 is
-# suggested for CG on p34. With the Strong Wolfe conditions, reducing c2 makes
-# the line search stricter (i.e. forces it closer to a minimum).
+# CG and SD can have poorly scaled directions. The suggested c2 for CG is
+# 0.1 (p34). Under strong Wolfe, reducing c2 tightens the bound on the
+# absolute directional derivative. Even a local maximum along the line
+# has zero slope and can satisfy sufficient decrease.
 
 # More-Thuente ------------------------------------------------------------
 more_thuente_ls <- function(

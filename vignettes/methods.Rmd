@@ -8,6 +8,13 @@ vignette: >
   %\VignetteEncoding{UTF-8}
 ---
 
+<style>
+@media (max-width: 760px) {
+  body > .section img { max-width: 95%; height: auto; }
+  body > .section table { display: block; overflow-x: auto; }
+}
+</style>
+
 ```{r setup, include = FALSE, echo = FALSE, message = FALSE}
 knitr::opts_chunk$set(echo = TRUE, collapse = TRUE, comment = "#>")
 library(mize)
@@ -324,6 +331,162 @@ the approximate Armijo condition by default. `strong_curvature` and
 `approx_armijo` can override those choices. Such an override changes the
 conditions whose theory applies, so make it an explicit part of the
 experiment.
+
+### Can a line search accept a local maximum?
+
+If we make `c2` small enough, shouldn't we end up very close to a minimum
+along the search direction? There's the slight problem that the slope at
+a maximum is also zero. But surely the sufficient decrease condition will
+save us?
+
+Let's take two L-BFGS steps on the Wood function, starting at
+`c(-3, -1, -3, -1)`. We'll use the Hager-Zhang search but ask for strong
+curvature with `c2 = 0.1` and the usual Armijo condition.
+
+<details>
+<summary>Wood function and how to reproduce the second search</summary>
+
+```{r wood-search}
+library(mize)
+
+wood <- list(
+  fn = function(x) {
+    a <- x[2] - x[1]^2
+    b <- x[4] - x[3]^2
+    valleys <- 100 * a^2 + (1 - x[1])^2 + 90 * b^2 + (1 - x[3])^2
+    valleys + 10 * (x[2] + x[4] - 2)^2 + (x[2] - x[4])^2 / 10
+  },
+  gr = function(x) {
+    a <- x[2] - x[1]^2
+    b <- x[4] - x[3]^2
+    s <- 20 * (x[2] + x[4] - 2)
+    d <- (x[2] - x[4]) / 5
+    c(
+      2 * (x[1] - 1) - 400 * x[1] * a,
+      200 * a + s + d,
+      2 * (x[3] - 1) - 360 * x[3] * b,
+      180 * b + s - d
+    )
+  }
+)
+
+wood_run <- function(init = NULL, n = 2) {
+  mize(
+    c(-3, -1, -3, -1),
+    wood,
+    method = "L-BFGS",
+    line_search = "Hager-Zhang",
+    strong_curvature = TRUE,
+    approx_armijo = FALSE,
+    c2 = 0.1,
+    try_newton_step = FALSE,
+    step_next_init = init,
+    max_iter = n,
+    store_progress = TRUE
+  )
+}
+```
+
+We can recover the second search direction $p$ by dividing the step we
+took by the value of $\alpha$ the search accepted.
+
+```{r wood-line}
+x <- wood_run(n = 1)$last_par
+two <- wood_run()
+search2 <- tail(two$progress, 1)
+p <- (two$last_par - x) / search2$alpha
+phi <- function(alpha) wood$fn(x + alpha * p)
+slope <- function(alpha) sum(wood$gr(x + alpha * p) * p)
+```
+
+</details>
+
+At the start of the second search the function value is
+`r round(phi(0), 2)`. Let's zoom in on the interesting part of the line.
+
+```{r wood-trials, echo = FALSE, fig.width = 5.8, fig.height = 3.25, dpi = 160, out.width = "95%", fig.alt = "Wood objective along the second search direction. The first trial is on the initial descent. The search jumps over two minima and a peak to accept a step just past the second minimum."}
+local({
+  peak <- uniroot(slope, c(12, 18))$root
+  trials <- c(search2$alpha_init, peak, search2$alpha)
+  values <- vapply(trials, phi, numeric(1))
+  old <- par(mar = c(3.8, 3.8, 0.4, 0.6), mgp = c(2.3, 0.7, 0), bg = "white")
+  on.exit(par(old))
+  alpha <- seq(4, 25, length.out = 301)
+  plot(
+    alpha,
+    vapply(alpha, phi, numeric(1)),
+    type = "l",
+    ylim = c(33, 68),
+    lwd = 2,
+    col = "#173953",
+    bty = "l",
+    las = 1,
+    xlab = expression(alpha),
+    ylab = expression(phi(alpha))
+  )
+  points(
+    trials,
+    values,
+    pch = c(16, 17, 16),
+    col = c("#007268", "#173953", "#B34411"),
+    cex = 1.25
+  )
+  text(
+    trials,
+    values,
+    c("First trial", "Local maximum", "Accepted"),
+    pos = c(4, 3, 1),
+    offset = 0.8
+  )
+})
+```
+
+The slope at the first trial was still too negative. Multiplying
+the proposed step length by five took us past *both* minima. What if we
+offered the search the local maximum between them as its first trial
+instead?
+We can find it by looking for a zero of the slope between 12 and 18,
+then supply it via `step_next_init`.
+
+```{r wood-peak}
+peak <- uniroot(slope, c(12, 18))$root
+result <- wood_run(init = peak)
+at_peak <- tail(result$progress, 1)
+peak
+at_peak[c("alpha", "f", "ls_outcome")]
+```
+
+The search accepted the maximum straight away. It would also have
+accepted either minimum. The Armijo bound depends on where we *started*
+the search. At the peak it allows a function value as high as
+`r round(phi(0) + 1e-4 * peak * slope(0), 2)`, so even the top of that
+little hill qualifies. Tightening `c2` can rule out a step on the side
+of the hill, but it can't rule out the top.
+
+```{r wood-check, include = FALSE}
+stopifnot(
+  search2$alpha_init < 12,
+  search2$alpha > 18,
+  isTRUE(all.equal(search2$alpha, 5 * search2$alpha_init)),
+  slope(12) > 0,
+  slope(18) < 0,
+  slope(search2$alpha) > 0,
+  slope(search2$alpha_init) < 0.1 * slope(0)
+)
+for (interval in list(c(5, 12), c(12, 18), c(18, 24))) {
+  a <- uniroot(slope, interval)$root
+  trial <- tail(wood_run(init = a)$progress, 1)
+  stopifnot(
+    abs(slope(a)) <= 0.1 * abs(slope(0)),
+    phi(a) <= phi(0) + 1e-4 * a * slope(0),
+    isTRUE(all.equal(trial$f, phi(a))),
+    trial$alpha == a,
+    trial$ls_outcome == "wolfe",
+    trial$ls_nf == 1,
+    trial$ls_ng == 1
+  )
+}
+```
 
 ### When the objective stops changing
 
