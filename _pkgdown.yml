@@ -74,6 +74,7 @@ reference:
       - mize_step
       - mize_step_summary
       - check_mize_convergence
+      - lbfgs_operator
   - title: Diagnostics
     contents:
       - check_mize_gradient

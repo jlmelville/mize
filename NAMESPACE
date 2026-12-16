@@ -2,6 +2,7 @@
 
 export(check_mize_convergence)
 export(check_mize_gradient)
+export(lbfgs_operator)
 export(make_mize)
 export(mize)
 export(mize_init)

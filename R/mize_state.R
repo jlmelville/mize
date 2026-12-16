@@ -152,12 +152,7 @@ mize_step <- function(opt, par, fg, direction = NULL) {
         call. = FALSE
       )
     }
-    if (
-      !is.numeric(direction) ||
-        !is.null(dim(direction)) ||
-        length(direction) != length(par) ||
-        any(!is.finite(direction))
-    ) {
+    if (!is_finite_vector(direction, length(par))) {
       stop(
         "direction must be a finite numeric vector matching par",
         call. = FALSE

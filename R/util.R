@@ -84,3 +84,7 @@ is_in_range <- function(x, left, right, lopen = TRUE, ropen = TRUE) {
 is_finite_numeric <- function(x) {
   is.numeric(x) && is.finite(x)
 }
+
+is_finite_vector <- function(x, n) {
+  is.numeric(x) && is.null(dim(x)) && length(x) == n && all(is.finite(x))
+}
