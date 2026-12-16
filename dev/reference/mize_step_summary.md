@@ -43,9 +43,10 @@ mize_step_summary(opt, par, fg, par_old = NULL, calc_fn = NULL, calc_gr = NULL)
 
 - calc_gr:
 
-  (Optional). If `TRUE`, force calculation of gradient if not already
-  cached in `opt`, even if it would not be needed for convergence
-  checking.
+  (Optional). Set to `TRUE` to return the gradient and both norms,
+  evaluating the gradient if needed. The default `NULL` lets the
+  gradient tolerances determine whether to evaluate it. `FALSE` prevents
+  a new gradient evaluation.
 
 ## Value
 
@@ -58,6 +59,8 @@ or calculation did not supply a value are omitted.
 - `iter`: Iteration number.
 
 - `f`: Function value at `par`.
+
+- `g`: Gradient vector at `par`, only when `calc_gr = TRUE`.
 
 - `g2n`: 2-norm of the gradient at `par`.
 
@@ -103,21 +106,16 @@ diagnostic value meanings.
 
 ## Details
 
-By default, convergence tolerance parameters will be used to determine
-what function and gradient data is returned. The function value will be
-returned if it was already calculated and cached in the optimization
-iteration. Otherwise, it will be calculated only if a non-null absolute
-or relative tolerance value was asked for. A gradient norm will be
-returned only if a non-null gradient tolerance was specified, even if
-the gradient is available.
+By default, the summary returns the cached function value, or calculates
+it if an absolute or relative tolerance requires it. Gradient tolerances
+request the corresponding norms. Set `calc_gr = TRUE` to get the
+gradient vector and both norms, for example to record the gradient
+before the first call to
+[`mize_step()`](https://jlmelville.github.io/mize/dev/reference/mize_step.md).
 
-If a function value is required by a tolerance but is not cached for the
-relevant value of `par`, it will be calculated here. The calculation
-contributes to the total function count and is cached for potential use
-in the next iteration. The same rule applies when a gradient tolerance
-requires a gradient calculation. Function and gradient calculation can
-also be forced here by setting the `calc_fn` and `calc_gr` parameters,
-respectively, to `TRUE`.
+The summary reuses observations cached at `par`. New evaluations count
+towards the optimizer's totals. Keep the returned `opt` so the next step
+can reuse the observations when applicable.
 
 Requested objective and gradient calculations honor the optimizer's hard
 callback budgets. If a request would exceed a budget, the corresponding

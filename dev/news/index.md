@@ -2,6 +2,10 @@
 
 ## mize (development version)
 
+- `mize_step_summary(..., calc_gr = TRUE)` now returns the gradient
+  vector as `g` along with both norms. It reuses a cached gradient when
+  available.
+
 - [`mize_step()`](https://jlmelville.github.io/mize/dev/reference/mize_step.md)
   accepts a search direction for one step of unpreconditioned CG or
   unnormalized SD with a Wolfe line search and no momentum or restart.

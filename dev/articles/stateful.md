@@ -244,12 +244,13 @@ this guide does not rely on direct mutation of `opt$convergence`.
 
 ## Deliberate observations and diagnostics
 
+Use
 [`mize_step_summary()`](https://jlmelville.github.io/mize/dev/reference/mize_step_summary.md)
-is where a loop can request observations. Set `calc_fn = TRUE` when
-logging or best-value tracking needs the objective, and `calc_gr = TRUE`
-when gradient norms are needed. The returned optimizer must be retained
-because a requested callback updates the lifetime counts and can itself
-terminate at a hard budget.
+to request observations. Set `calc_fn = TRUE` for the objective or
+`calc_gr = TRUE` for the gradient vector and both norms. For example, if
+you need the starting gradient, request it before the first step and
+keep the returned `opt` so the step can reuse it. Each new evaluation
+updates the lifetime counts and can exhaust a hard budget.
 
 The summary schema is dynamic. A field is absent when its calculation
 was not requested or its method did not produce it:
@@ -258,6 +259,7 @@ was not requested or its method did not produce it:
 |:---|:---|:---|
 | Core | `iter`, `nf`, `ng`, `nh`, `nhi`, `nhvp` | Generally available |
 | Requested observations | `f`, `g2n`, `ginfn` | When calculated, cached, or requested |
+| Gradient vector | `g` | When available with `calc_gr = TRUE` |
 | Line search | `alpha`, `ls_reason`, `ls_outcome`, `ls_nf`, `ls_ng` | Searches that report these diagnostics |
 | Direction diagnostics | `direction_reason` | Methods that report direction provenance |
 | Momentum | `mu` | Methods with a momentum stage |

@@ -2,6 +2,7 @@ pandoc: 3.8.3
 pkgdown: 2.2.1
 pkgdown_sha: ~
 articles:
+  articles/composing-optimizers: composing-optimizers.html
   convergence: convergence.html
   methods: methods.html
   mize: mize.html
@@ -11,7 +12,7 @@ articles:
   articles/qhm: qhm.html
   spectral: spectral.html
   stateful: stateful.html
-last_built: 2026-12-16T15:42Z
+last_built: 2026-12-16T16:11Z
 urls:
   reference: https://jlmelville.github.io/mize/reference
   article: https://jlmelville.github.io/mize/articles

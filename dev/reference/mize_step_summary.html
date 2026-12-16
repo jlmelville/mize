@@ -30,6 +30,7 @@ function value, gradient norm and step size may be returned."><meta name="robots
     <li><a class="dropdown-item" href="../articles/stateful.html">Stateful optimization</a></li>
     <li><a class="dropdown-item" href="../articles/mmds.html">Metric MDS</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>Background notes</h6></li>
+    <li><a class="dropdown-item" href="../articles/composing-optimizers.html">Composing optimizers with mize</a></li>
     <li><a class="dropdown-item" href="../articles/nesterov.html">Nesterov accelerated gradient and momentum</a></li>
     <li><a class="dropdown-item" href="../articles/qhm.html">Quasi-hyperbolic momentum</a></li>
   </ul></li>
@@ -103,9 +104,10 @@ convergence checking.</p></dd>
 
 
 <dt id="arg-calc-gr">calc_gr<a class="anchor" aria-label="anchor" href="#arg-calc-gr"></a></dt>
-<dd><p>(Optional). If <code>TRUE</code>, force calculation of gradient if
-not already cached in <code>opt</code>, even if it would not be needed for
-convergence checking.</p></dd>
+<dd><p>(Optional). Set to <code>TRUE</code> to return the gradient and both
+norms, evaluating the gradient if needed. The default <code>NULL</code> lets the
+gradient tolerances determine whether to evaluate it. <code>FALSE</code> prevents
+a new gradient evaluation.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -115,6 +117,7 @@ method or calculation did not supply a value are omitted.</p><ul><li><p><code>op
 counts).</p></li>
 <li><p><code>iter</code>: Iteration number.</p></li>
 <li><p><code>f</code>: Function value at <code>par</code>.</p></li>
+<li><p><code>g</code>: Gradient vector at <code>par</code>, only when <code>calc_gr = TRUE</code>.</p></li>
 <li><p><code>g2n</code>: 2-norm of the gradient at <code>par</code>.</p></li>
 <li><p><code>ginfn</code>: Infinity-norm of the gradient at <code>par</code>.</p></li>
 <li><p><code>nf</code>: Number of function evaluations so far.</p></li>
@@ -140,19 +143,14 @@ initialized step length, if available.</p></li>
     </div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
-    <p>By default, convergence tolerance parameters will be used to determine what
-function and gradient data is returned. The function value will be returned if
-it was already calculated and cached in the optimization iteration. Otherwise,
-it will be calculated only if a non-null absolute or relative tolerance value
-was asked for. A gradient norm will be returned only if a non-null gradient
-tolerance was specified, even if the gradient is available.</p>
-<p>If a function value is required by a tolerance but is not cached for the
-relevant value of <code>par</code>, it will be calculated here. The calculation
-contributes to the total function count and is cached for potential use in
-the next iteration. The same rule applies when a gradient tolerance requires
-a gradient calculation. Function and gradient calculation can also be forced
-here by setting the <code>calc_fn</code> and <code>calc_gr</code> parameters, respectively, to
-<code>TRUE</code>.</p>
+    <p>By default, the summary returns the cached function value, or calculates
+it if an absolute or relative tolerance requires it. Gradient tolerances
+request the corresponding norms. Set <code>calc_gr = TRUE</code> to get the gradient
+vector and both norms, for example to record the gradient before the first
+call to <code><a href="mize_step.html">mize_step()</a></code>.</p>
+<p>The summary reuses observations cached at <code>par</code>. New evaluations count
+towards the optimizer's totals. Keep the returned <code>opt</code> so the next step
+can reuse the observations when applicable.</p>
 <p>Requested objective and gradient calculations honor the optimizer's hard
 callback budgets. If a request would exceed a budget, the corresponding
 field is omitted and the returned <code>opt</code> records the termination. Always

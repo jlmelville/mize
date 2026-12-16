@@ -28,6 +28,7 @@
     <li><a class="dropdown-item" href="../articles/stateful.html">Stateful optimization</a></li>
     <li><a class="dropdown-item" href="../articles/mmds.html">Metric MDS</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>Background notes</h6></li>
+    <li><a class="dropdown-item" href="../articles/composing-optimizers.html">Composing optimizers with mize</a></li>
     <li><a class="dropdown-item" href="../articles/nesterov.html">Nesterov accelerated gradient and momentum</a></li>
     <li><a class="dropdown-item" href="../articles/qhm.html">Quasi-hyperbolic momentum</a></li>
   </ul></li>
@@ -80,7 +81,9 @@
       <h3>Background notes</h3>
       <div class="section-desc"></div>
 
-      <dl><dt><a href="nesterov.html">Nesterov Accelerated Gradient and Momentum</a></dt>
+      <dl><dt><a href="composing-optimizers.html">Composing optimizers with mize</a></dt>
+        <dd><p>Try two search directions from the same point on Wood’s function. Then use the steps taken by conjugate gradient to start L-BFGS in a subspace and take a preconditioned step back out, as in L-CG_DESCENT.</p>
+        </dd><dt><a href="nesterov.html">Nesterov Accelerated Gradient and Momentum</a></dt>
         <dd><p>Background notes on Nesterov accelerated gradient and its relationship to momentum methods.</p>
         </dd><dt><a href="qhm.html">Quasi-Hyperbolic Momentum</a></dt>
         <dd><p>Background notes connecting quasi-hyperbolic momentum to classical and Nesterov momentum.</p>

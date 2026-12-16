@@ -45,6 +45,7 @@
     <li><a class="dropdown-item" href="../articles/stateful.html">Stateful optimization</a></li>
     <li><a class="dropdown-item" href="../articles/mmds.html">Metric MDS</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>Background notes</h6></li>
+    <li><a class="dropdown-item" href="../articles/composing-optimizers.html">Composing optimizers with mize</a></li>
     <li><a class="dropdown-item" href="../articles/nesterov.html">Nesterov accelerated gradient and momentum</a></li>
     <li><a class="dropdown-item" href="../articles/qhm.html">Quasi-hyperbolic momentum</a></li>
   </ul>
@@ -379,12 +380,13 @@ of <code>opt$convergence</code>.</p>
 <div class="section level2">
 <h2 id="deliberate-observations-and-diagnostics">Deliberate observations and diagnostics<a class="anchor" aria-label="anchor" href="#deliberate-observations-and-diagnostics"></a>
 </h2>
-<p><code><a href="../reference/mize_step_summary.html">mize_step_summary()</a></code> is where a loop can request
-observations. Set <code>calc_fn = TRUE</code> when logging or best-value
-tracking needs the objective, and <code>calc_gr = TRUE</code> when
-gradient norms are needed. The returned optimizer must be retained
-because a requested callback updates the lifetime counts and can itself
-terminate at a hard budget.</p>
+<p>Use <code><a href="../reference/mize_step_summary.html">mize_step_summary()</a></code> to request observations. Set
+<code>calc_fn = TRUE</code> for the objective or
+<code>calc_gr = TRUE</code> for the gradient vector and both norms. For
+example, if you need the starting gradient, request it before the first
+step and keep the returned <code>opt</code> so the step can reuse it.
+Each new evaluation updates the lifetime counts and can exhaust a hard
+budget.</p>
 <p>The summary schema is dynamic. A field is absent when its calculation
 was not requested or its method did not produce it:</p>
 <table class="table">
@@ -416,6 +418,12 @@ was not requested or its method did not produce it:</p>
 <td align="left">When calculated, cached, or requested</td>
 </tr>
 <tr class="odd">
+<td align="left">Gradient vector</td>
+<td align="left"><code>g</code></td>
+<td align="left">When available with <code>calc_gr = TRUE</code>
+</td>
+</tr>
+<tr class="even">
 <td align="left">Line search</td>
 <td align="left">
 <code>alpha</code>, <code>ls_reason</code>,
@@ -423,12 +431,12 @@ was not requested or its method did not produce it:</p>
 </td>
 <td align="left">Searches that report these diagnostics</td>
 </tr>
-<tr class="even">
+<tr class="odd">
 <td align="left">Direction diagnostics</td>
 <td align="left"><code>direction_reason</code></td>
 <td align="left">Methods that report direction provenance</td>
 </tr>
-<tr class="odd">
+<tr class="even">
 <td align="left">Momentum</td>
 <td align="left"><code>mu</code></td>
 <td align="left">Methods with a momentum stage</td>

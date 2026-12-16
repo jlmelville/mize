@@ -17,6 +17,13 @@
 
 ### Background notes
 
+- [Composing optimizers with
+  mize](https://jlmelville.github.io/mize/dev/articles/composing-optimizers.md):
+
+  Try two search directions from the same point on Wood’s function. Then
+  use the steps taken by conjugate gradient to start L-BFGS in a
+  subspace and take a preconditioned step back out, as in L-CG_DESCENT.
+
 - [Nesterov Accelerated Gradient and
   Momentum](https://jlmelville.github.io/mize/dev/articles/nesterov.md):
 

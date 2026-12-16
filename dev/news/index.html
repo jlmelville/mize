@@ -28,6 +28,7 @@
     <li><a class="dropdown-item" href="../articles/stateful.html">Stateful optimization</a></li>
     <li><a class="dropdown-item" href="../articles/mmds.html">Metric MDS</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>Background notes</h6></li>
+    <li><a class="dropdown-item" href="../articles/composing-optimizers.html">Composing optimizers with mize</a></li>
     <li><a class="dropdown-item" href="../articles/nesterov.html">Nesterov accelerated gradient and momentum</a></li>
     <li><a class="dropdown-item" href="../articles/qhm.html">Quasi-hyperbolic momentum</a></li>
   </ul></li>
@@ -60,7 +61,8 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="mize-development-version">mize (development version)<a class="anchor" aria-label="anchor" href="#mize-development-version"></a></h2>
-<ul><li><p><code><a href="../reference/mize_step.html">mize_step()</a></code> accepts a search direction for one step of unpreconditioned CG or unnormalized SD with a Wolfe line search and no momentum or restart. CG uses the supplied direction in its next update.</p></li>
+<ul><li><p><code>mize_step_summary(..., calc_gr = TRUE)</code> now returns the gradient vector as <code>g</code> along with both norms. It reuses a cached gradient when available.</p></li>
+<li><p><code><a href="../reference/mize_step.html">mize_step()</a></code> accepts a search direction for one step of unpreconditioned CG or unnormalized SD with a Wolfe line search and no momentum or restart. CG uses the supplied direction in its next update.</p></li>
 <li><p><code>lbfgs_operator(S, Y)</code> builds a function that applies the scaled L-BFGS inverse Hessian approximation from your own steps and gradient changes.</p></li>
 <li><p><code><a href="../reference/mize.html">mize()</a></code> and <code><a href="../reference/make_mize.html">make_mize()</a></code> now support unified momentum. Set <code>mom_lambda</code> to a fixed weight between 0 (classical momentum) and 1 (Nesterov). Choosing <code>mom_type = "unified"</code> alone uses 0.5.</p></li>
 <li><p>After a momentum restart, quadratic line search initialization now reuses <code>step0</code>. This avoids starting the next search at machine precision after rolling back a step.</p></li>
