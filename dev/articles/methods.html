@@ -95,6 +95,12 @@ Melville</h4>
 
     
     
+<style>
+@media (max-width: 760px) {
+  body > .section img { max-width: 95%; height: auto; }
+  body > .section table { display: block; overflow-x: auto; }
+}
+</style>
 <p>This guide helps you decide whether a concrete problem or diagnostic
 justifies changing the default optimizer. Start with <a href="mize.html">Getting started</a> for a first optimization, then
 return here to choose a direction method, investigate a line search, or
@@ -620,6 +626,91 @@ override those choices. Such an override changes the conditions whose
 theory applies, so make it an explicit part of the experiment.</p>
 </div>
 <div class="section level3">
+<h3 id="can-a-line-search-accept-a-local-maximum">Can a line search accept a local maximum?<a class="anchor" aria-label="anchor" href="#can-a-line-search-accept-a-local-maximum"></a>
+</h3>
+<p>If we make <code>c2</code> small enough, shouldn’t we end up very
+close to a minimum along the search direction? There’s the slight
+problem that the slope at a maximum is also zero. But surely the
+sufficient decrease condition will save us?</p>
+<p>Let’s take two L-BFGS steps on the Wood function, starting at
+<code>c(-3, -1, -3, -1)</code>. We’ll use the Hager-Zhang search but ask
+for strong curvature with <code>c2 = 0.1</code> and the usual Armijo
+condition.</p>
+<details><summary>
+Wood function and how to reproduce the second search
+</summary><div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="kw"><a href="https://rdrr.io/r/base/library.html" class="external-link">library</a></span><span class="op">(</span><span class="va"><a href="https://jlmelville.github.io/mize/">mize</a></span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">wood</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>  fn <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">a</span> <span class="op">&lt;-</span> <span class="va">x</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span> <span class="op">-</span> <span class="va">x</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">^</span><span class="fl">2</span></span>
+<span>    <span class="va">b</span> <span class="op">&lt;-</span> <span class="va">x</span><span class="op">[</span><span class="fl">4</span><span class="op">]</span> <span class="op">-</span> <span class="va">x</span><span class="op">[</span><span class="fl">3</span><span class="op">]</span><span class="op">^</span><span class="fl">2</span></span>
+<span>    <span class="va">valleys</span> <span class="op">&lt;-</span> <span class="fl">100</span> <span class="op">*</span> <span class="va">a</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="va">x</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="fl">90</span> <span class="op">*</span> <span class="va">b</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="va">x</span><span class="op">[</span><span class="fl">3</span><span class="op">]</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span></span>
+<span>    <span class="va">valleys</span> <span class="op">+</span> <span class="fl">10</span> <span class="op">*</span> <span class="op">(</span><span class="va">x</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span> <span class="op">+</span> <span class="va">x</span><span class="op">[</span><span class="fl">4</span><span class="op">]</span> <span class="op">-</span> <span class="fl">2</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span> <span class="op">+</span> <span class="op">(</span><span class="va">x</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span> <span class="op">-</span> <span class="va">x</span><span class="op">[</span><span class="fl">4</span><span class="op">]</span><span class="op">)</span><span class="op">^</span><span class="fl">2</span> <span class="op">/</span> <span class="fl">10</span></span>
+<span>  <span class="op">}</span>,</span>
+<span>  gr <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="op">{</span></span>
+<span>    <span class="va">a</span> <span class="op">&lt;-</span> <span class="va">x</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span> <span class="op">-</span> <span class="va">x</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span><span class="op">^</span><span class="fl">2</span></span>
+<span>    <span class="va">b</span> <span class="op">&lt;-</span> <span class="va">x</span><span class="op">[</span><span class="fl">4</span><span class="op">]</span> <span class="op">-</span> <span class="va">x</span><span class="op">[</span><span class="fl">3</span><span class="op">]</span><span class="op">^</span><span class="fl">2</span></span>
+<span>    <span class="va">s</span> <span class="op">&lt;-</span> <span class="fl">20</span> <span class="op">*</span> <span class="op">(</span><span class="va">x</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span> <span class="op">+</span> <span class="va">x</span><span class="op">[</span><span class="fl">4</span><span class="op">]</span> <span class="op">-</span> <span class="fl">2</span><span class="op">)</span></span>
+<span>    <span class="va">d</span> <span class="op">&lt;-</span> <span class="op">(</span><span class="va">x</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span> <span class="op">-</span> <span class="va">x</span><span class="op">[</span><span class="fl">4</span><span class="op">]</span><span class="op">)</span> <span class="op">/</span> <span class="fl">5</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span></span>
+<span>      <span class="fl">2</span> <span class="op">*</span> <span class="op">(</span><span class="va">x</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">-</span> <span class="fl">400</span> <span class="op">*</span> <span class="va">x</span><span class="op">[</span><span class="fl">1</span><span class="op">]</span> <span class="op">*</span> <span class="va">a</span>,</span>
+<span>      <span class="fl">200</span> <span class="op">*</span> <span class="va">a</span> <span class="op">+</span> <span class="va">s</span> <span class="op">+</span> <span class="va">d</span>,</span>
+<span>      <span class="fl">2</span> <span class="op">*</span> <span class="op">(</span><span class="va">x</span><span class="op">[</span><span class="fl">3</span><span class="op">]</span> <span class="op">-</span> <span class="fl">1</span><span class="op">)</span> <span class="op">-</span> <span class="fl">360</span> <span class="op">*</span> <span class="va">x</span><span class="op">[</span><span class="fl">3</span><span class="op">]</span> <span class="op">*</span> <span class="va">b</span>,</span>
+<span>      <span class="fl">180</span> <span class="op">*</span> <span class="va">b</span> <span class="op">+</span> <span class="va">s</span> <span class="op">-</span> <span class="va">d</span></span>
+<span>    <span class="op">)</span></span>
+<span>  <span class="op">}</span></span>
+<span><span class="op">)</span></span>
+<span></span>
+<span><span class="va">wood_run</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">init</span> <span class="op">=</span> <span class="cn">NULL</span>, <span class="va">n</span> <span class="op">=</span> <span class="fl">2</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span></span>
+<span>    <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">3</span>, <span class="op">-</span><span class="fl">1</span>, <span class="op">-</span><span class="fl">3</span>, <span class="op">-</span><span class="fl">1</span><span class="op">)</span>,</span>
+<span>    <span class="va">wood</span>,</span>
+<span>    method <span class="op">=</span> <span class="st">"L-BFGS"</span>,</span>
+<span>    line_search <span class="op">=</span> <span class="st">"Hager-Zhang"</span>,</span>
+<span>    strong_curvature <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>    approx_armijo <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>    c2 <span class="op">=</span> <span class="fl">0.1</span>,</span>
+<span>    try_newton_step <span class="op">=</span> <span class="cn">FALSE</span>,</span>
+<span>    step_next_init <span class="op">=</span> <span class="va">init</span>,</span>
+<span>    max_iter <span class="op">=</span> <span class="va">n</span>,</span>
+<span>    store_progress <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span></code></pre></div>
+<p>We can recover the second search direction <span class="math inline">p</span> by dividing the step we took by the value
+of <span class="math inline">\alpha</span> the search accepted.</p>
+<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">x</span> <span class="op">&lt;-</span> <span class="fu">wood_run</span><span class="op">(</span>n <span class="op">=</span> <span class="fl">1</span><span class="op">)</span><span class="op">$</span><span class="va">last_par</span></span>
+<span><span class="va">two</span> <span class="op">&lt;-</span> <span class="fu">wood_run</span><span class="op">(</span><span class="op">)</span></span>
+<span><span class="va">search2</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">tail</a></span><span class="op">(</span><span class="va">two</span><span class="op">$</span><span class="va">progress</span>, <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">p</span> <span class="op">&lt;-</span> <span class="op">(</span><span class="va">two</span><span class="op">$</span><span class="va">last_par</span> <span class="op">-</span> <span class="va">x</span><span class="op">)</span> <span class="op">/</span> <span class="va">search2</span><span class="op">$</span><span class="va">alpha</span></span>
+<span><span class="va">phi</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">alpha</span><span class="op">)</span> <span class="va">wood</span><span class="op">$</span><span class="fu">fn</span><span class="op">(</span><span class="va">x</span> <span class="op">+</span> <span class="va">alpha</span> <span class="op">*</span> <span class="va">p</span><span class="op">)</span></span>
+<span><span class="va">slope</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">alpha</span><span class="op">)</span> <span class="fu"><a href="https://rdrr.io/r/base/sum.html" class="external-link">sum</a></span><span class="op">(</span><span class="va">wood</span><span class="op">$</span><span class="fu">gr</span><span class="op">(</span><span class="va">x</span> <span class="op">+</span> <span class="va">alpha</span> <span class="op">*</span> <span class="va">p</span><span class="op">)</span> <span class="op">*</span> <span class="va">p</span><span class="op">)</span></span></code></pre></div>
+</details><p>At the start of the second search the function value is 187.75. Let’s
+zoom in on the interesting part of the line.</p>
+<p><img src="methods_files/figure-html/wood-trials-1.png" class="r-plt" alt="Wood objective along the second search direction. The first trial is on the initial descent. The search jumps over two minima and a peak to accept a step just past the second minimum." width="95%"></p>
+<p>The slope at the first trial was still too negative. Multiplying the
+proposed step length by five took us past <em>both</em> minima. What if
+we offered the search the local maximum between them as its first trial
+instead? We can find it by looking for a zero of the slope between 12
+and 18, then supply it via <code>step_next_init</code>.</p>
+<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">peak</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/stats/uniroot.html" class="external-link">uniroot</a></span><span class="op">(</span><span class="va">slope</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="fl">12</span>, <span class="fl">18</span><span class="op">)</span><span class="op">)</span><span class="op">$</span><span class="va">root</span></span>
+<span><span class="va">result</span> <span class="op">&lt;-</span> <span class="fu">wood_run</span><span class="op">(</span>init <span class="op">=</span> <span class="va">peak</span><span class="op">)</span></span>
+<span><span class="va">at_peak</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/utils/head.html" class="external-link">tail</a></span><span class="op">(</span><span class="va">result</span><span class="op">$</span><span class="va">progress</span>, <span class="fl">1</span><span class="op">)</span></span>
+<span><span class="va">peak</span></span>
+<span><span class="co">#&gt; [1] 14.87034</span></span>
+<span><span class="va">at_peak</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"alpha"</span>, <span class="st">"f"</span>, <span class="st">"ls_outcome"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;      alpha        f ls_outcome</span></span>
+<span><span class="co">#&gt; 2 14.87034 45.76148      wolfe</span></span></code></pre></div>
+<p>The search accepted the maximum straight away. It would also have
+accepted either minimum. The Armijo bound depends on where we
+<em>started</em> the search. At the peak it allows a function value as
+high as 187.68, so even the top of that little hill qualifies.
+Tightening <code>c2</code> can rule out a step on the side of the hill,
+but it can’t rule out the top.</p>
+</div>
+<div class="section level3">
 <h3 id="when-the-objective-stops-changing">When the objective stops changing<a class="anchor" aria-label="anchor" href="#when-the-objective-stops-changing"></a>
 </h3>
 <p>Suppose a nonnegative objective has rounded to zero, but the gradient
@@ -715,7 +806,7 @@ provides the decrease controlled by <code>c1</code>. With
 interpolation and evaluates function and gradient at candidate points. A
 numeric <code>step_down</code> instead multiplies the candidate by that
 factor and uses function-only candidate evaluations.</p>
-<div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">backtracking_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span></span>
 <span>  <span class="va">rb0</span>,</span>
 <span>  <span class="va">rb_fg</span>,</span>
@@ -794,7 +885,7 @@ and largest momentum, to <code>1</code>, zero momentum. The default is
 <code>nest_convex_approx = FALSE</code>, callback counts match
 <code>method = "SD"</code> and progress data have no <code>mu</code>
 column.</p>
-<div class="sourceCode" id="cb4"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">nag_runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  `q = 0` <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span><span class="st">"NAG"</span>, nest_q <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,</span>
 <span>  `q = 0.001` <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span><span class="st">"NAG"</span>, nest_q <span class="op">=</span> <span class="fl">0.001</span><span class="op">)</span></span>
@@ -841,7 +932,7 @@ column.</p>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">plot_current_objective</span><span class="op">(</span><span class="va">nag_runs</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
 <img src="methods_files/figure-html/nag-q-comparison-1.png" class="r-plt" alt="Log-scale line plot of objective against function callbacks. Both NAG paths rise and fall sharply; q = 0 has larger peaks, while q = 0.001 ends at a lower objective." width="672"><p class="caption">
@@ -908,7 +999,7 @@ interval <code>[0, 1]</code>. The <code>"switch"</code> and
 <code>mom_final</code>.</p>
 <p>A deterministic custom schedule is easiest to inspect independently
 of an optimizer trajectory:</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cosine_schedule</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">iter</span>, <span class="va">max_iter</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">phase</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">iter</span> <span class="op">/</span> <span class="va">max_iter</span>, <span class="fl">1</span><span class="op">)</span></span>
 <span>  <span class="fl">0.4</span> <span class="op">+</span> <span class="fl">0.2</span> <span class="op">*</span> <span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">cos</a></span><span class="op">(</span><span class="va">pi</span> <span class="op">*</span> <span class="va">phase</span><span class="op">)</span><span class="op">)</span></span>
@@ -970,7 +1061,7 @@ momentum. Keep <code>mom_schedule</code> fixed when comparing weights.
 For the NAG schedule, use <code>mom_schedule = "nsconvex"</code>.</p>
 <p>The next comparison holds the schedule, start, objective, and budget
 fixed at the two endpoints.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">momentum_runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  Classical <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span><span class="st">"Momentum"</span>, mom_schedule <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span>,</span>
 <span>  Nesterov <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span></span>
@@ -1021,7 +1112,7 @@ fixed at the two endpoints.</p>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">plot_current_objective</span><span class="op">(</span><span class="va">momentum_runs</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
 <img src="methods_files/figure-html/momentum-type-comparison-1.png" class="r-plt" alt="Log-scale line plot of objective against function callbacks. Classical momentum oscillates at much higher objective values than Nesterov momentum, which ends below one." width="672"><p class="caption">
@@ -1067,7 +1158,7 @@ uses the current parameter scale.</p>
 the t-SNE-style variant. It demonstrates control semantics; adopting it
 for a smooth optimization problem requires problem-specific
 evidence.</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dbd_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span></span>
 <span>  <span class="va">rb0</span>,</span>
 <span>  <span class="va">rb_fg</span>,</span>
@@ -1122,7 +1213,7 @@ proposal and resets the schedule. <code>restart_wait</code> defaults to
 <p>The comparison below uses classical momentum and varies only restart
 type and waiting period. The no-restart result is reused from the
 preceding comparison.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">restart_runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  None <span class="op">=</span> <span class="va">momentum_runs</span><span class="op">[[</span><span class="st">"Classical"</span><span class="op">]</span><span class="op">]</span>,</span>
 <span>  `fn, wait = 10` <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span></span>
@@ -1219,7 +1310,7 @@ preceding comparison.</p>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">plot_current_objective</span><span class="op">(</span><span class="va">restart_runs</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
 <img src="methods_files/figure-html/adaptive-restart-comparison-1.png" class="r-plt" alt="Log-scale objective against function callbacks. The two function restart curves overlap. Gradient restart with a one-iteration wait ends lowest. With a ten-iteration wait it oscillates and uses more callbacks than either function restart run." width="672"><p class="caption">
