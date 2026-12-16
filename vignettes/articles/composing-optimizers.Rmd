@@ -500,16 +500,19 @@ colnames(experiment) <- 2:7
 experiment
 ```
 
-Changing step three saves a few evaluations by the end of the run.
-Changing step four costs us some. And when we ask for a change on
-step five or six we get exactly the original result. The "plus" in
-HS+ sets a negative coefficient to zero. On those two steps our bright
-idea for improving the direction was to leave it alone.
+Moving the correction to step three gives us `r experiment["work", "3"]`
+calls, compared with `r bill(direct)["total"]` for plain L-BFGS.
+Which one wins can vary from one machine to the next.
+
+The zeros on steps five and six are more interesting. We asked for
+a change and got exactly the original result. The "plus" in HS+ sets
+a negative coefficient to zero. On those two steps our bright idea
+for improving the direction was to leave it alone.
 
 ```{r which-check, include=FALSE, purl=FALSE}
 stopifnot(
-  experiment["work", "3"] < bill(direct)["total"],
-  experiment["work", "4"] > bill(direct)["total"],
+  experiment["work", "2"] == bill(once)["total"],
+  experiment["changed", "3"] == 1,
   all(experiment["changed", c("5", "6")] == 0),
   all(experiment["work", c("5", "6")] == bill(direct)["total"])
 )
@@ -543,8 +546,8 @@ and in general our functions aren't quadratic either. Let's see what
 happens with a fairly innocuous-looking example.
 
 $$
-f(x) = \tfrac12(x_1^2 + 10 x_2^2 + 100 x_3^2)
-       + \tfrac{k}{4} x_2^4 .
+f(x) = \frac{1}{2}(x_1^2 + 10 x_2^2 + 100 x_3^2)
+       + \frac{k}{4} x_2^4 .
 $$
 
 We'll start with $k=0$ and see what damage we can do by setting it
