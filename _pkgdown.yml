@@ -49,6 +49,8 @@ navbar:
         - text: Metric MDS
           href: articles/mmds.html
         - text: Background notes
+        - text: Composing optimizers with mize
+          href: articles/composing-optimizers.html
         - text: Nesterov accelerated gradient and momentum
           href: articles/nesterov.html
         - text: Quasi-hyperbolic momentum
@@ -93,5 +95,6 @@ articles:
   - title: Background notes
     navbar: Background notes
     contents:
+      - articles/composing-optimizers
       - articles/nesterov
       - articles/qhm

@@ -1,0 +1,1132 @@
+---
+title: "Composing optimizers with mize"
+description: >
+  Try two search directions from the same point on Wood's function.
+  Then use the steps taken by conjugate gradient to start L-BFGS in a
+  subspace and take a preconditioned step back out, as in L-CG_DESCENT.
+output:
+  html_document:
+    theme: null
+    mathjax: null
+    pandoc_args: ["--math-method=mathml"]
+    self_contained: true
+    highlight: tango
+lang: en
+---
+
+```{css, echo=FALSE, purl=FALSE}
+body:has(> h1.title) {
+  margin: 0 auto; max-width: 40em; padding: 2.4em 5% 4em;
+  font: 1.15rem/1.58 Georgia, serif; color: #192e3b;
+  background: #fff;
+}
+body:has(> h1.title) :is(h1,h2,h3) {
+  font-family: system-ui,sans-serif; line-height: 1.15;
+  color: #102f43; letter-spacing: -.028em; text-wrap: balance;
+}
+body:has(> h1.title) h1 {font-size: clamp(1.85em, 5vw, 2.3em);margin:0 0 .6em}
+body:has(> h1.title) h2 {font-size:1.55em;margin:1.7em 0 .6em}
+body:has(> h1.title) h3 {font-size:1.22em;margin:1.7em 0 .6em}
+body:has(> h1.title) a {color:#006b65;text-underline-offset:.16em}
+body:has(> h1.title) code {font:.82em/1.53 ui-monospace,Menlo,monospace}
+body:has(> h1.title) p code {background:#eff4f5;padding:.05em .16em}
+body:has(> h1.title) div.sourceCode {background:#f2f6f7;border-radius:5px}
+body:has(> h1.title) pre {padding:.9em;overflow-x:auto}
+body:has(> h1.title) pre code span.co {color:#00564e;font-style:normal}
+body:has(> h1.title) pre code span.st {color:#276130}
+body:has(> h1.title) pre code span.sc {color:#93440a}
+body:has(> h1.title) details {margin:1.1em 0}
+body:has(> h1.title) summary {
+  font:600 .88em/1.5 system-ui,sans-serif;color:#00635d;cursor:pointer
+}
+body:has(> h1.title) math[display=block] {overflow-x:auto;padding:.35em 0}
+body:has(> h1.title) img {max-width:100%;height:auto}
+body:has(> h1.title) .caption {
+  font:.9em/1.48 system-ui,sans-serif;color:#354f5e
+}
+@media (max-width:580px) {
+  body:has(> h1.title) {font-size:1.04rem;padding:1.4em 4% 3em}
+  body:has(> h1.title) pre {padding:.65em}
+  body:has(> h1.title) pre code {font-size:.79em}
+  body:has(> h1.title) pre > code.sourceCode {white-space:pre-wrap}
+  body:has(> h1.title) pre > code.sourceCode > span {
+    max-width:100%;vertical-align:top;overflow-wrap:anywhere
+  }
+}
+```
+
+```{r setup, include=FALSE, purl=FALSE}
+options(width = 68, digits = 5)
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", error = FALSE)
+```
+
+Suppose you're using L-BFGS and you take exception to the direction
+it wants to go in on the second iteration. You have a better idea.
+On the third iteration L-BFGS can have its job back.
+
+If you've written an objective function and its gradient in R and
+you'd like to experiment with how an optimizer chooses a direction,
+this article is for you. We'll supply a direction to `mize_step()`
+and let `mize` do the line search. The interesting question is what
+the optimizer ought to remember about a step somebody else took.
+
+On [Wood's function](#wood) we'll try two directions from the same
+point and see what happens when we let L-BFGS use the results of
+either step. Then we'll put together enough of Hager and Zhang's
+[L-CG_DESCENT](https://people.clas.ufl.edu/hager/files/lcg.pdf)
+to [interrupt conjugate gradient](#plane) (CG), run L-BFGS in a
+plane and take a preconditioned step back out.
+
+You'll need [the development version of mize](https://github.com/jlmelville/mize),
+which you can install with `pak::pak("jlmelville/mize")`. You can run
+the examples in order, including the sections marked **Code**, or
+download the lot in one go.
+
+```{r script, echo=FALSE, results="asis", purl=FALSE}
+labels <- setdiff(knitr::all_labels(), knitr::all_labels(purl == FALSE))
+blocks <- lapply(labels, function(label) {
+  c(paste("#", label), knitr::knit_code$get(label), "")
+})
+script <- paste(unlist(blocks), collapse = "\n")
+uri <- xfun::base64_uri(charToRaw(script), type = "text/plain")
+cat(sprintf(
+  '<a download="composing-optimizers.R" href="%s">Download the R script</a>',
+  uri
+))
+```
+
+```{r load}
+library(mize)
+```
+
+## Who gets to choose the second step? {#wood}
+
+A line search tries different values of $\alpha$ in $x + \alpha d$.
+We get to choose $d$ by passing `direction = d` to `mize_step()`.
+It should point downhill, i.e. $g^T d < 0$ for the gradient $g$
+at $x$. Leave out `direction` and the optimizer chooses $d$ too.
+
+You might reasonably try supplying a direction to `method = "L-BFGS"`.
+You'd get an error. In `mize`, calculating the L-BFGS direction also
+updates its memory of previous steps. Skipping that calculation could
+lose a step. So we'll keep the memory ourselves and use ordinary
+steepest descent (`"SD"`) for the line search. It even comes up
+with the right direction on the first iteration, $-g$.
+
+The two methods that accept `direction` are unnormalized SD and
+unpreconditioned CG. Use a Wolfe line search with no momentum or
+restart rule.
+
+We'll use the Wood function, which consists of two Rosenbrock-like
+valleys with a couple of extra terms tying them together. The minimum
+is zero at $(1,1,1,1)$.
+
+<details>
+<summary>Code for Wood's function and its gradient</summary>
+
+```{r wood}
+wood <- list(
+  fn = function(x) {
+    a <- 10 * (x[2] - x[1]^2)
+    b <- 1 - x[1]
+    r <- sqrt(90) * (x[4] - x[3]^2)
+    d <- 1 - x[3]
+    e <- sqrt(10) * (x[2] + x[4] - 2)
+    f <- (x[2] - x[4]) / sqrt(10)
+    a * a + b * b + r * r + d * d + e * e + f * f
+  },
+  gr = function(x) {
+    u <- x[1]^2
+    v <- x[3]^2
+    c(
+      400 * (u * x[1]) + (2 - 400 * x[2]) * x[1] - 2,
+      (1101 * x[2] - 1000 * u + 99 * x[4] - 200) * 0.2,
+      360 * (v * x[3]) + (2 - 360 * x[4]) * x[3] - 2,
+      (1001 * x[4] - 900 * v + 99 * x[2] - 200) * 0.2
+    )
+  }
+)
+```
+
+</details>
+
+I'll use `begin()` to set up the optimizer and `take()` to take one
+step and check for convergence. Both return the parameters `par`,
+the gradient `g` and the updated optimizer `opt`. These are
+our own R functions. `take(z, fg, d)` calls
+`mize_step(z$opt, z$par, fg, direction = d)`, then uses the step
+summary to check for convergence. If we leave out `d`, we get the
+optimizer's usual step.
+
+To see how the gradient changes over the first step, we'll need
+the gradient at the starting point. We can call `mize_step_summary()`
+even before we've taken a step. With `calc_gr = TRUE` the summary
+gives us the gradient in `g`. If we keep the returned `opt`, the
+first line search can reuse that evaluation.
+
+<details>
+<summary>Code for starting, taking a step and checking convergence</summary>
+
+For the comparisons to mean anything we'll want the same line search
+settings whichever method chooses the direction. I'll use the
+Hager–Zhang Wolfe search with `c2 = 0.1` and turn off the preference
+L-BFGS usually has for trying a unit step.
+
+```{r begin}
+begin <- function(x, fg, method, ...) {
+  opt <- make_mize(
+    method,
+    par = x,
+    fg = fg,
+    line_search = "HZ",
+    c2 = 0.1,
+    try_newton_step = FALSE,
+    max_iter = 200,
+    ...
+  )
+  info <- mize_step_summary(opt, x, fg, calc_gr = TRUE)
+  stopifnot(!info$opt$is_terminated)
+  list(par = x, g = info$g, opt = check_mize_convergence(info))
+}
+```
+
+Here's the [stateful optimization loop](https://jlmelville.github.io/mize/dev/articles/stateful.html)
+we'll use, one iteration at a time. The `direction` argument applies
+to this step only. Its default, `NULL`, leaves the choice to `mize`.
+
+```{r take}
+take <- function(z, fg, d = NULL) {
+  a <- mize_step(z$opt, z$par, fg, direction = d)
+  if (a$opt$is_terminated) {
+    stop(a$opt$message)
+  }
+  info <- mize_step_summary(a$opt, a$par, fg, z$par)
+  stopifnot(
+    !info$opt$is_terminated,
+    identical(info$ls_outcome, "wolfe"),
+    !is.null(a$g),
+    !is.null(a$f)
+  )
+  a$opt <- check_mize_convergence(info)
+  a$iter <- info$iter
+  a$alpha <- info$alpha
+  a
+}
+```
+
+I want to know if the line search had to settle for an improving
+point that failed the Wolfe conditions, or if we didn't get back
+a gradient. The checks above stop the example in either case.
+
+</details>
+
+```{r first}
+x0 <- c(-3, -1, -3, -1)
+z0 <- begin(x0, wood, "SD", ginf_tol = 1e-6)
+one <- take(z0, wood)
+one$par
+```
+
+How would L-BFGS choose the second direction? It needs to know how
+far we moved, $s$, and how much the gradient changed, $y$. These two
+vectors make up a *curvature pair*. We can get $s$ by subtracting
+the old parameters from the new ones, or by multiplying the direction
+by the step length $\alpha$. The two calculations can round differently.
+Here I'll use the latter so we can match `mize`'s own L-BFGS.
+
+```{r pair}
+p <- -z0$g
+s <- one$alpha * p
+y <- one$g - z0$g
+H <- lbfgs_operator(cbind(s), cbind(y))
+```
+
+`lbfgs_operator()` takes two matrices with one column per step,
+oldest first. What we get back is a function. `H(g)` multiplies $g$
+by the L-BFGS approximation to the inverse Hessian, saving us the
+trouble of constructing the matrix. So here's our L-BFGS step.
+
+```{r direct-second}
+two <- mize_step(one$opt, one$par, wood, direction = -H(one$g))
+two$par
+```
+
+For my better idea I'm going to borrow a trick from conjugate
+gradient. Add a multiple of the previous direction `p` to our L-BFGS
+direction. I'll use the Hestenes–Stiefel formula with a lower bound
+of zero (HS+), and the same L-BFGS approximation as a preconditioner.
+That just means using `H(g)` where we'd usually use `g` in the
+following calculation.
+
+```{r hs-plus}
+hs_plus <- function(h, p, y) {
+  beta <- max(0, sum(y * h) / (sum(p * y) + .Machine$double.eps))
+  -h + beta * p
+}
+
+d <- hs_plus(H(one$g), p, y)
+other <- mize_step(one$opt, one$par, wood, direction = d)
+other$par
+```
+
+Notice the first two arguments to `mize_step()`. We've gone back to
+`one`, complete with the line search history and the cost of getting
+there. Let's count each function or gradient evaluation as one call,
+so a function and a gradient together count as two.
+
+```{r two-results}
+score <- function(z) c(loss = z$f, calls = z$nf + z$ng)
+rbind(first = score(one), "L-BFGS" = score(two), "HS+" = score(other))
+```
+
+Well, that's worse. We've spent two extra calls getting the function
+down to only `r round(other$f, 2)` instead of `r round(two$f, 2)`.
+Fortunately we're under no obligation to stop here.
+
+## What does L-BFGS remember?
+
+On the third iteration we'll use the same rule in both cases.
+But we'll have two curvature pairs and we'll disagree about the
+second one. Whichever direction we chose, we have a perfectly good
+step and a gradient at either end of it. Let's keep them.
+
+```{r history}
+keep <- function(M, v, m) {
+  M <- cbind(M, v, deparse.level = 0)
+  M[, tail(seq_len(ncol(M)), m), drop = FALSE]
+}
+
+wood_step <- function(z, correct) {
+  H <- lbfgs_operator(z$S, z$Y)
+  h <- H(z$g)
+  d <- if (correct) hs_plus(h, z$d, z$Y[, ncol(z$Y)]) else -h
+  a <- take(z, wood, d)
+  a$d <- d
+  a$S <- keep(z$S, a$alpha * d, 5)
+  a$Y <- keep(z$Y, a$g - z$g, 5)
+  a
+}
+```
+
+Here `z$d` is the previous direction, and the columns of `z$S` and
+`z$Y` are the steps and gradient changes that we've saved. We keep
+the last five pairs, the default in `mize`, and make a fresh
+`H` each time. Each pair needs sufficient positive curvature. If
+one fails that check, `lbfgs_operator()` tells us which column it
+objected to.
+
+<details>
+<summary>Code for following a run to convergence and counting evaluations</summary>
+
+```{r follow}
+follow <- function(z, next_step) {
+  path <- list(z)
+  while (!z$opt$is_terminated) {
+    z <- next_step(z)
+    path[[length(path) + 1]] <- z
+  }
+  stopifnot(z$opt$converged)
+  path
+}
+
+bill <- function(path) {
+  z <- path[[length(path)]]
+  c(steps = z$iter, fn = z$nf, gr = z$ng, total = z$nf + z$ng)
+}
+```
+
+</details>
+
+Let's repeat step two and keep going until the largest absolute
+component of the gradient gets down to $10^{-6}$. As we have to
+decide whether to make the correction at each step, we might as
+well see what happens if we make it every time.
+
+```{r wood-results}
+one$d <- p
+one$S <- cbind(s)
+one$Y <- cbind(y)
+
+wood_run <- function(correct) {
+  follow(one, function(z) wood_step(z, correct(z$iter + 1)))
+}
+
+direct <- wood_run(function(i) FALSE)
+once <- wood_run(function(i) i == 2)
+always <- wood_run(function(i) TRUE)
+
+rbind(
+  "L-BFGS" = bill(direct),
+  "HS+ once" = bill(once),
+  "HS+ throughout" = bill(always)
+)
+```
+
+```{r wood-evidence, include=FALSE, purl=FALSE}
+stopifnot(
+  identical(two$par, direct[[2]]$par),
+  identical(other$par, once[[2]]$par),
+  identical(other$par, always[[2]]$par),
+  identical(score(two), score(direct[[2]])),
+  identical(score(other), score(once[[2]])),
+  two$f < other$f,
+  score(other)["calls"] - score(two)["calls"] == 2,
+  bill(once)["total"] < bill(always)["total"],
+  bill(always)["total"] < bill(direct)["total"],
+  all(vapply(once, function(z) all(z$par[c(1, 3)] > 0), logical(1)))
+)
+```
+
+That's a much more satisfactory improvement. Our expensive second
+step ended up saving us `r bill(direct)["total"] - bill(once)["total"]`
+calls. Have a look at what happened to the first and third
+coordinates.
+
+```{r wood-path, echo=FALSE, fig.width=6.8, fig.height=4.55, dpi=180, out.width="100%", fig.alt="Wood iterates in coordinates one and three. From the common first point, L-BFGS heads left into the negative quadrant and loops around. Adding HS+ once keeps both coordinates positive and gives a shorter route to the minimum.", fig.cap="Each mark is an accepted step. The two paths start at the same point after step one. The longer line at the bottom is a single L-BFGS step."}
+wood_plot <- function(direct, once) {
+  xy <- function(path) {
+    t(vapply(path, function(z) z$par[c(1, 3)], numeric(2)))
+  }
+  a <- xy(direct)
+  b <- xy(once)
+  blue <- "#075989"
+  red <- "#AD4510"
+  ink <- "#203640"
+  old <- par(
+    mar = c(3.1, 3.25, 0.5, 0.55),
+    mgp = c(1.8, 0.45, 0),
+    tcl = -0.2,
+    las = 1,
+    col.axis = ink,
+    col.lab = ink,
+    fg = ink,
+    family = "sans",
+    cex = 1.14
+  )
+  on.exit(par(old))
+  plot(
+    NA,
+    xlim = c(-1.6, 1.33),
+    ylim = c(-0.39, 1.59),
+    xlab = expression(x[1]),
+    ylab = expression(x[3]),
+    bty = "n",
+    axes = FALSE,
+    xaxs = "i",
+    yaxs = "i"
+  )
+  abline(h = seq(0, 1.5, 0.5), v = seq(-1.5, 1, 0.5), col = "#E1E8EC")
+  abline(h = 0, v = 0, col = "#B2C3CA")
+  axis(1, at = seq(-1.5, 1, 0.5), col = "#81949B")
+  axis(2, at = seq(0, 1.5, 0.5), col = "#81949B")
+  lines(a, col = blue, lwd = 2.4)
+  points(a, pch = 21, bg = "white", col = blue, cex = 0.69, lwd = 1.4)
+  lines(b, col = red, lwd = 2.4)
+  points(b, pch = 22, bg = red, col = red, cex = 0.64)
+  points(a[1, 1], a[1, 2], pch = 19, cex = 1.1, col = ink)
+  points(1, 1, pch = 23, cex = 1.35, bg = "white", col = ink, lwd = 2)
+  text(0.78, 0.27, "Step 1", pos = 4, offset = 0, col = ink)
+  text(0.97, 0.85, "Minimum", col = ink)
+  text(-1.07, -0.265, "Step 2", col = blue)
+  text(0.16, 0.63, "Step 2", pos = 2, offset = 0, col = red)
+  text(-1.18, 1.34, "L-BFGS", col = blue, font = 2)
+  text(0.02, 1.02, "HS+ once", col = red, font = 2)
+}
+wood_plot(direct, once)
+```
+
+We've managed to get both coordinates positive on the first step.
+L-BFGS promptly sends them both back again. Changing the direction
+changes the entire line along which we search, including the step
+length we end up with. This time both coordinates stay positive all
+the way to the minimum.
+
+<details>
+<summary>Did we really reproduce the built-in methods?</summary>
+
+The two extreme cases are already available in `mize`. We can compare
+every point, gradient, function value, step length and evaluation count.
+We need to match the line search settings too. In particular, L-BFGS
+normally has a preference for trying a unit step that we've turned
+off with `try_newton_step = FALSE`.
+
+```{r native}
+native <- function(method, ...) {
+  z <- begin(x0, wood, method, ginf_tol = 1e-6, memory = 5, ...)
+  follow(take(z, wood), function(z) take(z, wood))
+}
+
+observations <- function(path) {
+  fields <- c("par", "g", "f", "alpha", "nf", "ng")
+  lapply(path, function(z) z[fields])
+}
+
+lb <- native("L-BFGS")
+hs <- native("CG", cg_update = "HS+", preconditioner = "L-BFGS")
+identical(observations(direct), observations(lb))
+identical(observations(always), observations(hs))
+```
+
+```{r native-check, include=FALSE, purl=FALSE}
+stopifnot(
+  identical(observations(direct), observations(lb)),
+  identical(observations(always), observations(hs))
+)
+```
+
+How much difference could that rounding make? On my machine
+replacing `a$alpha * d` with `a$par - z$par` in `wood_step()`
+changed the L-BFGS total from 313 evaluations to 302. You may
+well get different numbers on yours.
+
+</details>
+
+<details>
+<summary>What if we change step three instead?</summary>
+
+Let's try the correction just once, on each of steps two to seven.
+
+```{r which-step}
+change_one <- function(k) {
+  path <- wood_run(function(i) i == k)
+  c(
+    changed = !identical(path[[k]]$d, direct[[k]]$d),
+    work = bill(path)[["total"]]
+  )
+}
+
+experiment <- sapply(2:7, change_one)
+colnames(experiment) <- 2:7
+experiment
+```
+
+Changing step three saves a few evaluations by the end of the run.
+Changing step four costs us some. And when we ask for a change on
+step five or six we get exactly the original result. The "plus" in
+HS+ sets a negative coefficient to zero. On those two steps our bright
+idea for improving the direction was to leave it alone.
+
+```{r which-check, include=FALSE, purl=FALSE}
+stopifnot(
+  experiment["work", "3"] < bill(direct)["total"],
+  experiment["work", "4"] > bill(direct)["total"],
+  all(experiment["changed", c("5", "6")] == 0),
+  all(experiment["work", c("5", "6")] == bill(direct)["total"])
+)
+```
+
+</details>
+
+I wouldn't recommend making a special case of iteration two in your
+optimization software on the strength of this example. It would be
+nice to have some reason for interrupting an optimizer that didn't
+involve having already solved the problem.
+
+## When would you interrupt CG? {#plane}
+
+Hager and Zhang give us a reason to interrupt CG in
+[The Limited Memory Conjugate Gradient Method](https://people.clas.ufl.edu/hager/files/lcg.pdf#page=7).
+This time we'll let CG choose its own directions until we spot an
+opportunity to use L-BFGS. We'll make one visit to a subspace, then
+return to CG. The full L-CG_DESCENT algorithm can make many such
+visits and has a much more economical way of keeping track of the
+subspace.
+
+Suppose we take two steps of CG in three dimensions. Provided we
+didn't go in a straight line, the three points we've visited define
+a plane. How much of the current gradient lies in that plane?
+
+For a positive definite quadratic and linear CG with exact line
+searches, we'd expect the gradient to be perpendicular to the plane.
+We've already minimized over it. But our line searches are inexact,
+and in general our functions aren't quadratic either. Let's see what
+happens with a fairly innocuous-looking example.
+
+$$
+f(x) = \tfrac12(x_1^2 + 10 x_2^2 + 100 x_3^2)
+       + \tfrac{k}{4} x_2^4 .
+$$
+
+We'll start with $k=0$ and see what damage we can do by setting it
+to 1 later on.
+
+```{r problems}
+problem <- function(k) {
+  w <- c(1, 10, 100)
+  list(
+    fn = function(x) sum(w * x^2) / 2 + k * x[2]^4 / 4,
+    gr = function(x) w * x + c(0, k * x[2]^3, 0)
+  )
+}
+
+quad <- problem(0)
+quartic <- problem(1)
+```
+
+Let's take two ordinary steps with the paper's CG update and keep
+both curvature pairs. We'll use a QR decomposition of the two steps
+to get perpendicular unit vectors spanning the plane. They're the
+columns of `Q`.
+
+This time we'll stop when the Euclidean length of the gradient gets
+down to $10^{-6}$. We can get the steps by subtracting successive
+parameter vectors, so we don't need to know which directions CG chose.
+
+```{r entry}
+entry <- function(fg) {
+  z <- begin(
+    c(1, 1, 1),
+    fg,
+    "CG",
+    cg_update = "HZ2013",
+    grad_tol = 1e-6,
+    step0 = "HZ",
+    step_next_init = 1,
+    approx_armijo = FALSE
+  )
+  a <- take(z, fg)
+  b <- take(a, fg)
+  b$S <- cbind(a$par - z$par, b$par - a$par)
+  b$Y <- cbind(a$g - z$g, b$g - a$g)
+  basis <- qr(b$S)
+  stopifnot(basis$rank == 2)
+  b$Q <- qr.Q(basis)
+  b
+}
+
+z <- entry(quad)
+```
+
+Multiplying by $Q^T$ gives the two coordinates of the projection of a
+vector onto the plane. Multiplying those coordinates by $Q$ puts the
+projected vector back into three dimensions. Whatever's left over must
+be perpendicular to the plane.
+
+```{r projection}
+dot <- function(x, y = x) sum(x * y)
+norm2 <- function(x) sqrt(dot(x))
+project <- function(Q, v) drop(crossprod(Q, v))
+lift <- function(Q, u) drop(Q %*% u)
+normal <- function(Q, v) v - lift(Q, project(Q, v))
+outside <- function(Q, g) norm2(normal(Q, g)) / norm2(g)
+
+outside(z$Q, z$g)
+```
+
+The perpendicular component is only
+`r round(100 * outside(z$Q, z$g), 1)`% as long as the gradient. So much
+for having finished with the plane. Following section 3 of the paper,
+we'll go in when this ratio is at most 0.1, and leave when it reaches
+0.99. By then nearly all the gradient points out of the plane.
+
+## Can L-BFGS use the steps CG took?
+
+We could start a new L-BFGS optimization of the two-variable function
+
+$$
+h(u) = f(x + Qu)
+$$
+
+at $u = (0,0)$, where $x$ is the point we've reached after two CG
+steps. But then we're back to the problem we had on Wood. We've gone
+to the trouble of collecting two curvature pairs. Can we make use of
+them before we take a single step of L-BFGS?
+
+By the chain rule the gradient of $h$ is $Q^T g$, where $g$ is the
+gradient of $f$ at the corresponding point. This also tells us how
+to convert the gradient *differences* we collected on the way here.
+And all three points lie in the plane, so the corresponding steps
+have coordinates $Q^T s$. Our entire two-dimensional L-BFGS calculation
+can therefore start with
+
+```{r reduced}
+model <- function(z) {
+  Q <- z$Q
+  lbfgs_operator(crossprod(Q, z$S), crossprod(Q, z$Y))
+}
+```
+
+Now we can do the L-BFGS calculation in two dimensions. The
+direction we get back has two components. Once we multiply it by
+$Q$ it's a perfectly good three-dimensional direction for the
+**same line search we've been using all along**. We've managed to
+avoid even having to write an R function for $h$.
+
+```{r plane-step}
+plane_step <- function(z, fg) {
+  Q <- z$Q
+  H <- if (is.null(z$S)) identity else model(z)
+  d <- -lift(Q, H(project(Q, z$g)))
+  a <- take(z, fg, d)
+  a$Q <- Q
+  a$S <- keep(z$S, a$par - z$par, 2)
+  a$Y <- keep(z$Y, a$g - z$g, 2)
+  a$old_g <- z$g
+  a
+}
+```
+
+Keep an eye on `Q` here. The most recent pair goes into `S` and `Y`
+and the oldest one drops out. The coordinate system stays put for the
+whole visit.
+
+How much did bringing the two pairs with us help? Without them
+we'd start with the identity in place of `H`, i.e. steepest descent
+in the plane. Let's try both ways from the very same point.
+
+```{r first-in-plane}
+forget <- function(z) {
+  z$S <- z$Y <- NULL
+  z
+}
+
+first_in_plane <- function(fg) {
+  z <- entry(fg)
+  cold <- plane_step(forget(z), fg)
+  warm <- plane_step(z, fg)
+  c(start = z$f, empty = cold$f, two_pairs = warm$f)
+}
+
+first_steps <- rbind(
+  quadratic = first_in_plane(quad),
+  quartic = first_in_plane(quartic)
+)
+first_steps
+```
+
+Quite an advertisement for taking the trouble to transfer the
+curvature information, at least until you read the second row.
+On the quartic we'd have been better off forgetting everything.
+At least for one step.
+
+Let's keep going until the gradient points out of the plane.
+
+```{r visit}
+visit <- function(z, fg) {
+  stopifnot(outside(z$Q, z$g) <= 0.1)
+  repeat {
+    z <- plane_step(z, fg)
+    if (z$opt$is_terminated || outside(z$Q, z$g) >= 0.99) {
+      return(z)
+    }
+  }
+}
+```
+
+```{r count-plane}
+at_exit <- function(fg) {
+  start <- entry(fg)
+  cold <- visit(forget(start), fg)
+  warm <- visit(start, fg)
+  c(empty = cold$iter - start$iter, two_pairs = warm$iter - start$iter)
+}
+
+visits <- rbind(quadratic = at_exit(quad), quartic = at_exit(quartic))
+visits
+```
+
+Starting with the two pairs saves one step *in the plane* on each
+problem. The second step on the quartic makes a rather good recovery.
+
+```{r plane-contours, echo=FALSE, fig.width=6.6, fig.height=7.65, dpi=160, out.width="100%", fig.alt="Two contour plots in the plane of the first two CG steps. On the quadratic the transferred direction goes straight to the center. On the quartic the same rule takes two steps, passing below the center before turning back.", fig.cap="Contours of the function in the plane, seen from above. The square is the first step starting with an empty memory. Circles show the steps starting with the two pairs from CG."}
+plane_plot <- function() {
+  old <- par(
+    mfrow = c(2, 1),
+    mar = c(2.3, 2.4, 1.65, 0.6),
+    mgp = c(1.3, 0.25, 0),
+    tcl = -0.15,
+    las = 1,
+    family = "sans",
+    cex = 1.05
+  )
+  on.exit(par(old))
+  panel <- function(fg, title) {
+    a <- entry(fg)
+    empty <- plane_step(forget(a), fg)
+    warm <- plane_step(a, fg)
+    end <- visit(a, fg)
+    project_point <- function(z) rev(project(a$Q, z$par - a$par))
+    u <- seq(-0.35, 1.35, length.out = 180)
+    v <- seq(-0.52, 0.52, length.out = 120)
+    loss <- function(u, v) fg$fn(a$par + lift(a$Q, c(v, u)))
+    surface <- outer(u, v, Vectorize(loss))
+    blue <- "#075989"
+    orange <- "#AD4510"
+    ink <- "#203640"
+    plot(
+      NA,
+      xlim = c(-0.18, 1.13),
+      ylim = c(-0.225, 0.335),
+      asp = 1,
+      axes = FALSE,
+      xaxs = "i",
+      yaxs = "i",
+      xlab = expression(u[2]),
+      ylab = expression(u[1]),
+      col.lab = ink
+    )
+    contour(
+      u,
+      v,
+      surface,
+      levels = c(0.45, 0.65, 1, 1.5, 2, 3, 4, 5, 7, 9, 12),
+      add = TRUE,
+      drawlabels = FALSE,
+      col = "#B5C9D0",
+      lwd = 1.15
+    )
+    axis(
+      1,
+      at = seq(0, 1, 0.25),
+      col = "#81949B",
+      col.axis = ink,
+      cex.axis = 0.85
+    )
+    axis(
+      2,
+      at = c(-.2, 0, .2),
+      col = "#81949B",
+      col.axis = ink,
+      cex.axis = 0.85
+    )
+    title(main = title, adj = 0, line = 0.2, cex.main = 1.04, col.main = ink)
+    a0 <- c(0, 0)
+    e <- project_point(empty)
+    h <- project_point(warm)
+    last <- project_point(end)
+    segment <- function(from, to, color, mark) {
+      lines(rbind(from, to), col = "white", lwd = 5)
+      lines(rbind(from, to), col = color, lwd = 2.5)
+      points(
+        to[1],
+        to[2],
+        pch = mark,
+        cex = 1.15,
+        bg = color,
+        col = "white",
+        lwd = 1.4
+      )
+    }
+    segment(a0, e, orange, 22)
+    segment(a0, h, blue, 21)
+    if (end$iter > warm$iter) {
+      segment(h, last, blue, 21)
+      points(
+        h[1],
+        h[2],
+        pch = 21,
+        cex = 1.15,
+        bg = blue,
+        col = "white",
+        lwd = 1.4
+      )
+    }
+    points(0, 0, pch = 19, col = ink)
+    label <- function(x, y, what, color) {
+      pad <- 0.012
+      dx <- strwidth(what, font = 2) / 2 + pad
+      dy <- strheight(what, font = 2) / 2 + pad
+      rect(x - dx, y - dy, x + dx, y + dy, col = "#FFFFFFE6", border = NA)
+      text(x, y, what, col = color, font = 2)
+    }
+    label(0, -0.085, "Start", ink)
+    label(e[1], e[2] + 0.08, "Empty", orange)
+    label(h[1] - 0.09, h[2] - 0.095, "Two pairs", blue)
+  }
+  panel(quad, "Quadratic")
+  panel(quartic, "With the quartic term")
+}
+plane_plot()
+```
+
+<details>
+<summary>Did we really find the minimum in one step on the quadratic?</summary>
+
+The Hessian of the quadratic is $D = \mathrm{diag}(1,10,100)$. Setting
+the gradient of $h$ to zero gives $Q^T D Q u = -Q^T g$, where $g$ is
+the gradient on entry. That's only a two by two system to solve.
+
+```{r plane-minimum}
+Q <- z$Q
+D <- diag(c(1, 10, 100))
+u <- solve(crossprod(Q, D %*% Q), -project(Q, z$g))
+best_in_plane <- z$par + lift(Q, u)
+cbind(calculated = best_in_plane, observed = visit(z, quad)$par)
+```
+
+</details>
+
+```{r plane-check, include=FALSE, purl=FALSE}
+stopifnot(
+  max(abs(best_in_plane - visit(z, quad)$par)) < 1e-9,
+  first_steps[1, "two_pairs"] < first_steps[1, "empty"],
+  first_steps[2, "two_pairs"] > first_steps[2, "empty"],
+  all(visits[, "empty"] == visits[, "two_pairs"] + 1),
+  all(vapply(
+    list(quad, quartic),
+    function(fg) {
+      a <- entry(fg)
+      b <- visit(a, fg)
+      c <- visit(forget(a), fg)
+      outside(b$Q, b$g) >= 0.99 && outside(c$Q, c$g) >= 0.99
+    },
+    logical(1)
+  )),
+  visits[1, "two_pairs"] == 1,
+  visits[2, "two_pairs"] > 1
+)
+```
+
+## What can we take back out of the plane?
+
+On the quadratic, how much further would another step of L-BFGS
+in the plane get us?
+
+```{r full-gradient}
+here <- visit(z, quad)
+c(in_plane = norm2(project(here$Q, here$g)), full = norm2(here$g))
+```
+
+We've reduced the gradient in the plane to practically zero. Meanwhile
+the full gradient is still very much with us. If we went on projecting
+it into the plane we'd be throwing away almost the entire gradient.
+
+Hager and Zhang use the L-BFGS approximation for the part in the plane
+and multiply the perpendicular part by a positive number $\sigma$.
+Here's their preconditioner applied to a vector $v$, where
+$v_\perp = v - QQ^T v$.
+
+$$
+Pv = QH(Q^T v) + \sigma v_\perp .
+$$
+
+This is where it pays to have kept the **full** curvature pairs.
+We use their projections for `H` as before, including the step we
+just took. For $\sigma$ we use $s^T y / y^T y$ from that last pair,
+with upper and lower bounds. The step $s$ lies in the plane, but the
+gradient change $y$ needn't.
+
+```{r preconditioner}
+preconditioner <- function(z) {
+  Q <- z$Q
+  H <- model(z)
+  s <- z$S[, 2]
+  y <- z$Y[, 2]
+  sigma <- min(1e15, max(1e-15, dot(s, y) / dot(y)))
+  function(v) lift(Q, H(project(Q, v))) + sigma * normal(Q, v)
+}
+```
+
+We could leave in the direction $-Pg$. Or we could do what we did
+on Wood and add a multiple of the previous direction. It worked so
+well last time.
+
+```{r departure}
+exit_direction <- function(z, correct) {
+  P <- preconditioner(z)
+  d <- -P(z$g)
+  if (correct) {
+    d <- d + correction(z, P) * z$S[, 2]
+  }
+  d
+}
+```
+
+<details>
+<summary>Code for the CG correction on departure</summary>
+
+I'll use Hager and Zhang's formula from
+[section 4](https://people.clas.ufl.edu/hager/files/lcg.pdf#page=8)
+with $\theta=1$ and $\eta=0.4$. Here we're adding a multiple of
+the last displacement $s$. Multiplying a direction by the step
+length divides its coefficient by the same amount, so this gives
+us the same correction as using the direction itself.
+
+```{r correction}
+correction <- function(z, P) {
+  g <- z$g
+  s <- z$S[, 2]
+  y <- z$Y[, 2]
+  q <- dot(s, y)
+  b <- (dot(y, P(g)) - dot(y, P(y)) * dot(s, g) / q) / q
+  max(b, 0.4 * dot(s, z$old_g) / q)
+}
+```
+
+If you're comparing this with equation (4.10), `old_g` is the gradient
+before the last step in the plane. The denominator in the lower
+bound simplifies to $s^T y$ because L-BFGS maps the latest projected
+gradient change $Q^T y$ back to the projected step $Q^T s$.
+Since $s$ lies in the plane, $s^T P^{-1}s = s^T y$.
+
+</details>
+
+```{r exit-check, include=FALSE, purl=FALSE}
+check_exit <- function(fg) {
+  z <- visit(entry(fg), fg)
+  Q <- z$Q
+  H <- model(z)
+  s <- z$S[, 2]
+  y <- z$Y[, 2]
+  q <- dot(s, y)
+  sigma <- min(1e15, max(1e-15, q / dot(y)))
+  gp <- normal(Q, z$g)
+  yp <- normal(Q, y)
+  P <- function(v) lift(Q, H(project(Q, v))) + sigma * normal(Q, v)
+  b <- sigma * (dot(yp, gp) - dot(yp) * dot(s, z$g) / q) / q
+  b <- max(b, 0.4 * dot(s, z$old_g) / q)
+  stopifnot(
+    norm2(H(project(Q, y)) - project(Q, s)) < 1e-10,
+    norm2(exit_direction(z, TRUE) - (-P(z$g) + b * s)) < 1e-9
+  )
+}
+check_exit(quad)
+check_exit(quartic)
+```
+
+## Giving CG its job back
+
+The next bit of code is my favorite part of this exercise.
+To resume CG we leave out an argument.
+
+```{r leave}
+leave <- function(z, fg, correct) {
+  d <- exit_direction(z, correct)
+  first <- take(z, fg, d)
+  follow(first, function(a) take(a, fg))
+}
+```
+
+The first call to `take()` supplies our direction for the step
+out of the plane. The next call lets CG choose. It uses the direction
+we just gave it as its previous direction.
+
+Can we see that happening? If we'd started CG afresh, it would have
+chosen $-g$. Instead we expect $-g + \beta d$, where $d$ is the
+direction we left in. Let's recover the direction CG chose by
+dividing the displacement by the step length. Then we can work
+out $\beta$ independently for each of the three coordinates.
+
+```{r return-to-cg}
+end <- visit(z, quad)
+path <- leave(end, quad, correct = TRUE)
+a <- path[[1]]
+b <- path[[2]]
+d <- exit_direction(end, TRUE)
+chosen <- (b$par - a$par) / b$alpha
+(chosen + a$g) / d
+```
+
+The same nonzero number three times. Good.
+
+```{r recurrence, include=FALSE, purl=FALSE}
+y <- a$g - end$g
+q <- dot(d, y)
+beta <- max(
+  (dot(y, a$g) - dot(y) * dot(d, a$g) / q) / q,
+  0.4 * dot(d, end$g) / dot(d)
+)
+stopifnot(
+  all(abs(d) > 0),
+  norm2(chosen + a$g) > 1e-6,
+  norm2(chosen + a$g - beta * d) < 1e-9,
+  max(abs((chosen + a$g) / d - beta)) < 1e-7
+)
+```
+
+## Was it worth interrupting CG?
+
+From here on we'll always bring the two pairs from CG into the
+plane. We can reuse the very same point at the end of that visit to
+try two ways out. Both use the preconditioner $P$. The only thing
+we change is whether to add the CG correction to $-Pg$.
+
+The first two columns show the function value as we leave and one
+ordinary CG step later. The last column counts all the calls up to
+convergence, including the cost of getting into and out of the plane.
+
+<details>
+<summary>Code for running both departures from the same point</summary>
+
+```{r exits}
+compare_exits <- function(fg) {
+  z <- visit(entry(fg), fg)
+  stopifnot(!z$opt$is_terminated)
+  report <- function(correct) {
+    path <- leave(z, fg, correct)
+    work <- bill(path)[["total"]]
+    c(exit = path[[1]]$f, next_CG = path[[2]]$f, total = work)
+  }
+  rbind("No correction" = report(FALSE), "CG correction" = report(TRUE))
+}
+```
+
+</details>
+
+```{r compare}
+quadratic_result <- compare_exits(quad)
+quartic_result <- compare_exits(quartic)
+quadratic_result
+quartic_result
+```
+
+On the quadratic, the correction reduces the function value on exit
+by a factor of about `r round(quadratic_result[1, 1] / quadratic_result[2, 1])`.
+Give CG one more step and the advantage has increased to a factor
+of `r round(quadratic_result[1, 2] / quadratic_result[2, 2])`.
+The uncorrected version finishes in fewer calls.
+
+On the quartic we get a slightly worse function value on leaving
+the plane. It's still worse after the next step of CG. This time the
+correction saves `r quartic_result[1, 3] - quartic_result[2, 3]`
+evaluations.
+
+One fairly obvious experiment remains. What if we'd just left CG
+alone?
+
+```{r uninterrupted}
+uninterrupted <- function(fg) {
+  path <- follow(entry(fg), function(z) take(z, fg))
+  bill(path)
+}
+
+controls <- rbind(
+  quadratic = uninterrupted(quad),
+  quartic = uninterrupted(quartic)
+)
+controls
+```
+
+```{r compare-check, include=FALSE, purl=FALSE}
+stopifnot(
+  all(quadratic_result[2, 1:2] < quadratic_result[1, 1:2]),
+  quadratic_result[2, 3] > quadratic_result[1, 3],
+  all(quartic_result[2, 1:2] > quartic_result[1, 1:2]),
+  quartic_result[2, 3] < quartic_result[1, 3],
+  controls[1, "total"] > max(quadratic_result[, 3]),
+  controls[2, "total"] > max(quartic_result[, 3])
+)
+```
+
+By our count of evaluations, the visit paid for itself both times.
+I chose these examples because two steps of CG put us in a position
+to try this out. We haven't timed any of the R code, including
+forming the basis and rebuilding the L-BFGS approximation.
+
+## Trying your own idea
+
+On Wood we asked "is this iteration two?" With L-CG_DESCENT we asked
+"how much of the gradient is in that plane?" In both cases the answer
+helped us decide when to change the rule for choosing a direction.
+On Wood we supplied both directions ourselves. With CG we could
+leave `direction` out again as soon as we'd finished interfering.
+
+If you have a direction you'd like to try, keep the `opt` and `par`
+from just before the interesting step. Take it twice, once with
+your direction and once with the original one. If you need an L-BFGS
+approximation, keep the steps and gradient changes too.
+`lbfgs_operator()` will quite happily use a pair of vectors collected
+by somebody else.
+
+And do let both runs finish. Otherwise I'd still be trying to
+improve the second step on Wood.
