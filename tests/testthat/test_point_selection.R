@@ -165,3 +165,117 @@ test_that("a known invalid objective outranks a stationary gradient", {
   info <- mize_step_summary(s$opt, s$par, fg, 1)
   expect_identical(check_mize_convergence(info)$terminate$what, "fn_inf")
 })
+
+test_that("a search can supply the initial objective after the first check", {
+  x <- c(1, 0.001)
+  fg <- list(
+    fn = function(z) (z[1]^2 + 100 * z[2]^2) / 2,
+    gr = function(z) c(z[1], 100 * z[2])
+  )
+  # The exact line minimum more than halves f but increases ||g||_inf.
+  for (search in c("MT", "Armijo", "bold", "constant")) {
+    fit <- mize(
+      x,
+      fg,
+      method = "SD",
+      line_search = search,
+      step0 = 0.505,
+      abs_tol = NULL,
+      step_tol = NULL,
+      ginf_tol = 1e-6,
+      max_iter = 1,
+      max_fg = 4
+    )
+    expect_equal(fit$last_par, c(0.495, -0.0495))
+    expect_equal(fit$nf, 2)
+    expect_equal(fit$ng, 2)
+    expect_null(fit$g2n)
+    if (search == "constant") {
+      expect_identical(fit$best_criterion, "gr")
+      expect_identical(fit$par, x)
+    } else {
+      expect_identical(fit$best_criterion, "fn")
+      expect_equal(fit$best_iter, 1)
+      expect_identical(fit$par, fit$last_par)
+      expect_lt(fit$f, fg$fn(x) / 2)
+      expect_equal(fit$ginfn, 4.95)
+    }
+  }
+})
+
+test_that("a gradient-only success keeps the point that met the target", {
+  # Nonmonotone Armijo can step uphill to the second well.
+  fg <- list(
+    fn = function(x) x^2 * (x - 2)^2 + 0.1 * x^2 * (3 - x),
+    gr = function(x) 4 * x * (x - 1) * (x - 2) + 0.3 * x * (2 - x)
+  )
+  fit <- mize(
+    -0.5,
+    fg,
+    method = "SD",
+    line_search = "armijo",
+    nonmonotone_window = 2,
+    step0 = -0.4 / fg$gr(-0.5),
+    step_next_init = -2.1 / fg$gr(-0.1),
+    abs_tol = NULL,
+    step_tol = NULL,
+    ginf_tol = 1e-6,
+    max_iter = 2
+  )
+  expect_identical(fit$terminate$what, "ginf_tol")
+  expect_identical(fit$best_criterion, "gr")
+  expect_equal(fit$par, 2)
+  expect_gt(fit$f, fg$fn(-0.1))
+  expect_lte(fit$ginfn, 1e-6)
+
+  # A smaller infinity norm at the start must not override a 2-norm target.
+  fit <- mize(
+    c(1, 3),
+    list(fn = function(x) (3 * x[1]^2 + x[2]^2) / 2, gr = function(x) {
+      c(3 * x[1], x[2])
+    }),
+    method = "SD",
+    line_search = "constant",
+    step0 = 0.75,
+    abs_tol = NULL,
+    step_tol = NULL,
+    grad_tol = 4
+  )
+  expect_identical(fit$terminate$what, "grad_tol")
+  expect_equal(fit$par, c(-1.25, 0.75))
+  expect_lte(fit$g2n, 4)
+})
+
+test_that("sparse Armijo restores the best loss within the callback budget", {
+  for (limit in c(5, Inf)) {
+    fit <- mize(
+      1,
+      point_quadratic,
+      method = "SD",
+      line_search = "armijo",
+      step0 = 0.75,
+      step_next_init = 2.5,
+      step_down = 0.5,
+      nonmonotone_window = 3,
+      max_iter = 3,
+      max_fg = limit,
+      abs_tol = NULL,
+      step_tol = NULL,
+      ginf_tol = 0,
+      check_conv_every = 3
+    )
+    expect_identical(fit$best_criterion, "fn")
+    expect_equal(fit$best_iter, 1)
+    expect_equal(fit$par, 0.25)
+    expect_equal(fit$f, point_quadratic$fn(fit$par))
+    expect_lt(fit$f, fit$last_f)
+    if (is.finite(limit)) {
+      expect_equal(fit$nf + fit$ng, limit)
+      expect_null(fit$ginfn)
+      expect_identical(fit$terminate$what, "max_fg")
+    } else {
+      expect_equal(fit$ginfn, 0.25)
+      expect_identical(fit$terminate$what, "max_iter")
+    }
+  }
+})

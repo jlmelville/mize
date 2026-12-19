@@ -194,7 +194,7 @@ bold_driver <- function(
       sub_stage$ls_reason <- termination_reason
       sub_stage$ls_outcome <- "objective_decrease"
       if (is_last_stage(opt, stage)) {
-        opt <- set_fn_new(opt, last_fn, iter)
+        opt <- set_fn_new(opt, last_fn, iter, origin = f0)
       }
       list(opt = opt, sub_stage = sub_stage)
     },

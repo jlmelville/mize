@@ -448,7 +448,7 @@ record_search_result <- function(
   point <- result$line_point
   search$value <- point$alpha
   if (is_last_stage(opt, stage)) {
-    opt <- set_fn_new(opt, point$value, iter)
+    opt <- set_fn_new(opt, point$value, iter, origin = origin$value)
     search$gradient <- point$gradient
   }
   list(opt = opt, sub_stage = search)

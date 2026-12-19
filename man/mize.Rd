@@ -273,11 +273,7 @@ is omitted. Explicitly selecting \code{"unified"} alone uses 0.5.}
 \value{
 A list with components:
 \itemize{
-\item \code{par}: Returned parameters. When objective values are available for
-best-result tracking, this is an observed optimizer state with the lowest
-objective. If objective values never establish the comparison, \code{mize()} may
-instead use the smallest observed infinity norm of the gradient. See the
-'Convergence' section for details.
+\item \code{par}: Returned parameters selected by the rules in 'Convergence'.
 \item \code{nf}, \code{ng}: Total function and gradient evaluations, including
 observations for convergence and final reporting.
 \item \code{nh}: Total number of accepted Hessian callback evaluations. This is zero
@@ -294,8 +290,9 @@ best-versus-last naming convention.
 \item \code{best_f}: Value of the function at \code{best_par}. This is the same value as
 \code{f} and is absent under the same budget condition.
 \item \code{best_iter}: Iteration that supplied \code{par}. Zero is the starting point.
-\item \code{best_criterion}: \code{"fn"} for objective comparison, \code{"gr"} for gradient
-infinity norm, or \code{NA_character_} when no usable value was available.
+\item \code{best_criterion}: \code{"fn"} for objective comparison, \code{"gr"} for a met
+gradient-only target or gradient infinity norm comparison, or
+\code{NA_character_} when no usable value was available.
 \item \code{last_par}: Parameters from the last optimizer state before any final
 best-result restoration. This is the same as \code{par} unless \code{mize()} returns
 an earlier best point.
@@ -756,9 +753,15 @@ termination reason.
 
 Stopping describes the final transition, even if \code{par} comes from an
 earlier iteration. A known non-finite objective or gradient at the point
-being checked precludes convergence. The first finite observation sets
-the comparison for the run. Use the objective when available, otherwise
-the gradient infinity norm. Compare only iterations with that measurement.
+being checked precludes convergence. When only gradient tolerances are
+enabled and one is met, return the point that met it.
+
+Otherwise, compare objectives if available at the first observation.
+A single-stage line search can supply the starting objective and the
+first iterate's objective even if the initial check used only the gradient.
+In that case compare objectives from the start. If only gradients are
+available initially, compare their infinity norms instead.
+Compare only iterations with the selected measurement.
 The most recent minimum wins a tie. If no usable measurement is available,
 return the last point. Returned \code{f}, \code{g2n}, and \code{ginfn} refer to \code{par}.
 

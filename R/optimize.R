@@ -155,7 +155,7 @@ opt_loop <- function(
 
     best <- update_best(best, opt, par, iter, info, final)
     # A gradient requested solely for ranking must not add unrequested norms.
-    if (final && identical(best$criterion, "gr")) {
+    if (final) {
       if (is.null(opt$convergence$grad_tol)) {
         info$g2n <- NULL
       }
@@ -226,8 +226,7 @@ opt_loop <- function(
   info
 }
 
-# Compare like with like. The first available criterion fixes the ranking
-# for the run. Retain only the winning point and its known observations.
+# Compare like with like. Retain only the winner and its known observations.
 update_best <- function(best, opt, par, iter, info, final) {
   f <- if (has_fn_curr(opt, opt$iter + 1)) opt$cache$fn_curr
   g <- if (has_gr_curr(opt, opt$iter + 1)) opt$cache$gr_curr
@@ -237,7 +236,32 @@ update_best <- function(best, opt, par, iter, info, final) {
   if ((!is.null(f) && !is.finite(f)) || any(!is.finite(g))) {
     return(best)
   }
+  # A search can complete the starting observation after the initial check.
+  # Switch before comparing the first pair, never partway through a history.
+  if (
+    iter == 1 &&
+      identical(best$criterion, "gr") &&
+      !is.null(f) &&
+      isTRUE(is.finite(opt$cache$fn_start))
+  ) {
+    best$criterion <- "fn"
+    best$value <- best$f <- opt$cache$fn_start
+  }
+
   criterion <- best$criterion
+  # When only a gradient target was requested, keep the point that met it.
+  # An earlier point with lower loss or a smaller infinity norm may fail it.
+  conv <- opt$convergence
+  if (
+    isTRUE(opt$converged) &&
+      opt$terminate$what %in% c("grad_tol", "ginf_tol") &&
+      is.null(conv$abs_tol) &&
+      is.null(conv$rel_tol) &&
+      is.null(conv$step_tol)
+  ) {
+    best <- NULL
+    criterion <- "gr"
+  }
   if (is.null(criterion)) {
     criterion <- if (!is.null(f)) "fn" else "gr"
   }
@@ -316,7 +340,9 @@ opt_report <- function(
     msg <- paste0(msg, " par = ", vec_formatC(par))
   }
 
-  if (!is.null(reason)) msg <- paste(msg, "stop =", reason)
+  if (!is.null(reason)) {
+    msg <- paste(msg, "stop =", reason)
+  }
   message(msg)
 }
 
@@ -578,7 +604,11 @@ observe_point <- function(opt, par, fg, kind) {
 }
 
 # Store val as fn_new for the specified iteration
-set_fn_new <- function(opt, val, iter) {
+set_fn_new <- function(opt, val, iter, origin = NULL) {
+  # Only a single-stage search starts and ends at complete iterates.
+  if (iter == 1 && is_single_stage(opt)) {
+    opt$cache$fn_start <- origin
+  }
   opt$cache$fn_new <- val
   opt$cache$fn_new_iter <- iter
   opt

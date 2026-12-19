@@ -1,5 +1,10 @@
 # mize (development version)
 
+* `mize()` uses the starting objective observed by a single-stage line
+  search when comparing iterates, even if the initial check only requested
+  a gradient. If the only enabled tolerances are gradient tolerances and
+  one is met, `par` is the point that met it.
+
 * `mize_step_summary(..., calc_gr = TRUE)` now returns the gradient vector
   as `g` along with both norms. It reuses a cached gradient when available.
 
