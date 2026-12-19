@@ -101,7 +101,7 @@ res[c("par", "f", "status", "message")]
 #> [1] "converged"
 #> 
 #> $message
-#> [1] "Converged: abs_tol reached."
+#> [1] "Absolute objective change met abs_tol."
 ```
 
 The Rosenbrock function has a known minimum at `c(1, 1)`, where its
