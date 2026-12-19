@@ -166,7 +166,9 @@ opt_loop <- function(
       if (store_progress) {
         progress$add(info)
       }
-      if (verbose) opt_report(info, print_time = TRUE)
+      if (verbose) {
+        opt_report(info, print_time = TRUE, reason = opt$terminate$what)
+      }
     }
     if (final) {
       break
@@ -276,7 +278,8 @@ opt_report <- function(
   step_info,
   print_time = FALSE,
   print_par = FALSE,
-  par = NULL
+  par = NULL,
+  reason = NULL
 ) {
   fmsg <- ""
   if (!is.null(step_info$f)) {
@@ -313,6 +316,7 @@ opt_report <- function(
     msg <- paste0(msg, " par = ", vec_formatC(par))
   }
 
+  if (!is.null(reason)) msg <- paste(msg, "stop =", reason)
   message(msg)
 }
 

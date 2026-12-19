@@ -170,14 +170,20 @@ is_restart_iter <- function(opt, iter) {
 
 mize_termination_summary <- function(terminate) {
   what <- terminate[["what"]]
-  converged_whats <- c("abs_tol", "rel_tol", "grad_tol", "ginf_tol", "step_tol")
+  criteria <- c(
+    abs_tol = "Absolute objective change",
+    rel_tol = "Relative objective change",
+    grad_tol = "Gradient 2-norm",
+    ginf_tol = "Gradient infinity norm",
+    step_tol = "Parameter displacement"
+  )
   budget_whats <- c("max_iter", "max_fn", "max_gr", "max_fg")
   failure_whats <- c("par_inf", "fn_inf", "gr_inf", "line_search_failed")
 
-  if (what %in% converged_whats) {
+  if (what %in% names(criteria)) {
     status <- "converged"
     converged <- TRUE
-    message <- paste0("Converged: ", what, " reached.")
+    message <- paste0(criteria[[what]], " met ", what, ".")
   } else if (what %in% budget_whats) {
     status <- "budget_exhausted"
     converged <- FALSE
