@@ -377,11 +377,7 @@ mize(
 
 A list with components:
 
-- `par`: Returned parameters. When objective values are available for
-  best-result tracking, this is an observed optimizer state with the
-  lowest objective. If objective values never establish the comparison,
-  `mize()` may instead use the smallest observed infinity norm of the
-  gradient. See the 'Convergence' section for details.
+- `par`: Returned parameters selected by the rules in 'Convergence'.
 
 - `nf`, `ng`: Total function and gradient evaluations, including
   observations for convergence and final reporting.
@@ -410,8 +406,9 @@ A list with components:
 - `best_iter`: Iteration that supplied `par`. Zero is the starting
   point.
 
-- `best_criterion`: `"fn"` for objective comparison, `"gr"` for gradient
-  infinity norm, or `NA_character_` when no usable value was available.
+- `best_criterion`: `"fn"` for objective comparison, `"gr"` for a met
+  gradient-only target or gradient infinity norm comparison, or
+  `NA_character_` when no usable value was available.
 
 - `last_par`: Parameters from the last optimizer state before any final
   best-result restoration. This is the same as `par` unless `mize()`
@@ -933,12 +930,17 @@ for any other termination reason.
 
 Stopping describes the final transition, even if `par` comes from an
 earlier iteration. A known non-finite objective or gradient at the point
-being checked precludes convergence. The first finite observation sets
-the comparison for the run. Use the objective when available, otherwise
-the gradient infinity norm. Compare only iterations with that
-measurement. The most recent minimum wins a tie. If no usable
-measurement is available, return the last point. Returned `f`, `g2n`,
-and `ginfn` refer to `par`.
+being checked precludes convergence. When only gradient tolerances are
+enabled and one is met, return the point that met it.
+
+Otherwise, compare objectives if available at the first observation. A
+single-stage line search can supply the starting objective and the first
+iterate's objective even if the initial check used only the gradient. In
+that case compare objectives from the start. If only gradients are
+available initially, compare their infinity norms instead. Compare only
+iterations with the selected measurement. The most recent minimum wins a
+tie. If no usable measurement is available, return the last point.
+Returned `f`, `g2n`, and `ginfn` refer to `par`.
 
 Objective change compares distinct checked iterations. A checked
 starting value supplies the first reference, so the first update can

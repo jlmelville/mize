@@ -447,11 +447,7 @@ is omitted. Explicitly selecting <code>"unified"</code> alone uses 0.5.</p></dd>
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
-    <p>A list with components:</p><ul><li><p><code>par</code>: Returned parameters. When objective values are available for
-best-result tracking, this is an observed optimizer state with the lowest
-objective. If objective values never establish the comparison, <code>mize()</code> may
-instead use the smallest observed infinity norm of the gradient. See the
-'Convergence' section for details.</p></li>
+    <p>A list with components:</p><ul><li><p><code>par</code>: Returned parameters selected by the rules in 'Convergence'.</p></li>
 <li><p><code>nf</code>, <code>ng</code>: Total function and gradient evaluations, including
 observations for convergence and final reporting.</p></li>
 <li><p><code>nh</code>: Total number of accepted Hessian callback evaluations. This is zero
@@ -468,8 +464,9 @@ best-versus-last naming convention.</p></li>
 <li><p><code>best_f</code>: Value of the function at <code>best_par</code>. This is the same value as
 <code>f</code> and is absent under the same budget condition.</p></li>
 <li><p><code>best_iter</code>: Iteration that supplied <code>par</code>. Zero is the starting point.</p></li>
-<li><p><code>best_criterion</code>: <code>"fn"</code> for objective comparison, <code>"gr"</code> for gradient
-infinity norm, or <code>NA_character_</code> when no usable value was available.</p></li>
+<li><p><code>best_criterion</code>: <code>"fn"</code> for objective comparison, <code>"gr"</code> for a met
+gradient-only target or gradient infinity norm comparison, or
+<code>NA_character_</code> when no usable value was available.</p></li>
 <li><p><code>last_par</code>: Parameters from the last optimizer state before any final
 best-result restoration. This is the same as <code>par</code> unless <code>mize()</code> returns
 an earlier best point.</p></li>
@@ -872,9 +869,14 @@ those tolerance exits, <code>"budget_exhausted"</code> for <code>"max_iter"</cod
 termination reason.</p>
 <p>Stopping describes the final transition, even if <code>par</code> comes from an
 earlier iteration. A known non-finite objective or gradient at the point
-being checked precludes convergence. The first finite observation sets
-the comparison for the run. Use the objective when available, otherwise
-the gradient infinity norm. Compare only iterations with that measurement.
+being checked precludes convergence. When only gradient tolerances are
+enabled and one is met, return the point that met it.</p>
+<p>Otherwise, compare objectives if available at the first observation.
+A single-stage line search can supply the starting objective and the
+first iterate's objective even if the initial check used only the gradient.
+In that case compare objectives from the start. If only gradients are
+available initially, compare their infinity norms instead.
+Compare only iterations with the selected measurement.
 The most recent minimum wins a tie. If no usable measurement is available,
 return the last point. Returned <code>f</code>, <code>g2n</code>, and <code>ginfn</code> refer to <code>par</code>.</p>
 <p>Objective change compares distinct checked iterations. A checked starting
