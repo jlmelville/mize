@@ -203,32 +203,48 @@ test_that("a search can supply the initial objective after the first check", {
   }
 })
 
-test_that("a gradient-only success keeps the point that met the target", {
+test_that("a gradient stop distinguishes the stopping and returned iterates", {
   # Nonmonotone Armijo can step uphill to the second well.
   fg <- list(
     fn = function(x) x^2 * (x - 2)^2 + 0.1 * x^2 * (3 - x),
     gr = function(x) 4 * x * (x - 1) * (x - 2) + 0.3 * x * (2 - x)
   )
-  fit <- mize(
-    -0.5,
-    fg,
-    method = "SD",
-    line_search = "armijo",
-    nonmonotone_window = 2,
-    step0 = -0.4 / fg$gr(-0.5),
-    step_next_init = -2.1 / fg$gr(-0.1),
-    abs_tol = NULL,
-    step_tol = NULL,
-    ginf_tol = 1e-6,
-    max_iter = 2
-  )
+  run <- function(...) {
+    mize(
+      -0.5,
+      fg,
+      method = "SD",
+      line_search = "armijo",
+      nonmonotone_window = 2,
+      step0 = -0.4 / fg$gr(-0.5),
+      step_next_init = -2.1 / fg$gr(-0.1),
+      ginf_tol = 1e-6,
+      max_iter = 2,
+      ...
+    )
+  }
+  fit <- run(abs_tol = NULL, step_tol = NULL)
   expect_identical(fit$terminate$what, "ginf_tol")
   expect_identical(fit$best_criterion, "gr")
   expect_equal(fit$par, 2)
   expect_gt(fit$f, fg$fn(-0.1))
   expect_lte(fit$ginfn, 1e-6)
+  expect_identical(fit$message, "Gradient infinity norm met ginf_tol.")
 
-  # A smaller infinity norm at the start must not override a 2-norm target.
+  # With change tests enabled the lower first well wins instead.
+  expect_length(capture_mize_messages(restored <- run()), 0)
+  note <- "Stopped at iteration 2 and returned iteration 1."
+  expect_identical(restored$message, paste(fit$message, note))
+  expect_equal(c(restored$iter, restored$best_iter), c(2, 1))
+  expect_lt(restored$f, restored$last_f)
+  expect_lte(restored$terminate$val, 1e-6)
+  expect_gt(restored$ginfn, 1e-6)
+  messages <- capture_mize_messages(logged <- run(verbose = TRUE))
+  expect_identical(tail(messages, 1), note)
+  expect_identical(logged, restored)
+})
+
+test_that("a smaller infinity norm cannot override a gradient-only 2-norm target", {
   fit <- mize(
     c(1, 3),
     list(fn = function(x) (3 * x[1]^2 + x[2]^2) / 2, gr = function(x) {

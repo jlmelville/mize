@@ -183,15 +183,13 @@ opt_loop <- function(
     )
   }
 
-  # Only point-specific diagnostics change when returning an earlier iterate.
+  # Keep the stopping reason tied to the final transition.
   info$last_par <- par
   info$last_f <- info$f
   info$best_iter <- iter
   info$best_criterion <- if (is.null(best)) NA_character_ else best$criterion
+  info$message <- opt$message
   if (!is.null(best) && best$iter != iter) {
-    if (verbose) {
-      message("Returning best result found")
-    }
     par <- best$par
     info$best_iter <- best$iter
     if (is.null(info$last_f)) {
@@ -212,13 +210,21 @@ opt_loop <- function(
     for (field in c("f", "g2n", "ginfn", "nf", "ng")) {
       info[[field]] <- result[[field]]
     }
+    note <- paste0(
+      "Stopped at iteration ",
+      iter,
+      " and returned iteration ",
+      best$iter,
+      "."
+    )
+    info$message <- paste(info$message, note)
+    if (verbose) message(note)
   }
   info$par <- info$best_par <- par
   info$best_f <- info$f
   info$terminate <- opt$terminate
   info$converged <- opt$converged
   info$status <- opt$status
-  info$message <- opt$message
   if (store_progress) {
     info$progress <- progress$finish()
   }
