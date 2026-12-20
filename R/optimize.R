@@ -341,7 +341,7 @@ opt_report <- function(
   }
 
   if (!is.null(reason)) {
-    msg <- paste(msg, "stop =", reason)
+    msg <- paste0(msg, " stop = ", reason, fallback_note(reason, step_info))
   }
   message(msg)
 }

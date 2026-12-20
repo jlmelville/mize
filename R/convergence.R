@@ -168,7 +168,24 @@ is_restart_iter <- function(opt, iter) {
   !is.null(opt$restart_at) && opt$restart_at == iter
 }
 
-mize_termination_summary <- function(terminate) {
+# A small change can coincide with an incomplete search. Describe the
+# terminal search without inferring a global limit from its local result.
+fallback_note <- function(what, step) {
+  if (
+    what %in%
+      c("abs_tol", "rel_tol", "step_tol") &&
+      identical(step$ls_outcome, "improving_fallback")
+  ) {
+    return(paste0(
+      " (line search used an improving fallback, ",
+      step$ls_reason,
+      ")"
+    ))
+  }
+  ""
+}
+
+mize_termination_summary <- function(terminate, last_step = NULL) {
   what <- terminate[["what"]]
   criteria <- c(
     abs_tol = "Absolute objective change",
@@ -183,7 +200,13 @@ mize_termination_summary <- function(terminate) {
   if (what %in% names(criteria)) {
     status <- "converged"
     converged <- TRUE
-    message <- paste0(criteria[[what]], " met ", what, ".")
+    message <- paste0(
+      criteria[[what]],
+      " met ",
+      what,
+      fallback_note(what, last_step),
+      "."
+    )
   } else if (what %in% budget_whats) {
     status <- "budget_exhausted"
     converged <- FALSE
@@ -218,7 +241,7 @@ mize_termination_summary <- function(terminate) {
 }
 
 set_mize_termination <- function(opt, terminate) {
-  summary <- mize_termination_summary(terminate)
+  summary <- mize_termination_summary(terminate, opt$last_step)
   opt$terminate <- terminate
   opt$is_terminated <- TRUE
   opt$converged <- summary$converged
