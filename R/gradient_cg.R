@@ -8,13 +8,11 @@
 cg_direction <- function(
   cg_update = pr_plus_update,
   preconditioner = preconditioner_config(),
-  memory = 5,
-  eps = .Machine$double.eps
+  memory = 5
 ) {
   memory <- if (preconditioner$type == "l-bfgs") memory
   make_direction(list(
     cg_update = cg_update,
-    eps = eps,
     init = function(opt, stage, sub_stage, par, fg, iter) {
       if (preconditioner$type == "l-bfgs") {
         sub_stage$preconditioner <- lbfgs_history(memory)
@@ -38,7 +36,6 @@ cg_direction <- function(
           gm,
           gm_old,
           pm_old,
-          sub_stage$eps,
           wm = wm,
           preconditioner = pc$apply
         )
@@ -73,6 +70,10 @@ cg_direction <- function(
 # CG update formulae, grouped according to their numerators similar to the
 # discussion in Hager and Zhang's survey paper
 #
+# cg_direction supplies wm = P gm (or gm without preconditioning). Use the
+# actual inner products in the ratios. An additive epsilon can dominate or
+# reverse a small denominator. Non-finite coefficients trigger a restart.
+#
 # The FR, CD and DY updates are all susceptible to "jamming": they can end up
 # with very small step sizes and make little progress.
 #
@@ -83,69 +84,20 @@ cg_direction <- function(
 # it is easy to derive from the other examples.
 
 # Fletcher-Reeves update.
-fr_update <- function(
-  gm,
-  gm_old,
-  pm_old,
-  eps = .Machine$double.eps,
-  wm = NULL,
-  preconditioner = NULL
-) {
-  if (!is.null(preconditioner)) {
-    if (is.null(wm)) {
-      wm <- preconditioner(gm)
-    }
-    wm_old <- preconditioner(gm_old)
-  } else {
-    if (is.null(wm)) {
-      wm <- gm
-    }
-    wm_old <- gm_old
-  }
-  dot(gm, wm) / (dot(gm_old, wm_old) + eps)
+fr_update <- function(gm, gm_old, pm_old, wm, preconditioner = NULL) {
+  wm_old <- if (is.null(preconditioner)) gm_old else preconditioner(gm_old)
+  dot(gm, wm) / dot(gm_old, wm_old)
 }
 
 # Conjugate Descent update due to Fletcher.
-cd_update <- function(
-  gm,
-  gm_old,
-  pm_old,
-  eps = .Machine$double.eps,
-  wm = NULL,
-  preconditioner = NULL
-) {
-  if (!is.null(preconditioner)) {
-    if (is.null(wm)) {
-      wm <- preconditioner(gm)
-    }
-  } else {
-    if (is.null(wm)) {
-      wm <- gm
-    }
-  }
-  dot(-gm, wm) / (dot(pm_old, gm_old) + eps)
+cd_update <- function(gm, gm_old, pm_old, wm, preconditioner = NULL) {
+  dot(-gm, wm) / dot(pm_old, gm_old)
 }
 
 # The Dai-Yuan update.
-dy_update <- function(
-  gm,
-  gm_old,
-  pm_old,
-  eps = .Machine$double.eps,
-  wm = NULL,
-  preconditioner = NULL
-) {
+dy_update <- function(gm, gm_old, pm_old, wm, preconditioner = NULL) {
   ym <- gm - gm_old
-  if (!is.null(preconditioner)) {
-    if (is.null(wm)) {
-      wm <- preconditioner(gm)
-    }
-  } else {
-    if (is.null(wm)) {
-      wm <- gm
-    }
-  }
-  dot(gm, wm) / (dot(pm_old, ym) + eps)
+  dot(gm, wm) / dot(pm_old, ym)
 }
 
 # HS, PR and LS share a numerator. According to Hager and Zhang, they
@@ -153,23 +105,9 @@ dy_update <- function(
 # being known about their provable global convergence properties.
 
 # The Hestenes-Stiefel update.
-hs_update <- function(
-  gm,
-  gm_old,
-  pm_old,
-  eps = .Machine$double.eps,
-  wm = NULL,
-  preconditioner = NULL
-) {
+hs_update <- function(gm, gm_old, pm_old, wm, preconditioner = NULL) {
   ym <- gm - gm_old
-  if (!is.null(preconditioner)) {
-    if (is.null(wm)) {
-      wm <- preconditioner(gm)
-    }
-  } else {
-    wm <- gm
-  }
-  dot(ym, wm) / (dot(pm_old, ym) + eps)
+  dot(ym, wm) / dot(pm_old, ym)
 }
 
 # An "HS+" modification of Hestenes-Stiefel, in analogy to the "PR+" variant of
@@ -178,116 +116,38 @@ hs_update <- function(
 # Hager, W. W., & Zhang, H. (2006).
 # A survey of nonlinear conjugate gradient methods.
 # *Pacific journal of Optimization*, *2*(1), 35-58.
-hs_plus_update <- function(
-  gm,
-  gm_old,
-  pm_old,
-  eps = .Machine$double.eps,
-  wm = NULL,
-  preconditioner = NULL
-) {
-  beta <- hs_update(
-    gm,
-    gm_old,
-    pm_old,
-    eps,
-    wm = wm,
-    preconditioner = preconditioner
-  )
+hs_plus_update <- function(gm, gm_old, pm_old, wm, preconditioner = NULL) {
+  beta <- hs_update(gm, gm_old, pm_old, wm, preconditioner)
   max(0, beta)
 }
 
 # The Polak-Ribiere method for updating the CG direction. Also known as
 # Polak-Ribiere-Polyak (PRP)
-pr_update <- function(
-  gm,
-  gm_old,
-  pm_old,
-  eps = .Machine$double.eps,
-  wm = NULL,
-  preconditioner = NULL
-) {
+pr_update <- function(gm, gm_old, pm_old, wm, preconditioner = NULL) {
   ym <- gm - gm_old
-  if (!is.null(preconditioner)) {
-    if (is.null(wm)) {
-      wm <- preconditioner(gm)
-    }
-    wm_old <- preconditioner(gm_old)
-  } else {
-    if (is.null(wm)) {
-      wm <- gm
-    }
-    wm_old <- gm_old
-  }
-  dot(wm, ym) / (dot(gm_old, wm_old) + eps)
+  wm_old <- if (is.null(preconditioner)) gm_old else preconditioner(gm_old)
+  dot(wm, ym) / dot(gm_old, wm_old)
 }
 
 # The "PR+" update due to Powell. Polak-Ribiere update, but if negative,
 # restarts the CG from steepest descent. Prevents a possible lack of
 # convergence when using a Wolfe line search.
-pr_plus_update <- function(
-  gm,
-  gm_old,
-  pm_old,
-  eps = .Machine$double.eps,
-  wm = NULL,
-  preconditioner = NULL
-) {
-  beta <- pr_update(
-    gm,
-    gm_old,
-    pm_old,
-    eps,
-    wm = wm,
-    preconditioner = preconditioner
-  )
+pr_plus_update <- function(gm, gm_old, pm_old, wm, preconditioner = NULL) {
+  beta <- pr_update(gm, gm_old, pm_old, wm, preconditioner)
   max(0, beta)
 }
 
 # Liu-Storey update
-ls_update <- function(
-  gm,
-  gm_old,
-  pm_old,
-  eps = .Machine$double.eps,
-  wm = NULL,
-  preconditioner = NULL
-) {
+ls_update <- function(gm, gm_old, pm_old, wm, preconditioner = NULL) {
   ym <- gm - gm_old
-  if (!is.null(preconditioner)) {
-    if (is.null(wm)) {
-      wm <- preconditioner(gm)
-    }
-  } else {
-    if (is.null(wm)) {
-      wm <- gm
-    }
-  }
-  dot(-ym, wm) / (dot(pm_old, gm_old) + eps)
+  dot(-ym, wm) / dot(pm_old, gm_old)
 }
 
 # Hager-Zhang update as used in CG_DESCENT, theta = 2
-hz_update <- function(
-  gm,
-  gm_old,
-  pm_old,
-  eps = .Machine$double.eps,
-  wm = NULL,
-  preconditioner = NULL
-) {
+hz_update <- function(gm, gm_old, pm_old, wm, preconditioner = NULL) {
   ym <- gm - gm_old
-  if (!is.null(preconditioner)) {
-    vm <- preconditioner(ym)
-    if (is.null(wm)) {
-      wm <- preconditioner(gm)
-    }
-  } else {
-    vm <- ym
-    if (is.null(wm)) {
-      wm <- gm
-    }
-  }
-  ipy <- 1 / (dot(pm_old, ym) + eps)
+  vm <- if (is.null(preconditioner)) ym else preconditioner(ym)
+  ipy <- 1 / dot(pm_old, ym)
   (dot(ym, wm) * ipy) - 2 * dot(ym, vm) * ipy * dot(pm_old, gm) * ipy
 }
 
@@ -295,37 +155,16 @@ hz_update <- function(
 # convergence. Analogous to the PR+ and HS+ updates, but dynamically adjusts
 # the lower bound as convergence occurs. Choice of eta is from the CG_DESCENT
 # paper
-hz_plus_update <- function(
-  gm,
-  gm_old,
-  pm_old,
-  eps = .Machine$double.eps,
-  wm = NULL,
-  preconditioner = NULL
-) {
-  beta <- hz_update(
-    gm,
-    gm_old,
-    pm_old,
-    eps,
-    wm = wm,
-    preconditioner = preconditioner
-  )
+hz_plus_update <- function(gm, gm_old, pm_old, wm, preconditioner = NULL) {
+  beta <- hz_update(gm, gm_old, pm_old, wm, preconditioner)
   eta <- 0.01
   eta_k <- -1 / (norm2(pm_old) * min(eta, norm2(gm_old)))
   max(eta_k, beta)
 }
 
 # Hager and Zhang (2013), (2.8) and (2.10) with P = I, theta = 1
-# and eta = 0.4. An additive epsilon would change beta for small gradients.
-hz2013_update <- function(
-  gm,
-  gm_old,
-  pm_old,
-  eps = .Machine$double.eps,
-  wm = NULL,
-  preconditioner = NULL
-) {
+# and eta = 0.4.
+hz2013_update <- function(gm, gm_old, pm_old, wm, preconditioner = NULL) {
   ym <- gm - gm_old
   py <- dot(pm_old, ym)
   pp <- dot(pm_old)
@@ -341,30 +180,9 @@ hz2013_update <- function(
 }
 
 # The PR-FR update suggested by Gilbert and Nocedal (1992)
-prfr_update <- function(
-  gm,
-  gm_old,
-  pm_old,
-  eps = .Machine$double.eps,
-  wm = NULL,
-  preconditioner = NULL
-) {
-  bpr <- pr_update(
-    gm,
-    gm_old,
-    pm_old,
-    eps = eps,
-    wm = wm,
-    preconditioner = preconditioner
-  )
-  bfr <- fr_update(
-    gm,
-    gm_old,
-    pm_old,
-    eps = eps,
-    wm = wm,
-    preconditioner = preconditioner
-  )
+prfr_update <- function(gm, gm_old, pm_old, wm, preconditioner = NULL) {
+  bpr <- pr_update(gm, gm_old, pm_old, wm, preconditioner)
+  bfr <- fr_update(gm, gm_old, pm_old, wm, preconditioner)
   if (!is.finite(bpr) || !is.finite(bfr)) {
     # Let the direction builder restart without comparing NaN coefficients.
     return(NA_real_)

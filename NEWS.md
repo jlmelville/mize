@@ -4,6 +4,10 @@
   optimizer and its stopping tests. Callbacks, returned parameters and
   reported objective values stay in the original units.
 
+* Conjugate gradient updates now use the actual inner products in their
+  denominators. A fixed offset could distort directions and slow convergence
+  when gradients were small, including after division by a large `fnscale`.
+
 * `mize()` uses the starting objective observed by a single-stage line
   search when comparing iterates, even if the initial check only requested
   a gradient. If the only enabled tolerances are gradient tolerances and

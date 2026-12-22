@@ -1,3 +1,78 @@
+cg_updates <- c(
+  "FR",
+  "CD",
+  "DY",
+  "HS",
+  "HS+",
+  "PR",
+  "PR+",
+  "LS",
+  "HZ",
+  "HZ+",
+  "HZ2013",
+  "PRFR"
+)
+
+test_that("CG keeps the conjugate direction when the loss is scaled down", {
+  fg <- list(
+    fn = function(x) (x[1]^2 + 3 * x[2]^2) / 2,
+    gr = function(x) c(x[1], 3 * x[2])
+  )
+  # The exact first step gives orthogonal gradients (3, 3) and (1.5, -1.5).
+  # Every update has beta = 1/4, even when the products are smaller than eps.
+  for (update in cg_updates) {
+    for (s in c(1, 2^30)) {
+      fit <- mize(
+        c(3, 1),
+        fg,
+        method = "CG",
+        cg_update = update,
+        fnscale = s,
+        line_search = "constant",
+        step0 = s / 2,
+        max_iter = 2,
+        abs_tol = NULL,
+        step_tol = NULL
+      )
+      expect_equal(fit$last_par, c(3, -1) / 8, info = paste(update, s))
+    }
+  }
+})
+
+test_that("default CG reaches the same gradient target in original units", {
+  fg <- rosenbrock_fg[c("fn", "gr")]
+  for (s in c(1, 1e4, 1e6)) {
+    fit <- mize(
+      rb0,
+      fg,
+      method = "CG",
+      fnscale = s,
+      ginf_tol = 1e-6 / s,
+      abs_tol = NULL,
+      step_tol = NULL,
+      max_iter = 100
+    )
+    expect_identical(fit$terminate$what, "ginf_tol", info = paste("fnscale", s))
+    expect_lte(max(abs(fg$gr(fit$par))), 1e-6)
+  }
+})
+
+test_that("CG restarts when the gradient difference gives a zero denominator", {
+  fg <- list(fn = function(x) x, gr = function(x) 1)
+  for (update in c("DY", "HS", "HS+", "HZ", "HZ+")) {
+    fit <- mize(
+      0,
+      fg,
+      method = "CG",
+      cg_update = update,
+      line_search = "constant",
+      step0 = 1,
+      max_iter = 2
+    )
+    expect_equal(fit$last_par, -2, info = update)
+  }
+})
+
 test_that("CG restarts when recurrence arithmetic is unusable", {
   # Isolate coefficient, candidate-vector, and slope overflow before line search.
   cases <- list(
@@ -21,20 +96,7 @@ test_that("CG restarts when recurrence arithmetic is unusable", {
 
 test_that("CG arithmetic fallback is usable or fails explicitly downstream", {
   fg <- list(fn = function(x) sum(x), gr = function(x) rep(1e200, length(x)))
-  for (update in c(
-    "FR",
-    "CD",
-    "DY",
-    "HS",
-    "HS+",
-    "PR",
-    "PR+",
-    "LS",
-    "HZ",
-    "HZ+",
-    "HZ2013",
-    "PRFR"
-  )) {
+  for (update in cg_updates) {
     result <- mize(
       0,
       fg,

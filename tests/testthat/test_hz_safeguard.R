@@ -12,13 +12,14 @@ test_that("HZ+ clips using both Euclidean norms in equation 8", {
       (sqrt(sum(case$p^2)) *
         min(0.01, sqrt(sum(case$old^2))))
     expect_lt(beta, lower)
-    expect_equal(hz_update(case$g, case$old, case$p, eps = 0), beta)
-    expect_equal(hz_plus_update(case$g, case$old, case$p, eps = 0), lower)
+    expect_equal(hz_update(case$g, case$old, case$p, wm = case$g), beta)
+    expect_equal(hz_plus_update(case$g, case$old, case$p, wm = case$g), lower)
   }
   # Also retain an unrestricted negative coefficient when it meets the bound.
+  g <- c(-1, 1)
   expect_equal(
-    hz_plus_update(c(-1, 1), c(2, -1), c(-10, 0), eps = 0),
-    hz_update(c(-1, 1), c(2, -1), c(-10, 0), eps = 0)
+    hz_plus_update(g, c(2, -1), c(-10, 0), wm = g),
+    hz_update(g, c(2, -1), c(-10, 0), wm = g)
   )
 })
 
@@ -28,8 +29,10 @@ test_that("HZ2013 clips large negative coefficients and preserves small ones", {
   for (scale in c(1, 1e-12)) {
     old <- scale * c(1, 2)
     p <- scale * c(-1, 0)
-    expect_equal(hz2013_update(scale * c(0, 1), old, p), -0.4)
-    expect_equal(hz2013_update(scale * c(0, 1.875), old, p), -15 / 64)
+    g <- scale * c(0, 1)
+    expect_equal(hz2013_update(g, old, p, wm = g), -0.4)
+    g <- scale * c(0, 1.875)
+    expect_equal(hz2013_update(g, old, p, wm = g), -15 / 64)
   }
 })
 

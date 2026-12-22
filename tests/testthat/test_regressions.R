@@ -533,19 +533,30 @@ test_that("function-valued momentum schedules may still take max_iter", {
   expect_equal(tail(res$progress$mu, 1), 1)
 })
 
-test_that("CG helper updates default to the unpreconditioned gradient", {
-  gm <- c(1, 2)
-  gm_old <- c(2, 1)
-  pm_old <- -gm_old
-
-  expect_equal(
-    hz_plus_update(gm, gm_old, pm_old),
-    hz_plus_update(gm, gm_old, pm_old, wm = gm)
+test_that("CG supplies the current preconditioned gradient to compound updates", {
+  # With P = diag(1, 4) the first direction is (-3, -6). After the
+  # exact first step both formulas give beta = 1/4, including at small scale.
+  fg <- list(
+    fn = function(x) (x[1]^2 + 0.75 * x[2]^2) / 2,
+    gr = function(x) c(x[1], 0.75 * x[2]),
+    hi = function(x) c(1, 4)
   )
-  expect_equal(
-    prfr_update(gm, gm_old, pm_old),
-    prfr_update(gm, gm_old, pm_old, wm = gm)
-  )
+  for (update in c("HZ+", "PRFR")) {
+    fit <- mize(
+      c(3, 2),
+      fg,
+      method = "CG",
+      cg_update = update,
+      preconditioner = "hi",
+      line_search = "constant",
+      step0 = 0.5,
+      fnscale = 2^60,
+      max_iter = 2,
+      abs_tol = NULL,
+      step_tol = NULL
+    )
+    expect_equal(fit$last_par, c(3, -2) / 8, info = update)
+  }
 })
 
 test_that("relative function convergence handles zero baselines", {
