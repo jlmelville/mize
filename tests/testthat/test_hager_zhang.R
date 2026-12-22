@@ -677,7 +677,7 @@ test_that("Hager-Zhang rejects unusable initial slopes without a callback", {
       stop("line evaluator should not be called")
     }
 
-    result <- make_hager_zhang_search()(
+    result <- make_hager_zhang_search(0.05, 0.1)(
       evaluate_line = evaluate,
       initial_point = initial_point,
       initial_alpha = 1,
@@ -707,7 +707,7 @@ test_that("Hager-Zhang does not return an unusable recovered step", {
     )
   }
 
-  result <- make_hager_zhang_search(max_evaluations = 1)(
+  result <- make_hager_zhang_search(0.05, 0.1, max_evaluations = 1)(
     evaluate_line = evaluate,
     initial_point = initial_point,
     initial_alpha = 1,

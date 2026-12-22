@@ -202,26 +202,7 @@ mize_step <- function(opt, par, fg, direction = NULL) {
 #'   [check_mize_convergence()]. Omit it to keep the optimizer's current
 #'   limit. Supply a non-negative integer to change the limit or `Inf`
 #'   to remove it.
-#' @param max_fn (Optional). Maximum number of function evaluations. See the
-#'   'Convergence' section of [mize()] for details.
-#' @param max_gr (Optional). Maximum number of gradient evaluations. See the
-#'   'Convergence' section of [mize()] for details.
-#' @param max_fg (Optional). Maximum number of function or gradient evaluations.
-#'   See the 'Convergence' section of [mize()] for details.
-#' @param abs_tol (Optional). Absolute tolerance for comparing two function
-#'   evaluations. See the 'Convergence' section of [mize()] for
-#'   details.
-#' @param rel_tol (Optional). Relative tolerance for comparing two function
-#'   evaluations. See the 'Convergence' section of [mize()] for
-#'   details.
-#' @param grad_tol (Optional). Absolute tolerance for the length (l2-norm) of
-#'   the gradient vector. See the 'Convergence' section of [mize()]
-#'   for details.
-#' @param ginf_tol (Optional). Absolute tolerance for the infinity norm (maximum
-#'   absolute component) of the gradient vector. See the 'Convergence' section
-#'   of [mize()] for details.
-#' @param step_tol (Optional). Absolute tolerance for the size of the parameter
-#'   update. See the 'Convergence' section of [mize()] for details.
+#' @inheritParams make_mize
 #' @return Initialized optimizer.
 #' @export
 #' @examples

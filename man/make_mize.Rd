@@ -61,9 +61,9 @@ make_mize(
 \arguments{
 \item{method}{Optimization method. See 'Details' of \code{\link[=mize]{mize()}}.}
 
-\item{norm_direction}{If \code{TRUE}, then the steepest descent direction is
-normalized to unit length. Useful for adaptive step size methods where the
-previous step size is used to initialize the next iteration.}
+\item{norm_direction}{If \code{TRUE}, then the steepest descent direction
+is normalized to unit length. Useful for adaptive step size methods where
+the previous step size is used to initialize the next iteration.}
 
 \item{scale_hess}{If \code{TRUE}, scale the initial inverse-Hessian approximation
 using the heuristic described by Nocedal and Wright. BFGS and SR1 apply the
@@ -141,11 +141,11 @@ Plain SD with backtracking also accepts \code{"BB1"}, \code{"BB2"} and \code{"BB
 \item{try_newton_step}{Adjust calculated initial steps toward a unit step.
 See the line search defaults in \code{\link[=mize]{mize()}}.}
 
-\item{ls_max_fn}{Maximum number of function evaluations allowed during a line
-search.}
+\item{ls_max_fn}{Maximum number of function evaluations allowed during a
+line search.}
 
-\item{ls_max_gr}{Maximum number of gradient evaluations allowed during a line
-search.}
+\item{ls_max_gr}{Maximum number of gradient evaluations allowed during a
+line search.}
 
 \item{ls_max_fg}{Maximum number of function or gradient evaluations allowed
 during a line search.}
@@ -158,8 +158,9 @@ fallbacks to \code{step0} are exempt.}
 applies for \code{line_search = "more-thuente"}.}
 
 \item{ls_safe_cubic}{(Optional). If \code{TRUE}, check that cubic
-interpolation in the Wolfe line search does not produce too small a value.
-Only applies for \code{line_search = "more-thuente"}.}
+interpolation in the Wolfe line search does not produce too small a value,
+using method of Xie and Schlick (2002). Only applies for
+\code{line_search = "more-thuente"}.}
 
 \item{strong_curvature}{(Optional). If \code{TRUE} use the strong
 curvature condition in Wolfe line search. See the 'Line Search' section of
@@ -193,8 +194,8 @@ determines its own starting coefficient.}
 \item{restart}{Momentum restart rule, one of \code{"none"}, \code{"fn"}, \code{"gr"}, or
 \code{"speed"}. Requires an active momentum schedule for a restart.}
 
-\item{restart_wait}{Number of iterations to wait between restarts. Ignored if
-\code{restart} is \code{NULL}.}
+\item{restart_wait}{Number of iterations to wait between restarts. Ignored
+if \code{restart} is \code{NULL}.}
 
 \item{par}{(Optional) Initial values for the function to be optimized over.}
 

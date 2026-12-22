@@ -206,16 +206,6 @@ mize_validate_initial_par <- function(par) {
 #' convergence checking.
 #'
 #' @param method Optimization method. See 'Details' of [mize()].
-#' @param norm_direction If `TRUE`, then the steepest descent direction is
-#'   normalized to unit length. Useful for adaptive step size methods where the
-#'   previous step size is used to initialize the next iteration.
-#' @param scale_hess If `TRUE`, scale the initial inverse-Hessian approximation
-#'   using the heuristic described by Nocedal and Wright. BFGS and SR1 apply the
-#'   scaling before the first quasi-Newton update if it has positive curvature;
-#'   L-BFGS applies it at every iteration with stored curvature history. Ignored
-#'   otherwise.
-#' @param memory Number of curvature pairs to store for L-BFGS or its use as a
-#'   CG or TN preconditioner. Must be a positive integer.
 #' @param cg_update Type of update to use for the `"CG"` method. See
 #'   "Optimization Methods" in [mize()]. `"HZ2013"` requires unpreconditioned CG.
 #'   Ignored if `method` is not `"CG"`.
@@ -225,11 +215,6 @@ mize_validate_initial_par <- function(par) {
 #'   as described in [mize()]. A directly supplied function remains part of
 #'   the optimizer across [mize_init()] calls. Other methods ignore this
 #'   argument.
-#' @param tn_init Type of initialization to use in inner loop of Truncated
-#'   Newton. Use `0` to use the zero vector (the usual TN initialization),
-#'   or `"previous"` to use the final result from the previous iteration,
-#'   as suggested by Martens (2010). Applies only if `method = "TN"`,
-#'   ignored otherwise.
 #' @inheritParams mize
 #' @param nest_q NAG momentum parameter. Must take a value between 0 (largest
 #'   momentum) and 1 (zero momentum, giving steepest descent). Ignored unless
@@ -237,47 +222,6 @@ mize_validate_initial_par <- function(par) {
 #' @param nest_convex_approx If `TRUE`, then use an approximation due to
 #'   Sutskever for calculating the momentum parameter in the NAG method. Only
 #'   applies with the `"nsconvex"` schedule.
-#' @param nest_burn_in Number of iterations to wait before using non-zero
-#'   momentum with the `"nsconvex"` schedule. The wait starts again after
-#'   each momentum restart.
-#' @param step_up Value by which to increase the step size for the `"bold"`
-#'   step size method or the `"DBD"` method.
-#' @param step_up_fun Operator to use when combining the current step size with
-#'   `step_up`. Can be one of `"*"` (to multiply the current step size
-#'   with `step_up`) or `"+"` (to add).
-#' @param dbd_weight Numeric weighting value used by the `"DBD"` method only,
-#'   and only if no momentum scheme is provided. Must be between 0 and 1,
-#'   inclusive.
-#' @param line_search Line search or step rule. Use `"AdGD"` for adaptive
-#'   gradient descent with unnormalized SD and no momentum. See the Line
-#'   Search section of [mize()].
-#' @param nonmonotone_window Positive integer giving the number of recent
-#'   objective values in the Armijo reference, including the current value.
-#'   The default of 1 requires decrease from the current point. Larger windows
-#'   require `method = "SD"` with backtracking, no normalization and no momentum.
-#' @param c1,c2 Line search constants. Wolfe and Armijo searches use `c1`
-#'   for sufficient decrease, with `0 < c1 < 1`. Only Wolfe searches use
-#'   `c2` for curvature, with `c1 < c2 < 1`.
-#' @param step0 Starting step length or initializer. AdGD requires a positive
-#'   finite number. See [mize()] for the available search initializers.
-#' @param step_next_init Initial step for later Wolfe or backtracking searches.
-#'   Plain SD with backtracking also accepts `"BB1"`, `"BB2"` and `"BB-alt"`.
-#' @param try_newton_step Adjust calculated initial steps toward a unit step.
-#'   See the line search defaults in [mize()].
-#' @param ls_max_fn Maximum number of function evaluations allowed during a line
-#'   search.
-#' @param ls_max_gr Maximum number of gradient evaluations allowed during a line
-#'   search.
-#' @param ls_max_fg Maximum number of function or gradient evaluations allowed
-#'   during a line search.
-#' @param ls_max_alpha Maximum value of alpha allowed during line search. Only
-#'   applies for `line_search = "more-thuente"`.
-#' @param ls_max_alpha_mult Limit the next Wolfe or backtracking proposal to
-#'   this multiple of the previous positive step. First-step estimates and
-#'   fallbacks to `step0` are exempt.
-#' @param ls_safe_cubic (Optional). If `TRUE`, check that cubic
-#'   interpolation in the Wolfe line search does not produce too small a value.
-#'   Only applies for `line_search = "more-thuente"`.
 #' @param strong_curvature (Optional). If `TRUE` use the strong
 #'   curvature condition in Wolfe line search. See the 'Line Search' section of
 #'   [mize()] for details.
@@ -286,25 +230,7 @@ mize_validate_initial_par <- function(par) {
 #'   [mize()] for details.
 #' @param mom_type Momentum type. Choose `"classical"`, `"nesterov"` or
 #'   `"unified"`. See the Momentum section of [mize()].
-#' @param mom_lambda Fixed unified momentum weight from 0 (classical) to 1
-#'   (Nesterov). Supplying it selects `mom_type = "unified"` when `mom_type`
-#'   is omitted. Explicitly selecting `"unified"` alone uses 0.5.
 #' @param mom_schedule Momentum schedule. See 'Details' of [mize()].
-#' @param mom_init Numeric initial momentum value. Required for the
-#'   `"ramp"` and `"switch"` momentum schedules.
-#' @param mom_final Numeric final momentum value. Required for the
-#'   `"ramp"` and `"switch"` momentum schedules.
-#' @param mom_switch_iter For `mom_schedule` `"switch"` only, the
-#'   iteration when `mom_init` is changed to `mom_final`.
-#' @param mom_linear_weight Multiply the gradient step by one minus the
-#'   current momentum coefficient.
-#' @param use_init_mom Use the scheduled coefficient on the first step and
-#'   after a restart instead of forcing it to zero. The exact NAG schedule
-#'   determines its own starting coefficient.
-#' @param restart Momentum restart rule, one of `"none"`, `"fn"`, `"gr"`, or
-#'   `"speed"`. Requires an active momentum schedule for a restart.
-#' @param restart_wait Number of iterations to wait between restarts. Ignored if
-#'   `restart` is `NULL`.
 #' @param par (Optional) Initial values for the function to be optimized over.
 #' @param fg (Optional). Function and gradient list. See 'Details' of
 #'   [mize()].
@@ -415,8 +341,6 @@ make_mize <- function(
   nonmonotone_window = 1,
   mom_lambda = NULL
 ) {
-  # Gradient Descent Direction configuration
-  dir_type <- NULL
   method <- mize_match_choice(
     method,
     "method",
@@ -451,14 +375,134 @@ make_mize <- function(
   if (method %in% c("cg", "tn")) {
     preconditioner <- preconditioner_config(preconditioner)
   }
+  direction <- resolve_direction(
+    method = method,
+    norm_direction = norm_direction,
+    scale_hess = scale_hess,
+    memory = memory,
+    cg_update = cg_update,
+    preconditioner = preconditioner,
+    tn_init = tn_init,
+    tn_exit = tn_exit
+  )
+  rule <- resolve_step_rule(
+    method,
+    line_search,
+    step_next_init,
+    nonmonotone_window,
+    norm_direction,
+    mom_schedule
+  )
+  step <- switch(
+    rule,
+    adgd = {
+      mize_validate_positive_numeric(step0, "step0")
+      adaptive_gradient_step(step0)
+    },
+    dbd = resolve_dbd(
+      step0 = step0,
+      step_up = step_up,
+      step_up_fun = step_up_fun,
+      step_down = step_down,
+      dbd_weight = dbd_weight,
+      mom_schedule = mom_schedule
+    ),
+    "bold driver" = {
+      if (is.null(step0)) {
+        step0 <- 1
+      }
+      mize_validate_positive_numeric(step0, "step0")
+      mize_validate_positive_numeric(step_up, "step_up")
+      step_down <- resolve_step_down(step_down)
+      mize_validate_count(ls_max_fn, "ls_max_fn", allow_inf = TRUE)
+      bold_driver(
+        inc_mult = step_up,
+        dec_mult = step_down,
+        init_step_size = step0,
+        max_fn = ls_max_fn
+      )
+    },
+    constant = {
+      if (!mize_is_numeric_scalar(step0) || !is.finite(step0)) {
+        stop(
+          "step0 must be a finite numeric scalar when line_search = 'constant'",
+          call. = FALSE
+        )
+      }
+      constant_step_size(value = step0)
+    },
+    resolve_line_search(
+      rule = rule,
+      method = method,
+      c1 = c1,
+      c2 = c2,
+      step0 = step0,
+      step_next_init = step_next_init,
+      try_newton_step = try_newton_step,
+      ls_max_fn = ls_max_fn,
+      ls_max_gr = ls_max_gr,
+      ls_max_fg = ls_max_fg,
+      ls_max_alpha_mult = ls_max_alpha_mult,
+      ls_max_alpha = ls_max_alpha,
+      ls_safe_cubic = ls_safe_cubic,
+      strong_curvature = strong_curvature,
+      approx_armijo = approx_armijo,
+      step_down = step_down,
+      nonmonotone_window = nonmonotone_window
+    )
+  )
+
+  opt <- make_opt(gradient_stage(direction = direction, step_size = step))
+  opt <- configure_momentum(
+    opt = opt,
+    method = method,
+    mom_type = mom_type,
+    mom_lambda = mom_lambda,
+    mom_schedule = mom_schedule,
+    mom_init = mom_init,
+    mom_final = mom_final,
+    mom_switch_iter = mom_switch_iter,
+    mom_linear_weight = mom_linear_weight,
+    use_init_mom = use_init_mom,
+    nest_q = nest_q,
+    nest_convex_approx = nest_convex_approx,
+    nest_burn_in = nest_burn_in,
+    restart = restart,
+    restart_wait = restart_wait
+  )
+  opt$convergence <- convergence
+  # Only skip direction calculations that maintain no history of their own.
+  # Plain CG records the direction in finish(), after the search.
+  opt$allow_direction <- is_single_stage(opt) &&
+    is.null(opt$restart_rule) &&
+    is_wolfe_rule(rule) &&
+    ((method == "cg" && preconditioner$type == "none") ||
+      (method == "sd" && !norm_direction))
+
+  # Initialize for specific dataset if par and fg are provided
+  if (!is.null(par) && !is.null(fg)) {
+    opt <- mize_init(opt, par, fg)
+  }
+
+  opt
+}
+
+
+resolve_direction <- function(
+  method,
+  norm_direction,
+  scale_hess,
+  memory,
+  cg_update,
+  preconditioner,
+  tn_init,
+  tn_exit
+) {
   if (
     method == "l-bfgs" ||
       (method %in% c("cg", "tn") && preconditioner$type == "l-bfgs")
   ) {
     mize_validate_count(memory, "memory", minimum = 1)
-  }
-  if (method %in% c("sd", "nag", "momentum", "dbd")) {
-    mize_validate_flag(norm_direction, "norm_direction")
   }
 
   if (method %in% c("bfgs", "l-bfgs", "sr1")) {
@@ -466,40 +510,17 @@ make_mize <- function(
   }
   switch(
     method,
-    sd = {
-      dir_type <- sd_direction(normalize = norm_direction)
+    sd = ,
+    nag = ,
+    momentum = ,
+    dbd = {
+      mize_validate_flag(norm_direction, "norm_direction")
+      sd_direction(normalize = norm_direction)
     },
-    newton = {
-      dir_type <- newton_direction()
-    },
-    phess = {
-      dir_type <- partial_hessian_direction()
-    },
+    newton = newton_direction(),
+    phess = partial_hessian_direction(),
     cg = {
-      cg_update <- mize_match_choice(
-        cg_update,
-        "cg_update",
-        c(
-          "fr",
-          "cd",
-          "dy",
-          "hs",
-          "hs+",
-          "pr",
-          "pr+",
-          "ls",
-          "hz",
-          "hz+",
-          "hz2013",
-          "prfr"
-        )
-      )
-      # The general 2013 bound needs the inverse of the supplied operator.
-      if (cg_update == "hz2013" && preconditioner$type != "none") {
-        stop("cg_update = 'HZ2013' requires unpreconditioned CG", call. = FALSE)
-      }
-      cg_update_fn <- switch(
-        cg_update,
+      updates <- list(
         fr = fr_update,
         cd = cd_update,
         dy = dy_update,
@@ -513,30 +534,20 @@ make_mize <- function(
         hz2013 = hz2013_update,
         prfr = prfr_update
       )
-      dir_type <- cg_direction(
-        cg_update = cg_update_fn,
+      cg_update <- mize_match_choice(cg_update, "cg_update", names(updates))
+      # The general 2013 bound needs the inverse of the supplied operator.
+      if (cg_update == "hz2013" && preconditioner$type != "none") {
+        stop("cg_update = 'HZ2013' requires unpreconditioned CG", call. = FALSE)
+      }
+      cg_direction(
+        cg_update = updates[[cg_update]],
         preconditioner = preconditioner,
         memory = memory
       )
     },
-    bfgs = {
-      dir_type <- bfgs_direction(scale_inverse = scale_hess)
-    },
-    sr1 = {
-      dir_type <- sr1_direction(scale_inverse = scale_hess)
-    },
-    "l-bfgs" = {
-      dir_type <- lbfgs_direction(memory = memory, scale_inverse = scale_hess)
-    },
-    nag = {
-      dir_type <- sd_direction(normalize = norm_direction)
-    },
-    momentum = {
-      dir_type <- sd_direction(normalize = norm_direction)
-    },
-    dbd = {
-      dir_type <- sd_direction(normalize = norm_direction)
-    },
+    bfgs = bfgs_direction(scale_inverse = scale_hess),
+    sr1 = sr1_direction(scale_inverse = scale_hess),
+    "l-bfgs" = lbfgs_direction(memory = memory, scale_inverse = scale_hess),
     tn = {
       if (
         mize_is_numeric_scalar(tn_init) &&
@@ -559,7 +570,7 @@ make_mize <- function(
       }
       tn_exit <- mize_match_choice(tn_exit, "tn_exit", c("curvature", "strong"))
 
-      dir_type <- tn_direction(
+      tn_direction(
         init = tn_init,
         exit_criterion = tn_exit,
         preconditioner = preconditioner,
@@ -568,290 +579,230 @@ make_mize <- function(
     },
     stop("Unknown method: '", method, "'")
   )
+}
 
+# Bold Driver and DBD both accept the endpoints. Armijo requires strict reduction.
+resolve_step_down <- function(step_down) {
+  if (is.null(step_down)) {
+    return(0.5)
+  }
+  mize_validate_range(step_down, "step_down", 0, 1)
+  step_down
+}
+
+resolve_dbd <- function(
+  step0,
+  step_up,
+  step_up_fun,
+  step_down,
+  dbd_weight,
+  mom_schedule
+) {
+  mize_validate_positive_numeric(step_up, "step_up")
+  step_up_fun <- mize_match_choice(
+    step_up_fun,
+    "step_up_fun",
+    c("*", "+"),
+    ignore_case = FALSE
+  )
+  step_down <- resolve_step_down(step_down)
+  mize_validate_range(dbd_weight, "dbd_weight", 0, 1)
+
+  if (is.null(step0)) {
+    eps_init <- "rasmussen"
+  } else if (is.numeric(step0)) {
+    mize_validate_positive_numeric(step0, "step0")
+    eps_init <- step0
+  } else if (
+    is.character(step0) &&
+      length(step0) == 1L &&
+      !is.na(step0)
+  ) {
+    eps_init <- match_step0(step0)
+  } else {
+    stop(
+      paste(
+        "step0 must be a positive finite numeric scalar",
+        "or documented initializer for method DBD"
+      ),
+      call. = FALSE
+    )
+  }
+  delta_bar_delta(
+    epsilon = eps_init,
+    kappa = step_up,
+    kappa_fun = if (step_up_fun == "*") `*` else `+`,
+    phi = step_down,
+    theta = dbd_weight,
+    use_momentum = !is.null(mom_schedule)
+  )
+}
+
+is_wolfe_rule <- function(rule) {
+  rule %in% c("mt", "rasmussen", "schmidt", "hz")
+}
+
+resolve_line_search <- function(
+  rule,
+  method,
+  c1,
+  c2,
+  step0,
+  step_next_init,
+  try_newton_step,
+  ls_max_fn,
+  ls_max_gr,
+  ls_max_fg,
+  ls_max_alpha_mult,
+  ls_max_alpha,
+  ls_safe_cubic,
+  strong_curvature,
+  approx_armijo,
+  step_down,
+  nonmonotone_window
+) {
+  wolfe <- is_wolfe_rule(rule)
   newton_like <- method %in% c("newton", "phess", "bfgs", "l-bfgs", "tn")
   if (is.null(try_newton_step)) {
     try_newton_step <- newton_like || method == "sr1"
   }
-
-  # Line Search configuration
-  line_search <- resolve_step_rule(
-    method,
-    line_search,
-    step_next_init,
-    nonmonotone_window,
-    norm_direction,
-    mom_schedule
-  )
-  wolfe_searches <- c("mt", "rasmussen", "schmidt", "hz")
-  if (line_search == "adgd") {
+  if (is.numeric(step0)) {
     mize_validate_positive_numeric(step0, "step0")
-    step_type <- adaptive_gradient_step(step0)
-  } else if (line_search == "dbd") {
-    mize_validate_positive_numeric(step_up, "step_up")
-    step_up_fun <- mize_match_choice(
-      step_up_fun,
-      "step_up_fun",
-      c("*", "+"),
-      ignore_case = FALSE
-    )
-    if (!is.null(step_down)) {
-      mize_validate_range(step_down, "step_down", 0, 1)
-    }
-    mize_validate_range(dbd_weight, "dbd_weight", 0, 1)
-
-    if (is.null(step0)) {
-      eps_init <- "rasmussen"
-    } else if (is.numeric(step0)) {
-      mize_validate_positive_numeric(step0, "step0")
-      eps_init <- step0
-    } else if (
-      is.character(step0) &&
-        length(step0) == 1L &&
-        !is.na(step0)
-    ) {
-      eps_init <- match_step0(step0)
-    } else {
-      stop(
-        paste(
-          "step0 must be a positive finite numeric scalar",
-          "or documented initializer for method DBD"
-        ),
-        call. = FALSE
-      )
-    }
-    if (step_up_fun == "*") {
-      step_up_fun <- `*`
-    } else if (step_up_fun == "+") {
-      step_up_fun <- `+`
-    } else {
-      stop("Unknown delta-bar-delta step_up function '", step_up_fun, "'")
-    }
-    if (is.null(step_down)) {
-      step_down <- 0.5
-    }
-    step_type <- delta_bar_delta(
-      epsilon = eps_init,
-      kappa = step_up,
-      kappa_fun = step_up_fun,
-      phi = step_down,
-      theta = dbd_weight,
-      use_momentum = !is.null(mom_schedule)
-    )
-  } else {
+  }
+  mize_validate_range(c1, "c1", 0, 1, left_open = TRUE, right_open = TRUE)
+  if (wolfe) {
     if (is.null(c2)) {
       c2 <- if (newton_like) 0.9 else 0.1
     }
-
-    gradient_searches <- c(wolfe_searches, "backtracking")
-
-    if (line_search %in% gradient_searches) {
-      if (is.numeric(step0)) {
-        mize_validate_positive_numeric(step0, "step0")
-      }
-      mize_validate_range(c1, "c1", 0, 1, left_open = TRUE, right_open = TRUE)
-      if (line_search %in% wolfe_searches && !is.null(c2)) {
-        mize_validate_range(
-          c2,
-          "c2",
-          c1,
-          1,
-          left_open = TRUE,
-          right_open = TRUE,
-          left_name = "c1"
-        )
-      }
-      mize_validate_count(ls_max_fn, "ls_max_fn", allow_inf = TRUE)
-      mize_validate_count(ls_max_gr, "ls_max_gr", allow_inf = TRUE)
-      mize_validate_count(ls_max_fg, "ls_max_fg", allow_inf = TRUE)
-      mize_validate_positive_numeric(
-        ls_max_alpha_mult,
-        "ls_max_alpha_mult",
-        allow_inf = TRUE
-      )
-      if (is.numeric(step_next_init)) {
-        mize_validate_positive_numeric(step_next_init, "step_next_init")
-      }
-    } else if (line_search == "bold driver") {
-      if (is.null(step0)) {
-        step0 <- 1
-      }
-      mize_validate_positive_numeric(step0, "step0")
-      mize_validate_positive_numeric(step_up, "step_up")
-      if (!is.null(step_down)) {
-        mize_validate_range(step_down, "step_down", 0, 1)
-      }
-      mize_validate_count(ls_max_fn, "ls_max_fn", allow_inf = TRUE)
-    } else {
-      if (
-        !mize_is_numeric_scalar(step0) ||
-          !is.finite(step0)
-      ) {
-        stop(
-          "step0 must be a finite numeric scalar when line_search = 'constant'",
-          call. = FALSE
-        )
-      }
-    }
-    if (line_search == "mt") {
-      mize_validate_positive_numeric(
-        ls_max_alpha,
-        "ls_max_alpha",
-        allow_inf = TRUE
-      )
-    }
-    if (line_search == "backtracking" && !is.null(step_down)) {
-      mize_validate_range(
-        step_down,
-        "step_down",
-        0,
-        1,
-        left_open = TRUE,
-        right_open = TRUE
-      )
-    }
-
-    if (line_search == "bold driver") {
-      if (is.null(step_down)) {
-        step_down <- 0.5
-      }
-    }
-
-    # Set Wolfe line search termination defaults
-    # Most Wolfe Line Searches use the standard Strong Wolfe conditions
-    if (
-      line_search %in%
-        c(
-          "mt",
-          "rasmussen",
-          "schmidt"
-        )
-    ) {
-      if (is.null(strong_curvature)) {
-        strong_curvature <- TRUE
-      }
-      if (is.null(approx_armijo)) {
-        approx_armijo <- FALSE
-      }
-    }
-
-    # Hager-Zhang uses weak Wolfe conditions with an approximation to the
-    # Armijo condition. Also use the step initialization methods used in
-    # CG_DESCENT by default
-    if (line_search == "hz") {
-      if (is.null(strong_curvature)) {
-        strong_curvature <- FALSE
-      }
-      if (is.null(approx_armijo)) {
-        approx_armijo <- TRUE
-      }
-      if (is.null(step_next_init)) {
-        step_next_init <- "hz"
-      }
-      if (is.null(step0)) {
-        step0 <- "hz"
-      }
-    } else if (line_search %in% gradient_searches) {
-      if (is.null(step0)) {
-        step0 <- "rasmussen"
-      }
-      if (is.null(step_next_init)) {
-        step_next_init <- "quad"
-      }
-    }
-
-    if (line_search %in% wolfe_searches) {
-      mize_validate_flag(strong_curvature, "strong_curvature")
-      mize_validate_flag(approx_armijo, "approx_armijo")
-    }
-    if (line_search == "mt") {
-      mize_validate_flag(ls_safe_cubic, "ls_safe_cubic")
-    }
-
-    step_type <- switch(
-      line_search,
-      mt = more_thuente_ls(
-        c1 = c1,
-        c2 = c2,
-        initializer = step_next_init,
-        initial_step_length = step0,
-        try_newton_step = try_newton_step,
-        max_fn = ls_max_fn,
-        max_gr = ls_max_gr,
-        max_fg = ls_max_fg,
-        max_alpha = ls_max_alpha,
-        max_alpha_mult = ls_max_alpha_mult,
-        strong_curvature = strong_curvature,
-        approx_armijo = approx_armijo,
-        safeguard_cubic = ls_safe_cubic
-      ),
-      rasmussen = rasmussen_ls(
-        c1 = c1,
-        c2 = c2,
-        initializer = step_next_init,
-        initial_step_length = step0,
-        try_newton_step = try_newton_step,
-        max_fn = ls_max_fn,
-        max_gr = ls_max_gr,
-        max_fg = ls_max_fg,
-        max_alpha_mult = ls_max_alpha_mult,
-        strong_curvature = strong_curvature,
-        approx_armijo = approx_armijo
-      ),
-      "bold driver" = bold_driver(
-        inc_mult = step_up,
-        dec_mult = step_down,
-        init_step_size = step0,
-        max_fn = ls_max_fn
-      ),
-      constant = constant_step_size(value = step0),
-      schmidt = schmidt_ls(
-        c1 = c1,
-        c2 = c2,
-        initializer = step_next_init,
-        initial_step_length = step0,
-        try_newton_step = try_newton_step,
-        max_fn = ls_max_fn,
-        max_gr = ls_max_gr,
-        max_fg = ls_max_fg,
-        max_alpha_mult = ls_max_alpha_mult,
-        strong_curvature = strong_curvature,
-        approx_armijo = approx_armijo
-      ),
-      backtracking = schmidt_armijo_ls(
-        c1 = c1,
-        initializer = step_next_init,
-        initial_step_length = step0,
-        try_newton_step = try_newton_step,
-        step_down = step_down,
-        window = nonmonotone_window,
-        max_fn = ls_max_fn,
-        max_gr = ls_max_gr,
-        max_fg = ls_max_fg,
-        max_alpha_mult = ls_max_alpha_mult
-      ),
-      hz = hager_zhang_ls(
-        c1 = c1,
-        c2 = c2,
-        initializer = step_next_init,
-        initial_step_length = step0,
-        try_newton_step = try_newton_step,
-        max_fn = ls_max_fn,
-        max_gr = ls_max_gr,
-        max_fg = ls_max_fg,
-        max_alpha_mult = ls_max_alpha_mult,
-        strong_curvature = strong_curvature,
-        approx_armijo = approx_armijo
-      )
+    mize_validate_range(
+      c2,
+      "c2",
+      c1,
+      1,
+      left_open = TRUE,
+      right_open = TRUE,
+      left_name = "c1"
+    )
+  }
+  mize_validate_count(ls_max_fn, "ls_max_fn", allow_inf = TRUE)
+  mize_validate_count(ls_max_gr, "ls_max_gr", allow_inf = TRUE)
+  mize_validate_count(ls_max_fg, "ls_max_fg", allow_inf = TRUE)
+  mize_validate_positive_numeric(
+    ls_max_alpha_mult,
+    "ls_max_alpha_mult",
+    allow_inf = TRUE
+  )
+  if (is.numeric(step_next_init)) {
+    mize_validate_positive_numeric(step_next_init, "step_next_init")
+  }
+  if (rule == "mt") {
+    mize_validate_positive_numeric(
+      ls_max_alpha,
+      "ls_max_alpha",
+      allow_inf = TRUE
+    )
+  }
+  if (!wolfe && !is.null(step_down)) {
+    mize_validate_range(
+      step_down,
+      "step_down",
+      0,
+      1,
+      left_open = TRUE,
+      right_open = TRUE
     )
   }
 
-  # Create Gradient Descent stage
-  opt <- make_opt(gradient_stage(direction = dir_type, step_size = step_type))
+  # Hager-Zhang uses its own initializers and weak, approximate Wolfe conditions.
+  hz <- rule == "hz"
+  if (is.null(step0)) {
+    step0 <- if (hz) "hz" else "rasmussen"
+  }
+  if (is.null(step_next_init)) {
+    step_next_init <- if (hz) "hz" else "quad"
+  }
+  if (wolfe) {
+    if (is.null(strong_curvature)) {
+      strong_curvature <- !hz
+    }
+    if (is.null(approx_armijo)) {
+      approx_armijo <- hz
+    }
+    mize_validate_flag(strong_curvature, "strong_curvature")
+    mize_validate_flag(approx_armijo, "approx_armijo")
+  }
 
-  # Momentum Configuration
+  search <- switch(
+    rule,
+    mt = {
+      mize_validate_flag(ls_safe_cubic, "ls_safe_cubic")
+      make_wolfe_line_search(
+        core = run_more_thuente_search,
+        armijo_constant = c1,
+        curvature_constant = c2,
+        strong_curvature = strong_curvature,
+        approximate_armijo = approx_armijo,
+        method_policy = make_more_thuente_policy(
+          alpha_max = ls_max_alpha,
+          safeguard_cubic = ls_safe_cubic
+        )
+      )
+    },
+    backtracking = make_schmidt_armijo_search(c1, step_down),
+    {
+      make_search <- switch(
+        rule,
+        hz = make_hager_zhang_search,
+        schmidt = make_schmidt_wolfe_search,
+        rasmussen = make_rasmussen_wolfe_search
+      )
+      make_search(
+        armijo_constant = c1,
+        curvature_constant = c2,
+        strong_curvature = strong_curvature,
+        approximate_armijo = approx_armijo
+      )
+    }
+  )
+  line_search(
+    search_line = search,
+    name = switch(
+      rule,
+      mt = "more-thuente",
+      hz = "hager-zhang",
+      backtracking = "schmidt_armijo",
+      rule
+    ),
+    initializer = step_next_init,
+    initial_step_length = step0,
+    try_newton_step = try_newton_step,
+    local_function_evaluation_limit = ls_max_fn,
+    local_gradient_evaluation_limit = ls_max_gr,
+    local_combined_evaluation_limit = ls_max_fg,
+    max_alpha_mult = ls_max_alpha_mult,
+    trial_needs_gradient = wolfe || is.null(step_down),
+    window = nonmonotone_window
+  )
+}
+
+configure_momentum <- function(
+  opt,
+  method,
+  mom_type,
+  mom_lambda,
+  mom_schedule,
+  mom_init,
+  mom_final,
+  mom_switch_iter,
+  mom_linear_weight,
+  use_init_mom,
+  nest_q,
+  nest_convex_approx,
+  nest_burn_in,
+  restart,
+  restart_wait
+) {
   lambda <- resolve_momentum_lambda(method, mom_type, mom_lambda, mom_schedule)
-  static_zero_momentum <- FALSE
   if (is.null(mom_schedule)) {
     if (method == "nag") {
       mom_schedule <- "nsconvex"
@@ -864,9 +815,10 @@ make_mize <- function(
     mize_validate_flag(mom_linear_weight, "mom_linear_weight")
     if (is.numeric(mom_schedule)) {
       mize_validate_finite_numeric(mom_schedule, "mom_schedule")
-      static_zero_momentum <- method == "momentum" &&
-        lambda == 0 &&
-        mom_schedule == 0
+      # A statically zero schedule also disables adaptive restart.
+      if (method == "momentum" && lambda == 0 && mom_schedule == 0) {
+        return(opt)
+      }
       mom_step <- make_momentum_step(
         mu_fn = make_constant(value = mom_schedule),
         use_init_mom = use_init_mom
@@ -895,9 +847,9 @@ make_mize <- function(
         if (!nest_convex_approx) {
           mize_validate_range(nest_q, "nest_q", 0, 1)
         }
-        static_zero_momentum <- method == "nag" &&
-          !nest_convex_approx &&
-          nest_q == 1
+        if (method == "nag" && !nest_convex_approx && nest_q == 1) {
+          return(opt)
+        }
       }
 
       mom_step <- switch(
@@ -927,27 +879,25 @@ make_mize <- function(
       )
     }
 
-    if (!static_zero_momentum) {
-      mom_direction <- if (lambda == 0) {
-        momentum_direction()
-      } else {
-        nesterov_momentum_direction(lambda)
-      }
-      mom_stage <- momentum_stage(
-        direction = mom_direction,
-        step_size = mom_step
-      )
+    mom_direction <- if (lambda == 0) {
+      momentum_direction()
+    } else {
+      nesterov_momentum_direction(lambda)
+    }
+    mom_stage <- momentum_stage(
+      direction = mom_direction,
+      step_size = mom_step
+    )
 
-      opt <- append_stage(opt, mom_stage)
+    opt <- append_stage(opt, mom_stage)
 
-      if (mom_linear_weight) {
-        opt <- append_stage(opt, momentum_correction_stage())
-      }
+    if (mom_linear_weight) {
+      opt <- append_stage(opt, momentum_correction_stage())
     }
   }
 
   # Adaptive Restart
-  if (!is.null(restart) && !static_zero_momentum) {
+  if (!is.null(restart)) {
     restart <- mize_match_choice(
       restart,
       "restart",
@@ -959,23 +909,8 @@ make_mize <- function(
     }
   }
 
-  opt$convergence <- convergence
-  # Only skip direction calculations that maintain no history of their own.
-  # Plain CG records the direction in finish(), after the search.
-  opt$allow_direction <- is_single_stage(opt) &&
-    is.null(opt$restart_rule) &&
-    line_search %in% wolfe_searches &&
-    ((method == "cg" && preconditioner$type == "none") ||
-      (method == "sd" && !norm_direction))
-
-  # Initialize for specific dataset if par and fg are provided
-  if (!is.null(par) && !is.null(fg)) {
-    opt <- mize_init(opt, par, fg)
-  }
-
   opt
 }
-
 
 resolve_momentum_lambda <- function(
   method,

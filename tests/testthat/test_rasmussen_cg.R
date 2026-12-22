@@ -79,23 +79,19 @@ rasmussen_cg_oracle <- list(
 )
 
 run_rasmussen_cg_oracle <- function(objective) {
-  optimizer <- make_opt(
-    make_stages(
-      gradient_stage(
-        direction = cg_direction(cg_update = pr_update),
-        step_size = rasmussen_ls(
-          initial_step_length = "r",
-          max_alpha_mult = 10
-        )
-      )
-    )
-  )
-
-  opt_loop(
-    optimizer,
+  mize(
     c(0, 0),
     objective,
-    15,
+    method = "CG",
+    cg_update = "PR",
+    line_search = "Rasmussen",
+    c1 = 0.05,
+    c2 = 0.1,
+    step_next_init = "slope ratio",
+    ls_max_alpha_mult = 10,
+    ls_max_fn = Inf,
+    max_iter = 15,
+    step_tol = .Machine$double.eps,
     store_progress = TRUE,
     verbose = FALSE,
     grad_tol = 0,

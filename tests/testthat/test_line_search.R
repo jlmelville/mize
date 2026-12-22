@@ -599,7 +599,7 @@ test_that("line-search backends share one explicit callable protocol", {
     rasmussen = make_rasmussen_wolfe_search(0.05, 0.1),
     schmidt = make_schmidt_wolfe_search(0.05, 0.1),
     hager_zhang = make_hager_zhang_search(0.05, 0.1),
-    schmidt_armijo = make_schmidt_armijo_search()
+    schmidt_armijo = make_schmidt_armijo_search(armijo_constant = 0.05)
   )
 
   for (name in names(searches)) {

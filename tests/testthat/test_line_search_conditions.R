@@ -1,3 +1,31 @@
+test_that("Wolfe and backtracking searches use the public Armijo default", {
+  fg <- list(fn = function(x) x^2 / 2, gr = function(x) x)
+  # This trial satisfies c1 = 1e-4 but fails with c1 = 0.005 or c2 / 2.
+  for (search in c("MT", "Rasmussen", "Schmidt", "HZ", "backtracking")) {
+    opt <- make_mize(
+      "SD",
+      line_search = search,
+      step0 = 1.999,
+      c2 = 0.9995,
+      par = 1,
+      fg = fg
+    )
+    step <- mize_step(opt, 1, fg)
+    expect_equal(step$par, -0.999, info = search)
+    expect_equal(step$nf, 2, info = search)
+  }
+})
+
+test_that("SR1 keeps the tighter curvature test despite its Newton step rule", {
+  fg <- list(fn = function(x) x^2 / 2, gr = function(x) x)
+  # At the first trial the slope is half the initial slope.
+  for (method in c("BFGS", "L-BFGS", "SR1", "CG")) {
+    fit <- mize(1, fg, method = method, step0 = 0.5, max_iter = 1)
+    expected <- if (method %in% c("BFGS", "L-BFGS")) 0.5 else 0
+    expect_equal(fit$par, expected, info = method)
+  }
+})
+
 condition_quadratic_fg <- function(center = 10) {
   list(
     fn = function(x) {

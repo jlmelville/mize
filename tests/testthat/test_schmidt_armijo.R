@@ -274,7 +274,7 @@ test_that("Schmidt Armijo stops before evaluating the starting parameters", {
     )
   }
 
-  result <- make_schmidt_armijo_search(max_evaluations = Inf)(
+  result <- make_schmidt_armijo_search(armijo_constant = 0.05)(
     evaluate_line = evaluate_line,
     initial_point = initial_point,
     initial_alpha = 1,
@@ -351,6 +351,7 @@ test_that("Schmidt Armijo stops when safeguarded alpha cannot contract", {
 
   for (step_down in list(0.5, NULL)) {
     result <- make_schmidt_armijo_search(
+      armijo_constant = 0.05,
       step_down = step_down,
       max_evaluations = Inf
     )(

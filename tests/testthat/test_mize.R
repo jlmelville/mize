@@ -1072,13 +1072,25 @@ record_stage_values <- function(env = parent.frame()) {
   )
 }
 
+# These traces combine the same tight Wolfe search with different orders
+# of gradient and momentum stages, including momentum before the gradient.
+nag_trace_gradient <- function(max_alpha_mult = Inf) {
+  opt <- make_mize(
+    "SD",
+    c1 = 5e-10,
+    c2 = 1e-9,
+    step0 = 1,
+    step_next_init = "slope ratio",
+    ls_max_alpha_mult = max_alpha_mult,
+    ls_max_fn = Inf
+  )
+  opt$stages
+}
+
 test_that("nesterov accelerated gradient with wolfe line search", {
   opt <- make_opt(
     make_stages(
-      gradient_stage(
-        direction = sd_direction(),
-        step_size = more_thuente_ls(c2 = 1.e-9)
-      ),
+      nag_trace_gradient(),
       momentum_stage(
         direction = nesterov_momentum_direction(),
         step_size = nesterov_convex_step()
@@ -1132,10 +1144,7 @@ test_that("nesterov momentum with wolfe line search is like NAG", {
         direction = momentum_direction(),
         step_size = nesterov_convex_step(burn_in = 2)
       ),
-      gradient_stage(
-        direction = sd_direction(),
-        step_size = more_thuente_ls(c2 = 1.e-9)
-      )
+      nag_trace_gradient()
     )
   )
 
@@ -1177,10 +1186,7 @@ test_that("nesterov momentum with wolfe line search is like NAG", {
 test_that("NAG with q = 1 is steepest descent", {
   opt <- make_opt(
     make_stages(
-      gradient_stage(
-        direction = sd_direction(),
-        step_size = more_thuente_ls(c2 = 1.e-9)
-      ),
+      nag_trace_gradient(),
       momentum_stage(
         direction = nesterov_momentum_direction(),
         step_size = nesterov_convex_step(q = 1)
@@ -1223,10 +1229,7 @@ test_that("NAG with q close to 0 is the same as == 0", {
 
   opt <- make_opt(
     make_stages(
-      gradient_stage(
-        direction = sd_direction(),
-        step_size = more_thuente_ls(c2 = 1.e-9)
-      ),
+      nag_trace_gradient(),
       momentum_stage(
         direction = nesterov_momentum_direction(),
         step_size = nesterov_convex_step(q = 1e-8)
@@ -1264,10 +1267,7 @@ test_that("NAG with q close to 0 is the same as == 0", {
 test_that("NAG with q = 0.5 between full NAG and SD", {
   opt <- make_opt(
     make_stages(
-      gradient_stage(
-        direction = sd_direction(),
-        step_size = more_thuente_ls(c2 = 1.e-9)
-      ),
+      nag_trace_gradient(),
       momentum_stage(
         direction = nesterov_momentum_direction(),
         step_size = nesterov_convex_step(q = 0.5)
@@ -1305,10 +1305,7 @@ test_that("NAG with q = 0.5 between full NAG and SD", {
 test_that("NAG with approximate convex momentum", {
   opt <- make_opt(
     make_stages(
-      gradient_stage(
-        direction = sd_direction(),
-        step_size = more_thuente_ls(c2 = 1.e-9)
-      ),
+      nag_trace_gradient(),
       momentum_stage(
         direction = nesterov_momentum_direction(),
         step_size = nesterov_convex_approx_step(use_init_mu = FALSE)
@@ -1348,10 +1345,7 @@ test_that("NAG with approximate convex momentum", {
 test_that("NAG with approximate convex momentum and mu = 0.5 at t = 1", {
   opt <- make_opt(
     make_stages(
-      gradient_stage(
-        direction = sd_direction(),
-        step_size = more_thuente_ls(c2 = 1.e-9, max_alpha_mult = 10)
-      ),
+      nag_trace_gradient(max_alpha_mult = 10),
       momentum_stage(
         direction = nesterov_momentum_direction(),
         step_size = nesterov_convex_approx_step(use_init_mu = TRUE)
@@ -1395,23 +1389,18 @@ test_that("NAG with approximate convex momentum and mu = 0.5 at t = 1", {
 
 # Wolfe line search
 test_that("Polak Ribiere CG with Rasmussen LS", {
-  opt <- make_opt(
-    make_stages(
-      gradient_stage(
-        direction = cg_direction(cg_update = pr_update),
-        step_size = rasmussen_ls(
-          initial_step_length = "r",
-          max_alpha_mult = 10
-        )
-      )
-    )
-  )
-
-  res <- opt_loop(
-    opt,
+  res <- mize(
     rb0,
     rosenbrock_fg,
-    3,
+    method = "CG",
+    cg_update = "PR",
+    line_search = "Rasmussen",
+    c1 = 0.05,
+    c2 = 0.1,
+    step_next_init = "slope ratio",
+    ls_max_alpha_mult = 10,
+    ls_max_fn = Inf,
+    max_iter = 3,
     store_progress = TRUE,
     verbose = FALSE,
     grad_tol = 1e-5
@@ -1433,25 +1422,16 @@ test_that("Polak Ribiere CG with Rasmussen LS", {
 })
 
 test_that("BFGS with More-Thuente LS", {
-  opt <- make_opt(
-    make_stages(
-      gradient_stage(
-        direction = bfgs_direction(),
-        step_size = more_thuente_ls(
-          c2 = 1e-9,
-          initial_step_length = "sci",
-          initializer = "q",
-          try_newton_step = TRUE
-        )
-      )
-    )
-  )
-
-  res <- opt_loop(
-    opt,
+  res <- mize(
     rb0,
     rosen_no_hess,
-    3,
+    method = "BFGS",
+    scale_hess = FALSE,
+    c1 = 5e-10,
+    c2 = 1e-9,
+    step0 = "scipy",
+    ls_max_fn = Inf,
+    max_iter = 3,
     store_progress = TRUE,
     verbose = FALSE,
     grad_tol = 1e-5
@@ -1474,25 +1454,16 @@ test_that("BFGS with More-Thuente LS", {
 
 
 test_that("L-BFGS with More-Thuente LS gives same results as BFGS with sufficiently high memory", {
-  opt <- make_opt(
-    make_stages(
-      gradient_stage(
-        direction = lbfgs_direction(),
-        step_size = more_thuente_ls(
-          c2 = 1e-9,
-          initial_step_length = "sci",
-          initializer = "q",
-          try_newton_step = TRUE
-        )
-      )
-    )
-  )
-
-  res <- opt_loop(
-    opt,
+  res <- mize(
     rb0,
     rosen_no_hess,
-    3,
+    method = "L-BFGS",
+    scale_hess = FALSE,
+    c1 = 5e-10,
+    c2 = 1e-9,
+    step0 = "scipy",
+    ls_max_fn = Inf,
+    max_iter = 3,
     store_progress = TRUE,
     verbose = FALSE,
     grad_tol = 1e-5

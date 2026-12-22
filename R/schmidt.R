@@ -241,7 +241,7 @@ process_schmidt_zoom_trial <- function(
 # Armijo search ------------------------------------------------------------
 
 make_schmidt_armijo_search <- function(
-  armijo_constant = 0.05,
+  armijo_constant,
   step_down = NULL,
   max_evaluations = Inf
 ) {

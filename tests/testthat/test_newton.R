@@ -3,22 +3,17 @@
 # Details of minimization probably aren't important, but it should reach
 # the minimum at (3, 0.5) without exploding
 test_that("Newton method can survive non-positive definite Hessian", {
-  opt <- make_opt(
-    make_stages(
-      gradient_stage(
-        direction = newton_direction(),
-        step_size = more_thuente_ls(initial_step_length = 1)
-      )
-    )
-  )
-
-  res <- opt_loop(
-    opt,
+  res <- mize(
     c(4, 1),
     tricky_fg(),
-    9,
-    store_progress = TRUE,
-    verbose = FALSE
+    method = "NEWTON",
+    c1 = 0.05,
+    c2 = 0.1,
+    step0 = 1,
+    step_next_init = "slope ratio",
+    try_newton_step = FALSE,
+    ls_max_fn = Inf,
+    max_iter = 9
   )
 
   par <- c(3, 0.5)

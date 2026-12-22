@@ -11,8 +11,8 @@
 # descent. ACM Transactions on Mathematical Software, 32(1), 113-137.
 
 make_hager_zhang_search <- function(
-  armijo_constant = curvature_constant / 2,
-  curvature_constant = 0.1,
+  armijo_constant,
+  curvature_constant,
   max_evaluations = Inf,
   strong_curvature = FALSE,
   approximate_armijo = TRUE,

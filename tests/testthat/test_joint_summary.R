@@ -110,7 +110,7 @@ test_that("a momentum-first step needs its gradient at the intermediate point", 
       direction = momentum_direction(),
       step_size = nesterov_convex_step()
     ),
-    gradient_stage(direction = sd_direction(), step_size = more_thuente_ls())
+    gradient_stage(direction = sd_direction(), step_size = constant_step_size())
   ))
   opt <- mize_init(opt, 1, w$fg)
   info <- mize_step_summary(opt, 1, w$fg, calc_fn = TRUE, calc_gr = TRUE)
