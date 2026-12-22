@@ -149,7 +149,7 @@ bfgs_direction <- function(scale_inverse = FALSE) {
           scale_inverse = iter == 2 && scale_inverse
         )
       }
-      pm <- as.vector(-sub_stage$hm %*% gm)
+      pm <- as.vector(-(sub_stage$hm %*% gm))
 
       descent <- dot(gm, pm)
       if (any(!is.finite(pm)) || !is.finite(descent) || descent >= 0) {
@@ -297,14 +297,14 @@ sr1_direction <- function(
           sub_stage$hm <- hm + outer(shy, shy) / up_den
         }
       }
-      pm <- as.vector(-sub_stage$hm %*% gm)
+      pm <- as.vector(-(sub_stage$hm %*% gm))
 
       descent <- dot(gm, pm)
       if (!is.finite(descent) || descent >= 0) {
         if (try_bfgs && has_secant_pair) {
           # message("SR1 iter ", iter, " not a descent direction, trying BFGS")
           hm_bfgs <- bfgs_update(hm, sm, ym)
-          pm <- as.vector(-hm_bfgs %*% gm)
+          pm <- as.vector(-(hm_bfgs %*% gm))
           descent <- dot(gm, pm)
           if (!is.finite(descent) || descent >= 0) {
             # This should never happen: BFGS H should always be pd.

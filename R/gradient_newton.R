@@ -53,7 +53,7 @@ newton_direction <- function(try_safe_chol = FALSE) {
         opt <- curvature$opt
         hm <- curvature$value
         if (methods::is(hm, "matrix")) {
-          pm <- as.vector(-hm %*% gm)
+          pm <- as.vector(-(hm %*% gm))
           direction_reason <- "inverse_hessian_multiply"
         } else {
           # vector: assume it's a diagonal approximation of H

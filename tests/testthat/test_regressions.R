@@ -393,6 +393,29 @@ test_that("SR1 falls back from a non-descent initial inverse Hessian", {
   }
 })
 
+test_that("SR1 uses the BFGS direction when its update gives a zero step", {
+  # From (0, 0) the first step is (1, 0). The SR1 inverse becomes
+  # diag(1, 0), which annihilates the new gradient (0, 1).
+  fg <- list(
+    fn = function(x) (x[1] + x[2])^2 / 2 + x[2]^2 / 2 - x[1],
+    gr = function(x) c(x[1] + x[2] - 1, x[1] + 2 * x[2])
+  )
+  opt <- make_mize(
+    "SR1",
+    par = c(0, 0),
+    fg = fg,
+    scale_hess = FALSE,
+    line_search = "constant",
+    step0 = 1
+  )
+  first <- mize_step(opt, c(0, 0), fg)
+  second <- mize_step(first$opt, first$par, fg)
+  direction <- second$opt$stages$gradient_descent$direction
+  expect_identical(direction$value, c(1, -1))
+  expect_equal(direction$hm, matrix(c(2, -1, -1, 1), 2))
+  expect_identical(second$par, c(2, -1))
+})
+
 test_that("SR1 does not scale its initial Hessian without curvature", {
   constant_gradient_fg <- list(
     fn = function(x) sum(x),
