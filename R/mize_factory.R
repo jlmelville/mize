@@ -230,11 +230,7 @@ mize_validate_initial_par <- function(par) {
 #'   or `"previous"` to use the final result from the previous iteration,
 #'   as suggested by Martens (2010). Applies only if `method = "TN"`,
 #'   ignored otherwise.
-#' @param tn_exit Type of exit criterion to use when terminating the inner CG
-#'   loop of Truncated Newton method. Either `"curvature"` to use the
-#'   standard negative curvature test, or `"strong"` to use the modified
-#'   "strong" curvature test in TNPACK (Xie and Schlick, 1999). Applies only
-#'   if `method = "TN"`, ignored otherwise.
+#' @inheritParams mize
 #' @param nest_q NAG momentum parameter. Must take a value between 0 (largest
 #'   momentum) and 1 (zero momentum, giving steepest descent). Ignored unless
 #'   using the exact `"nsconvex"` schedule.
@@ -249,10 +245,6 @@ mize_validate_initial_par <- function(par) {
 #' @param step_up_fun Operator to use when combining the current step size with
 #'   `step_up`. Can be one of `"*"` (to multiply the current step size
 #'   with `step_up`) or `"+"` (to add).
-#' @param step_down Multiplier to reduce the step size by if using the
-#'   `"DBD"` method or the `"bold"` line search. Can also be used with the
-#'   `"back"` line search method, but is optional. Should be a positive
-#'   value less than 1.
 #' @param dbd_weight Numeric weighting value used by the `"DBD"` method only,
 #'   and only if no momentum scheme is provided. Must be between 0 and 1,
 #'   inclusive.
@@ -316,8 +308,9 @@ mize_validate_initial_par <- function(par) {
 #' @param par (Optional) Initial values for the function to be optimized over.
 #' @param fg (Optional). Function and gradient list. See 'Details' of
 #'   [mize()].
-#' @param max_iter (Optional). Maximum number of iterations. See the
-#'   'Convergence' section of [mize()] for details.
+#' @param max_iter Maximum number of outer iterations for
+#'   [check_mize_convergence()]. Supply a non-negative integer (default
+#'   100) or `Inf` to disable the iteration limit.
 #' @param max_fn (Optional). Maximum number of function evaluations. See the
 #'   'Convergence' section of [mize()] for details.
 #' @param max_gr (Optional). Maximum number of gradient evaluations. See the
@@ -742,7 +735,7 @@ make_mize <- function(
       }
     }
 
-    # Hager-Zhang uses weak Wolfe condtions with an approximation to the
+    # Hager-Zhang uses weak Wolfe conditions with an approximation to the
     # Armijo condition. Also use the step initialization methods used in
     # CG_DESCENT by default
     if (line_search == "hz") {

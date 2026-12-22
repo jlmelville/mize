@@ -45,9 +45,8 @@ nesterov_momentum_direction <- function(lambda = 1) {
 #   to 2, you get the same "pattern" of results as if you were using the
 #   Sutskever Nesterov Momentum approach (i.e. applying a classical momentum
 #   step before a steepest descent step)
-# q is inversely proportional to how strongly convex the function is
-#   0 gives the highest momentum, 1 gives zero momentum. Often, q is assumed to
-#   be zero. Ignored if use_approx is TRUE.
+# q = 0 gives the largest momentum. At q = 1 the momentum stays zero.
+#   Ignored if use_approx is TRUE.
 # use_approx Use the approximation to the momentum schedule given by
 #   Sutskever and co-workers.
 # use_init_mu If TRUE, then the momentum calculated on the first iteration uses
@@ -87,11 +86,9 @@ nesterov_step <- function(
 #  to 2, you get the same "pattern" of results as if you were using the
 #  Sutskever Nesterov Momentum approach (i.e. applying a classical momentum
 #  step before a steepest descent step).
-# use_init_mu If TRUE, then return a non-zero momentum on the first iteration.
-#  Otherwise use zero. Although a velocity of zero normally enforces
-#  steepest descent on the first iteration, for some methods (e.g.
-#  NAG or linearly weighted classical momentum), this can have an effect.
-#  Set this to TRUE to always get steepest decent.
+# use_init_mu allows the schedule to start at iter == burn_in. Otherwise
+#  it starts one iteration later. The momentum stage also forces the first
+#  coefficient to zero when use_init_mu is FALSE.
 make_nesterov_convex_approx <- function(burn_in = 0, use_init_mu = FALSE) {
   function(iter, max_iter) {
     # if we haven't waited long enough or we always use zero on the first
@@ -110,14 +107,8 @@ make_nesterov_convex_approx <- function(burn_in = 0, use_init_mu = FALSE) {
 #  to 2, you get the same "pattern" of results as if you were using the
 #  Sutskever Nesterov Momentum approach (i.e. applying a classical momentum
 #  step before a steepest descent step).
-# use_init_mu if TRUE, then on the first iteration, the momentum
-#  uses the equation, which produces a momentum of 0.4. Otherwise, use a
-#  momentum coefficient of zero. From reading various papers, a coefficient
-#  of zero is probably the intended behavior.
-#  Normally, the velocity vector is also zero on the first iteration, so this
-#  makes no difference, but if you have linearly weighted the momentum,
-#  you will get only 60% of the gradient step you might have been expecting
-#  on the first step, and you will get a 60% longer step size if using NAG.
+# With no burn-in, use_init_mu = TRUE gives a first coefficient of 0.5.
+# Set it to FALSE for a steepest descent step at the start and after a restart.
 nesterov_convex_approx_step <- function(burn_in = 0, use_init_mu = FALSE) {
   make_momentum_step(
     mu_fn = make_nesterov_convex_approx(

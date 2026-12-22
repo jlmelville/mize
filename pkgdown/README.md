@@ -7,9 +7,9 @@ pkgdown::build_site()
 ```
 
 The explicit `development: mode: devel` setting builds the current GitHub
-version in `pkgdown-site/dev`, even though the package version has three
-components. To serve the existing output locally, install the optional
-`nanonext` package and run `pkgdown::preview_site()`. Stop the server with
+version in `pkgdown-site/dev` independently of the package version number.
+To serve the existing output locally, install the optional `nanonext`
+package and run `pkgdown::preview_site()`. Stop the server with
 `pkgdown::stop_preview()`.
 
 The website workflow builds the CRAN-matched released source at the site root

@@ -91,11 +91,11 @@ or \code{"previous"} to use the final result from the previous iteration,
 as suggested by Martens (2010). Applies only if \code{method = "TN"},
 ignored otherwise.}
 
-\item{tn_exit}{Type of exit criterion to use when terminating the inner CG
-loop of Truncated Newton method. Either \code{"curvature"} to use the
-standard negative curvature test, or \code{"strong"} to use the modified
-"strong" curvature test in TNPACK (Xie and Schlick, 1999). Applies only
-if \code{method = "TN"}, ignored otherwise.}
+\item{tn_exit}{Stopping rule for the inner conjugate gradient iterations
+of \code{"TN"}. Both rules stop on nonpositive curvature or after 40
+inner iterations. The \code{"strong"} rule adds a check for a worsening
+directional derivative to the default \code{"curvature"} rule
+(Xie and Schlick, 1999).}
 
 \item{nest_q}{NAG momentum parameter. Must take a value between 0 (largest
 momentum) and 1 (zero momentum, giving steepest descent). Ignored unless
@@ -116,10 +116,9 @@ step size method or the \code{"DBD"} method.}
 \code{step_up}. Can be one of \code{"*"} (to multiply the current step size
 with \code{step_up}) or \code{"+"} (to add).}
 
-\item{step_down}{Multiplier to reduce the step size by if using the
-\code{"DBD"} method or the \code{"bold"} line search. Can also be used with the
-\code{"back"} line search method, but is optional. Should be a positive
-value less than 1.}
+\item{step_down}{Step size multiplier. Delta-Bar-Delta and Bold Driver
+accept \verb{0 <= step_down <= 1} and default to 0.5. For Armijo
+backtracking, supply \verb{0 < step_down < 1} for a fixed reduction factor.}
 
 \item{dbd_weight}{Numeric weighting value used by the \code{"DBD"} method only,
 and only if no momentum scheme is provided. Must be between 0 and 1,
@@ -202,8 +201,9 @@ determines its own starting coefficient.}
 \item{fg}{(Optional). Function and gradient list. See 'Details' of
 \code{\link[=mize]{mize()}}.}
 
-\item{max_iter}{(Optional). Maximum number of iterations. See the
-'Convergence' section of \code{\link[=mize]{mize()}} for details.}
+\item{max_iter}{Maximum number of outer iterations for
+\code{\link[=check_mize_convergence]{check_mize_convergence()}}. Supply a non-negative integer (default
+100) or \code{Inf} to disable the iteration limit.}
 
 \item{max_fn}{(Optional). Maximum number of function evaluations. See the
 'Convergence' section of \code{\link[=mize]{mize()}} for details.}

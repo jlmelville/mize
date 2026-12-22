@@ -198,8 +198,10 @@ mize_step <- function(opt, par, fg, direction = NULL) {
 #' @param par Vector of initial values for the function to be optimized over.
 #' @param fg Function and gradient list. See the documentation of
 #'   [mize()].
-#' @param max_iter (Optional). Maximum number of iterations. See the
-#'   'Convergence' section of [mize()] for details.
+#' @param max_iter Maximum number of outer iterations for
+#'   [check_mize_convergence()]. Omit it to keep the optimizer's current
+#'   limit. Supply a non-negative integer to change the limit or `Inf`
+#'   to remove it.
 #' @param max_fn (Optional). Maximum number of function evaluations. See the
 #'   'Convergence' section of [mize()] for details.
 #' @param max_gr (Optional). Maximum number of gradient evaluations. See the

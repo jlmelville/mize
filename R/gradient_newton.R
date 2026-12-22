@@ -254,8 +254,8 @@ tn_direction <- function(
 #  arithmetic, we would expect the loop to terminate in N steps at most,
 #  but rounding errors can prevent that and we want to stop way before that
 #  anyway. Default is from TNPACK (Xie and Schlick 1999).
-# exit_criterion: either "curvature" (check negative curvature) or "strong",
-#  a comparison of descent direction used in TNPACK (Xie and Schlick 1999)
+# Both exit rules stop on nonpositive curvature. The "strong" rule also
+# checks the directional derivative against the previous inner iterate.
 tn_inner_cg <- function(
   opt,
   fg,

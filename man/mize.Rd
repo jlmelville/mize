@@ -112,11 +112,11 @@ or \code{"previous"} to use the final result from the previous iteration,
 as suggested by Martens (2010). Applies only if \code{method = "TN"},
 ignored otherwise.}
 
-\item{tn_exit}{Type of exit criterion to use when terminating the inner CG
-loop of Truncated Newton method. Either \code{"curvature"} to use the
-standard negative curvature test, or \code{"strong"} to use the modified
-"strong" curvature test in TNPACK (Xie and Schlick, 1999). Applies only
-if \code{method = "TN"}, ignored otherwise.}
+\item{tn_exit}{Stopping rule for the inner conjugate gradient iterations
+of \code{"TN"}. Both rules stop on nonpositive curvature or after 40
+inner iterations. The \code{"strong"} rule adds a check for a worsening
+directional derivative to the default \code{"curvature"} rule
+(Xie and Schlick, 1999).}
 
 \item{nest_q}{NAG momentum parameter. Must take a value between 0 (largest
 momentum) and 1 (zero momentum, giving steepest descent). Only applies using
@@ -139,9 +139,9 @@ step size method or the \code{"DBD"} method.}
 \code{step_up}. Can be one of \code{"*"} (to multiply the current step size
 with \code{step_up}) or \code{"+"} (to add).}
 
-\item{step_down}{Multiplier to reduce the step size by if using the \code{"DBD"}
-method or the \code{"bold"} line search method. Should be a positive value
-less than 1. Also optional for use with the \code{"back"} line search method.}
+\item{step_down}{Step size multiplier. Delta-Bar-Delta and Bold Driver
+accept \verb{0 <= step_down <= 1} and default to 0.5. For Armijo
+backtracking, supply \verb{0 < step_down < 1} for a fixed reduction factor.}
 
 \item{dbd_weight}{Numeric weighting value used by the \code{"DBD"} method only,
 and only if no momentum scheme is provided. Must be between 0 and 1,
@@ -219,8 +219,9 @@ determines its own starting coefficient.}
 \item{restart_wait}{Number of iterations to wait between restarts. Ignored
 if \code{restart} is \code{NULL}.}
 
-\item{max_iter}{Maximum number of iterations to optimize for. Defaults to
-100. See the 'Convergence' section for details.}
+\item{max_iter}{Maximum number of outer iterations. Supply a finite
+non-negative integer (default 100). For a caller-controlled loop
+with no iteration limit, use \code{\link[=make_mize]{make_mize()}} with \code{max_iter = Inf}.}
 
 \item{max_fn}{Maximum number of function evaluations. See the 'Convergence'
 section for details.}
@@ -231,8 +232,12 @@ section for details.}
 \item{max_fg}{Maximum combined number of function and gradient evaluations.
 See the 'Convergence' section for details.}
 
-\item{abs_tol}{Absolute tolerance for comparing two function evaluations.
-See the 'Convergence' section for details.}
+\item{abs_tol}{Absolute tolerance for the change in objective value.
+Setting \code{abs_tol = NULL} also disables \code{rel_tol} unless you set it
+separately. With both disabled, the initial tolerance check skips
+the objective. A gradient check can still make the starting point
+eligible for selection. Without either observation, the starting
+point is excluded from the comparison. See the Convergence section.}
 
 \item{rel_tol}{Relative tolerance for comparing two function evaluations.
 See the 'Convergence' section for details.}
@@ -435,14 +440,17 @@ Other updates are available more for curiosity purposes.
 }
 \item \code{"TN"} is the Truncated Newton method, which approximately solves
 for the Newton step using Hessian-vector products. Supply \code{fg$hvp} to
-avoid the extra gradient evaluations needed to estimate them.
+avoid the extra gradient evaluations needed to estimate them. Each outer
+step uses at most 40 iterations of linear conjugate gradient. Starting
+from the previous direction can require one extra Hessian-vector product
+before the inner iterations begin.
 \item \code{"NEWTON"} is Newton's method using a Hessian or inverse Hessian
 supplied in \code{fg}. It is supported, but is less commonly used than the
 quasi-Newton and truncated Newton methods.
-\item \code{"PHESS"} is a partial-Hessian Newton variant that reuses a
-Hessian factorization. It is accepted by \code{make_mize}, but should be
-treated as experimental/internal and may change without the same
-compatibility guarantees as the other methods.
+\item \code{"PHESS"} factors the positive-definite Hessian returned by \code{fg$hs}
+at the starting point and reuses that factorization for every step.
+This experimental method may change without the same compatibility
+guarantees as the other methods.
 \item \code{"NAG"} is the Nesterov Accelerated Gradient method. The exact
 form of the momentum update in this method can be controlled with the
 following parameters:
@@ -479,7 +487,7 @@ conditions as implemented in Mark Schmidt's minFunc routines.
 approximate sufficient decrease condition by default.
 \item \code{"Backtracking"} uses the Armijo sufficient decrease condition. By
 default, cubic interpolation uses both the objective and gradient at
-trial points. Set \code{step_down} between 0 and 1 to use objective-only
+trial points. Supply a \code{step_down} strictly between 0 and 1 to use objective-only
 trials with a fixed reduction factor. For example, \code{step_down = 0.5}
 halves the step after each rejection.
 With \code{nonmonotone_window > 1}, Armijo measures decrease from the
@@ -592,9 +600,9 @@ and the step size. The following parameters control its coordinatewise step size
 \item \code{step_up}: The amount by which to increase the step size in a
 direction where the current step size is deemed to be too short. This
 should be a positive scalar.
-\item \code{step_down}: The amount by which to decrease the step size in a
-direction where the current step size is deemed to be too long. This
-should be a positive scalar smaller than 1. Default is 0.5.
+\item \code{step_down}: Multiplier for a step size deemed too large. The
+default is 0.5. A value of 0 sets the step size to zero and 1 leaves
+it unchanged.
 \item \code{step_up_fun}: How to increase the step size: either the method of
 Jacobs (addition of \code{step_up}) or Janet and co-workers (multiplication
 by \code{step_up}). Note that the step size decrease \code{step_down} is always
@@ -921,7 +929,7 @@ res <- mize(rb0, rosenbrock_fg, method = "L-BFGS")
 # Conjugate gradient with Fletcher-Reeves update, tight Wolfe line search
 res <- mize(rb0, rosenbrock_fg, method = "CG", cg_update = "FR", c2 = 0.1)
 
-# Steepest decent with constant momentum = 0.9
+# Steepest descent with constant momentum = 0.9
 res <- mize(rb0, rosenbrock_fg, method = "MOM", mom_schedule = 0.9)
 
 # Apply half the Nesterov correction with objective restart

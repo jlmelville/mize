@@ -25,8 +25,8 @@ momentum_direction <- function(normalize = FALSE) {
 #  mu_fn even when the effective iteration is 1 (first iteration or restart).
 #  In some cases using non-standard momentum (e.g. Nesterov or linear-weighted),
 #  this could result in the resulting step length being shorter or longer
-#  than would be otherwise expected. If FALSE, then the momentum coefficient
-#  is always zero.
+#  than expected. If FALSE, the first coefficient is zero after
+#  initialization and after each restart.
 make_momentum_step <- function(
   mu_fn,
   min_momentum = 0,
@@ -156,11 +156,7 @@ make_constant <- function(value) {
 # Normally, momentum schemes are given as eps*grad + mu*old_update, but
 # some momentum schemes define the update as: (1-mu)*eps*grad + mu*old_update
 # which can easily be expanded as: eps*grad + mu*old_update - mu*eps*grad
-# i.e. add an extra stage to substract a fraction (mu worth) of the gradient
-# descent
-
-# The momentum correction direction: the opposite direction the gradient
-# descent.
+# The correction stage subtracts mu times the gradient step.
 momentum_correction_direction <- function() {
   make_direction(list(
     name = "momentum_correction_direction",

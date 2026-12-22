@@ -1025,6 +1025,7 @@ test_that("iteration and evaluation limits require integer controls", {
   }
 
   expect_no_error(make_mize(max_iter = 0))
+  expect_error(mize(1, validation_fg(), max_iter = Inf), "max_iter.*finite")
   expect_no_error(make_mize(max_iter = Inf))
   expect_no_error(make_mize(max_fn = 0, max_gr = 0, max_fg = 0))
   expect_no_error(make_mize(max_fn = Inf, max_gr = Inf, max_fg = Inf))

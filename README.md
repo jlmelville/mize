@@ -14,8 +14,10 @@ be integrated into other packages by creating a stateful optimizer and handling
 iterations, convergence, and logging externally.
 
 `mize` includes Broyden-Fletcher-Goldfarb-Shanno (BFGS), limited-memory BFGS
-(L-BFGS), conjugate gradient (CG), Nesterov accelerated gradient (NAG),
-momentum-based methods, and related line searches.
+(L-BFGS), symmetric rank-one (SR1), conjugate gradient (CG), truncated
+Newton, and momentum methods such as Nesterov accelerated gradient (NAG).
+CG and truncated Newton support preconditioning. The development version
+also offers spectral steps for steepest descent.
 
 ## Installation
 
@@ -92,9 +94,8 @@ opt[c("status", "converged", "terminate")]
 
 ## Documentation
 
-The package website is <https://jlmelville.github.io/mize/>.
-
-Start with:
+The [package website](https://jlmelville.github.io/mize/) covers the CRAN
+release. Start with these guides and the function reference.
 
 - [Getting started](https://jlmelville.github.io/mize/articles/mize.html)
 - [Choosing methods and tuning](https://jlmelville.github.io/mize/articles/methods.html)
@@ -104,6 +105,12 @@ Start with:
 - [Function reference](https://jlmelville.github.io/mize/reference/index.html)
 
 The CRAN package also includes the main vignettes.
+
+If you installed from GitHub, use the
+[development documentation](https://jlmelville.github.io/mize/dev/).
+It includes guides to [spectral steps](https://jlmelville.github.io/mize/dev/articles/spectral.html)
+and [preconditioning CG and truncated Newton](https://jlmelville.github.io/mize/dev/articles/preconditioning.html),
+plus [what to try when a fit looks wrong](https://jlmelville.github.io/mize/dev/articles/troubleshooting.html).
 
 ## See also
 

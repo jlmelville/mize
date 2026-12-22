@@ -27,8 +27,10 @@ mize_init(
 \item{fg}{Function and gradient list. See the documentation of
 \code{\link[=mize]{mize()}}.}
 
-\item{max_iter}{(Optional). Maximum number of iterations. See the
-'Convergence' section of \code{\link[=mize]{mize()}} for details.}
+\item{max_iter}{Maximum number of outer iterations for
+\code{\link[=check_mize_convergence]{check_mize_convergence()}}. Omit it to keep the optimizer's current
+limit. Supply a non-negative integer to change the limit or \code{Inf}
+to remove it.}
 
 \item{max_fn}{(Optional). Maximum number of function evaluations. See the
 'Convergence' section of \code{\link[=mize]{mize()}} for details.}

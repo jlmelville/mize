@@ -4,11 +4,11 @@ Title: Unconstrained Numerical Optimization Algorithms
 Version: 0.3.0
 Authors@R: person("James", "Melville", email = "jlmelville@gmail.com",
     role = c("aut", "cre"))
-Description: Optimization algorithms implemented in R, including
-    conjugate gradient (CG), Broyden-Fletcher-Goldfarb-Shanno (BFGS) and the
-    limited memory BFGS (L-BFGS) methods. Most internal parameters can be set
-    through the call interface. The solvers hold up quite well for
-    higher-dimensional problems.
+Description: Unconstrained optimization in R using conjugate gradient (CG),
+    Broyden-Fletcher-Goldfarb-Shanno (BFGS), limited-memory BFGS (L-BFGS),
+    symmetric rank-one (SR1), truncated Newton and momentum methods.
+    Supports spectral steps and preconditioning for CG and truncated Newton.
+    Run a complete optimization or control individual iterations.
 License: BSD 2-clause License + file LICENSE
 Encoding: UTF-8
 Imports:
