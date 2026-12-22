@@ -74,8 +74,16 @@ rb0 <- c(-1.2, 1)
 
 ## Iteration limit
 
-`max_iter` bounds the number of optimizer iterations. Disable the
-tolerances when the purpose of an example is to demonstrate that limit:
+[`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
+requires a finite `max_iter`. In a stateful loop, you can pass
+`max_iter = Inf` to
+[`make_mize()`](https://jlmelville.github.io/mize/dev/reference/make_mize.md)
+or
+[`mize_init()`](https://jlmelville.github.io/mize/dev/reference/mize_init.md)
+if you want to control the iteration limit yourself. Here we disable the
+tolerances so that
+[`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md) runs
+for all ten iterations.
 
 ``` r
 
@@ -425,6 +433,12 @@ observation still has only a gradient, `mize` compares gradient infinity
 norms. The latest tied minimum wins. An iteration without the selected
 measurement cannot win. If no usable observations are available, the
 last iteration supplies the result.
+
+For example, setting `abs_tol = NULL` also disables the default relative
+tolerance. With a constant step and no gradient tolerance, the starting
+point then has no measurement for comparison. Set a gradient tolerance
+to include it in the gradient comparison, or set `rel_tol` explicitly to
+keep comparing objectives.
 
 The following constructed run makes the distinction visible. Its
 constant step moves from a lower objective to a stationary point with a

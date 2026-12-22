@@ -115,11 +115,10 @@ make_mize(
 
 - tn_exit:
 
-  Type of exit criterion to use when terminating the inner CG loop of
-  Truncated Newton method. Either `"curvature"` to use the standard
-  negative curvature test, or `"strong"` to use the modified "strong"
-  curvature test in TNPACK (Xie and Schlick, 1999). Applies only if
-  `method = "TN"`, ignored otherwise.
+  Stopping rule for the inner conjugate gradient iterations of `"TN"`.
+  Both rules stop on nonpositive curvature or after 40 inner iterations.
+  The `"strong"` rule adds a check for a worsening directional
+  derivative to the default `"curvature"` rule (Xie and Schlick, 1999).
 
 - nest_q:
 
@@ -152,10 +151,9 @@ make_mize(
 
 - step_down:
 
-  Multiplier to reduce the step size by if using the `"DBD"` method or
-  the `"bold"` line search. Can also be used with the `"back"` line
-  search method, but is optional. Should be a positive value less than
-  1.
+  Step size multiplier. Delta-Bar-Delta and Bold Driver accept
+  `0 <= step_down <= 1` and default to 0.5. For Armijo backtracking,
+  supply `0 < step_down < 1` for a fixed reduction factor.
 
 - dbd_weight:
 
@@ -294,10 +292,10 @@ make_mize(
 
 - max_iter:
 
-  (Optional). Maximum number of iterations. See the 'Convergence'
-  section of
-  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
-  for details.
+  Maximum number of outer iterations for
+  [`check_mize_convergence()`](https://jlmelville.github.io/mize/dev/reference/check_mize_convergence.md).
+  Supply a non-negative integer (default 100) or `Inf` to disable the
+  iteration limit.
 
 - max_fn:
 

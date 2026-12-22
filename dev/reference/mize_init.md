@@ -40,10 +40,10 @@ mize_init(
 
 - max_iter:
 
-  (Optional). Maximum number of iterations. See the 'Convergence'
-  section of
-  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
-  for details.
+  Maximum number of outer iterations for
+  [`check_mize_convergence()`](https://jlmelville.github.io/mize/dev/reference/check_mize_convergence.md).
+  Omit it to keep the optimizer's current limit. Supply a non-negative
+  integer to change the limit or `Inf` to remove it.
 
 - max_fn:
 

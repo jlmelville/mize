@@ -205,12 +205,11 @@ explicitly</td>
 </tr>
 </tbody>
 </table>
-<p><code>"PHESS"</code> reuses a partial-Hessian factorization when
-<code>fg$hs</code> is available. It remains experimental/internal, so it
-is documented for completeness rather than recommended as a normal
-starting point. For algorithmic background on the general direction
-methods, see <a href="https://doi.org/10.1007/978-0-387-40065-5" class="external-link">Nocedal
-and Wright</a>.</p>
+<p>The experimental <code>"PHESS"</code> method requires a
+positive-definite Hessian from <code>fg$hs</code> at the starting point.
+It reuses the Cholesky factorization on later steps. For background on
+the direction methods, see <a href="https://doi.org/10.1007/978-0-387-40065-5" class="external-link">Nocedal and
+Wright</a>.</p>
 <div class="section level3">
 <h3 id="hessian-vector-products-for-truncated-newton">Hessian-vector products for truncated Newton<a class="anchor" aria-label="anchor" href="#hessian-vector-products-for-truncated-newton"></a>
 </h3>
@@ -235,11 +234,13 @@ few vector operations.</p>
 <span><span class="co">#&gt; supplied   6  6    8</span></span>
 <span><span class="co">#&gt; estimated  6 14    0</span></span></code></pre></div>
 <p>In general the product depends on both <code>x</code> and
-<code>v</code>. TN can request several directions at a single
-<code>x</code>. Count the cost of those products (<code>nhvp</code>)
-when comparing with the extra gradient evaluations (<code>ng</code>) in
-the second run. <code>nh</code> counts Hessian calls. <code>nhi</code>
-counts inverse-Hessian calls and custom preconditioner setups. Internal
+<code>v</code>. At a single <code>x</code>, TN can take up to 40 inner
+conjugate gradient iterations. With <code>tn_init = "previous"</code>,
+it can also request a product to initialize the solve. Count the cost of
+those products (<code>nhvp</code>) when comparing with the extra
+gradient evaluations (<code>ng</code>) in the second run.
+<code>nh</code> counts Hessian calls. <code>nhi</code> counts
+inverse-Hessian calls and custom preconditioner setups. Internal
 quasi-Newton updates leave those counts unchanged. See the <a href="../reference/mize.html#value"><code>mize()</code> result
 reference</a> for the counting contract and the <a href="convergence.html#evaluation-budgets">Convergence guide</a> for its
 relationship to callback budgets.</p>
@@ -451,7 +452,10 @@ also applies to Armijo backtracking. Bold driver, AdGD and constant
 steps ignore those controls, and <code>ls_max_alpha</code> and
 <code>ls_safe_cubic</code> are More-Thuente-specific. The default
 <code>c2</code> is 0.9 for NEWTON, PHESS, BFGS, L-BFGS and TN, and 0.1
-for other methods, including SR1.</p>
+for other methods, including SR1. If SR1 spends many evaluations in the
+line search, try <code>c2 = 0.9</code>. This relaxes the curvature test.
+Compare the stopping reason and the gradient at the returned point as
+well as the evaluation counts.</p>
 <div class="section level3">
 <h3 id="wolfe-conditions-and-c2">Wolfe conditions and <code>c2</code><a class="anchor" aria-label="anchor" href="#wolfe-conditions-and-c2"></a>
 </h3>

@@ -49,10 +49,9 @@ compared.
 | `"NAG"` or `"Momentum"` | Momentum behavior is the subject of the experiment | Define a schedule and compare nonmonotone trajectories explicitly |
 | `"DBD"` | You want a per-coordinate adaptive learning-rate experiment | Its update controls both direction scaling and step size |
 
-`"PHESS"` reuses a partial-Hessian factorization when `fg$hs` is
-available. It remains experimental/internal, so it is documented for
-completeness rather than recommended as a normal starting point. For
-algorithmic background on the general direction methods, see [Nocedal
+The experimental `"PHESS"` method requires a positive-definite Hessian
+from `fg$hs` at the starting point. It reuses the Cholesky factorization
+on later steps. For background on the direction methods, see [Nocedal
 and Wright](https://doi.org/10.1007/978-0-387-40065-5).
 
 ### Hessian-vector products for truncated Newton
@@ -81,12 +80,14 @@ rbind(
 #> estimated  6 14    0
 ```
 
-In general the product depends on both `x` and `v`. TN can request
-several directions at a single `x`. Count the cost of those products
-(`nhvp`) when comparing with the extra gradient evaluations (`ng`) in
-the second run. `nh` counts Hessian calls. `nhi` counts inverse-Hessian
-calls and custom preconditioner setups. Internal quasi-Newton updates
-leave those counts unchanged. See the [`mize()` result
+In general the product depends on both `x` and `v`. At a single `x`, TN
+can take up to 40 inner conjugate gradient iterations. With
+`tn_init = "previous"`, it can also request a product to initialize the
+solve. Count the cost of those products (`nhvp`) when comparing with the
+extra gradient evaluations (`ng`) in the second run. `nh` counts Hessian
+calls. `nhi` counts inverse-Hessian calls and custom preconditioner
+setups. Internal quasi-Newton updates leave those counts unchanged. See
+the [`mize()` result
 reference](https://jlmelville.github.io/mize/dev/reference/mize.html#value)
 for the counting contract and the [Convergence
 guide](https://jlmelville.github.io/mize/dev/articles/convergence.html#evaluation-budgets)
@@ -161,7 +162,9 @@ searches. `c1` also applies to Armijo backtracking. Bold driver, AdGD
 and constant steps ignore those controls, and `ls_max_alpha` and
 `ls_safe_cubic` are More-Thuente-specific. The default `c2` is 0.9 for
 NEWTON, PHESS, BFGS, L-BFGS and TN, and 0.1 for other methods, including
-SR1.
+SR1. If SR1 spends many evaluations in the line search, try `c2 = 0.9`.
+This relaxes the curvature test. Compare the stopping reason and the
+gradient at the returned point as well as the evaluation counts.
 
 ### Wolfe conditions and `c2`
 

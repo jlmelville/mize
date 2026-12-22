@@ -173,11 +173,11 @@ ignored otherwise.</p></dd>
 
 
 <dt id="arg-tn-exit">tn_exit<a class="anchor" aria-label="anchor" href="#arg-tn-exit"></a></dt>
-<dd><p>Type of exit criterion to use when terminating the inner CG
-loop of Truncated Newton method. Either <code>"curvature"</code> to use the
-standard negative curvature test, or <code>"strong"</code> to use the modified
-"strong" curvature test in TNPACK (Xie and Schlick, 1999). Applies only
-if <code>method = "TN"</code>, ignored otherwise.</p></dd>
+<dd><p>Stopping rule for the inner conjugate gradient iterations
+of <code>"TN"</code>. Both rules stop on nonpositive curvature or after 40
+inner iterations. The <code>"strong"</code> rule adds a check for a worsening
+directional derivative to the default <code>"curvature"</code> rule
+(Xie and Schlick, 1999).</p></dd>
 
 
 <dt id="arg-nest-q">nest_q<a class="anchor" aria-label="anchor" href="#arg-nest-q"></a></dt>
@@ -210,10 +210,9 @@ with <code>step_up</code>) or <code>"+"</code> (to add).</p></dd>
 
 
 <dt id="arg-step-down">step_down<a class="anchor" aria-label="anchor" href="#arg-step-down"></a></dt>
-<dd><p>Multiplier to reduce the step size by if using the
-<code>"DBD"</code> method or the <code>"bold"</code> line search. Can also be used with the
-<code>"back"</code> line search method, but is optional. Should be a positive
-value less than 1.</p></dd>
+<dd><p>Step size multiplier. Delta-Bar-Delta and Bold Driver
+accept <code>0 &lt;= step_down &lt;= 1</code> and default to 0.5. For Armijo
+backtracking, supply <code>0 &lt; step_down &lt; 1</code> for a fixed reduction factor.</p></dd>
 
 
 <dt id="arg-dbd-weight">dbd_weight<a class="anchor" aria-label="anchor" href="#arg-dbd-weight"></a></dt>
@@ -348,8 +347,9 @@ determines its own starting coefficient.</p></dd>
 
 
 <dt id="arg-max-iter">max_iter<a class="anchor" aria-label="anchor" href="#arg-max-iter"></a></dt>
-<dd><p>(Optional). Maximum number of iterations. See the
-'Convergence' section of <code><a href="mize.html">mize()</a></code> for details.</p></dd>
+<dd><p>Maximum number of outer iterations for
+<code><a href="check_mize_convergence.html">check_mize_convergence()</a></code>. Supply a non-negative integer (default
+100) or <code>Inf</code> to disable the iteration limit.</p></dd>
 
 
 <dt id="arg-max-fn">max_fn<a class="anchor" aria-label="anchor" href="#arg-max-fn"></a></dt>

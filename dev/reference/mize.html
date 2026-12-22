@@ -199,11 +199,11 @@ ignored otherwise.</p></dd>
 
 
 <dt id="arg-tn-exit">tn_exit<a class="anchor" aria-label="anchor" href="#arg-tn-exit"></a></dt>
-<dd><p>Type of exit criterion to use when terminating the inner CG
-loop of Truncated Newton method. Either <code>"curvature"</code> to use the
-standard negative curvature test, or <code>"strong"</code> to use the modified
-"strong" curvature test in TNPACK (Xie and Schlick, 1999). Applies only
-if <code>method = "TN"</code>, ignored otherwise.</p></dd>
+<dd><p>Stopping rule for the inner conjugate gradient iterations
+of <code>"TN"</code>. Both rules stop on nonpositive curvature or after 40
+inner iterations. The <code>"strong"</code> rule adds a check for a worsening
+directional derivative to the default <code>"curvature"</code> rule
+(Xie and Schlick, 1999).</p></dd>
 
 
 <dt id="arg-nest-q">nest_q<a class="anchor" aria-label="anchor" href="#arg-nest-q"></a></dt>
@@ -238,9 +238,9 @@ with <code>step_up</code>) or <code>"+"</code> (to add).</p></dd>
 
 
 <dt id="arg-step-down">step_down<a class="anchor" aria-label="anchor" href="#arg-step-down"></a></dt>
-<dd><p>Multiplier to reduce the step size by if using the <code>"DBD"</code>
-method or the <code>"bold"</code> line search method. Should be a positive value
-less than 1. Also optional for use with the <code>"back"</code> line search method.</p></dd>
+<dd><p>Step size multiplier. Delta-Bar-Delta and Bold Driver
+accept <code>0 &lt;= step_down &lt;= 1</code> and default to 0.5. For Armijo
+backtracking, supply <code>0 &lt; step_down &lt; 1</code> for a fixed reduction factor.</p></dd>
 
 
 <dt id="arg-dbd-weight">dbd_weight<a class="anchor" aria-label="anchor" href="#arg-dbd-weight"></a></dt>
@@ -366,8 +366,9 @@ if <code>restart</code> is <code>NULL</code>.</p></dd>
 
 
 <dt id="arg-max-iter">max_iter<a class="anchor" aria-label="anchor" href="#arg-max-iter"></a></dt>
-<dd><p>Maximum number of iterations to optimize for. Defaults to
-100. See the 'Convergence' section for details.</p></dd>
+<dd><p>Maximum number of outer iterations. Supply a finite
+non-negative integer (default 100). For a caller-controlled loop
+with no iteration limit, use <code><a href="make_mize.html">make_mize()</a></code> with <code>max_iter = Inf</code>.</p></dd>
 
 
 <dt id="arg-max-fn">max_fn<a class="anchor" aria-label="anchor" href="#arg-max-fn"></a></dt>
@@ -386,8 +387,12 @@ See the 'Convergence' section for details.</p></dd>
 
 
 <dt id="arg-abs-tol">abs_tol<a class="anchor" aria-label="anchor" href="#arg-abs-tol"></a></dt>
-<dd><p>Absolute tolerance for comparing two function evaluations.
-See the 'Convergence' section for details.</p></dd>
+<dd><p>Absolute tolerance for the change in objective value.
+Setting <code>abs_tol = NULL</code> also disables <code>rel_tol</code> unless you set it
+separately. With both disabled, the initial tolerance check skips
+the objective. A gradient check can still make the starting point
+eligible for selection. Without either observation, the starting
+point is excluded from the comparison. See the Convergence section.</p></dd>
 
 
 <dt id="arg-rel-tol">rel_tol<a class="anchor" aria-label="anchor" href="#arg-rel-tol"></a></dt>
@@ -602,14 +607,17 @@ Other updates are available more for curiosity purposes.</p></li>
 </ul></li>
 <li><p><code>"TN"</code> is the Truncated Newton method, which approximately solves
 for the Newton step using Hessian-vector products. Supply <code>fg$hvp</code> to
-avoid the extra gradient evaluations needed to estimate them.</p></li>
+avoid the extra gradient evaluations needed to estimate them. Each outer
+step uses at most 40 iterations of linear conjugate gradient. Starting
+from the previous direction can require one extra Hessian-vector product
+before the inner iterations begin.</p></li>
 <li><p><code>"NEWTON"</code> is Newton's method using a Hessian or inverse Hessian
 supplied in <code>fg</code>. It is supported, but is less commonly used than the
 quasi-Newton and truncated Newton methods.</p></li>
-<li><p><code>"PHESS"</code> is a partial-Hessian Newton variant that reuses a
-Hessian factorization. It is accepted by <code>make_mize</code>, but should be
-treated as experimental/internal and may change without the same
-compatibility guarantees as the other methods.</p></li>
+<li><p><code>"PHESS"</code> factors the positive-definite Hessian returned by <code>fg$hs</code>
+at the starting point and reuses that factorization for every step.
+This experimental method may change without the same compatibility
+guarantees as the other methods.</p></li>
 <li><p><code>"NAG"</code> is the Nesterov Accelerated Gradient method. The exact
 form of the momentum update in this method can be controlled with the
 following parameters:</p><ul><li><p><code>nest_q</code>: NAG momentum parameter. Must take a value between 0
@@ -641,7 +649,7 @@ conditions as implemented in Mark Schmidt's minFunc routines.</p></li>
 approximate sufficient decrease condition by default.</p></li>
 <li><p><code>"Backtracking"</code> uses the Armijo sufficient decrease condition. By
 default, cubic interpolation uses both the objective and gradient at
-trial points. Set <code>step_down</code> between 0 and 1 to use objective-only
+trial points. Supply a <code>step_down</code> strictly between 0 and 1 to use objective-only
 trials with a fixed reduction factor. For example, <code>step_down = 0.5</code>
 halves the step after each rejection.
 With <code>nonmonotone_window &gt; 1</code>, Armijo measures decrease from the
@@ -736,9 +744,9 @@ used by Hager and Zhang (2006) in the description of CG_DESCENT.</p>
 and the step size. The following parameters control its coordinatewise step sizes:</p><ul><li><p><code>step_up</code>: The amount by which to increase the step size in a
 direction where the current step size is deemed to be too short. This
 should be a positive scalar.</p></li>
-<li><p><code>step_down</code>: The amount by which to decrease the step size in a
-direction where the current step size is deemed to be too long. This
-should be a positive scalar smaller than 1. Default is 0.5.</p></li>
+<li><p><code>step_down</code>: Multiplier for a step size deemed too large. The
+default is 0.5. A value of 0 sets the step size to zero and 1 leaves
+it unchanged.</p></li>
 <li><p><code>step_up_fun</code>: How to increase the step size: either the method of
 Jacobs (addition of <code>step_up</code>) or Janet and co-workers (multiplication
 by <code>step_up</code>). Note that the step size decrease <code>step_down</code> is always
@@ -1086,7 +1094,7 @@ A more lenient stopping rule for line search algorithms.
 <span class="r-in"><span><span class="co"># Conjugate gradient with Fletcher-Reeves update, tight Wolfe line search</span></span></span>
 <span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">mize</span><span class="op">(</span><span class="va">rb0</span>, <span class="va">rosenbrock_fg</span>, method <span class="op">=</span> <span class="st">"CG"</span>, cg_update <span class="op">=</span> <span class="st">"FR"</span>, c2 <span class="op">=</span> <span class="fl">0.1</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
-<span class="r-in"><span><span class="co"># Steepest decent with constant momentum = 0.9</span></span></span>
+<span class="r-in"><span><span class="co"># Steepest descent with constant momentum = 0.9</span></span></span>
 <span class="r-in"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu">mize</span><span class="op">(</span><span class="va">rb0</span>, <span class="va">rosenbrock_fg</span>, method <span class="op">=</span> <span class="st">"MOM"</span>, mom_schedule <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span></span></span>
 <span class="r-in"><span></span></span>
 <span class="r-in"><span><span class="co"># Apply half the Nesterov correction with objective restart</span></span></span>

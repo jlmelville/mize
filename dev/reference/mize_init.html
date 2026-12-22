@@ -101,8 +101,10 @@
 
 
 <dt id="arg-max-iter">max_iter<a class="anchor" aria-label="anchor" href="#arg-max-iter"></a></dt>
-<dd><p>(Optional). Maximum number of iterations. See the
-'Convergence' section of <code><a href="mize.html">mize()</a></code> for details.</p></dd>
+<dd><p>Maximum number of outer iterations for
+<code><a href="check_mize_convergence.html">check_mize_convergence()</a></code>. Omit it to keep the optimizer's current
+limit. Supply a non-negative integer to change the limit or <code>Inf</code>
+to remove it.</p></dd>
 
 
 <dt id="arg-max-fn">max_fn<a class="anchor" aria-label="anchor" href="#arg-max-fn"></a></dt>

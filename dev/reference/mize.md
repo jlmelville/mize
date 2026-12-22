@@ -135,11 +135,10 @@ mize(
 
 - tn_exit:
 
-  Type of exit criterion to use when terminating the inner CG loop of
-  Truncated Newton method. Either `"curvature"` to use the standard
-  negative curvature test, or `"strong"` to use the modified "strong"
-  curvature test in TNPACK (Xie and Schlick, 1999). Applies only if
-  `method = "TN"`, ignored otherwise.
+  Stopping rule for the inner conjugate gradient iterations of `"TN"`.
+  Both rules stop on nonpositive curvature or after 40 inner iterations.
+  The `"strong"` rule adds a check for a worsening directional
+  derivative to the default `"curvature"` rule (Xie and Schlick, 1999).
 
 - nest_q:
 
@@ -173,9 +172,9 @@ mize(
 
 - step_down:
 
-  Multiplier to reduce the step size by if using the `"DBD"` method or
-  the `"bold"` line search method. Should be a positive value less
-  than 1. Also optional for use with the `"back"` line search method.
+  Step size multiplier. Delta-Bar-Delta and Bold Driver accept
+  `0 <= step_down <= 1` and default to 0.5. For Armijo backtracking,
+  supply `0 < step_down < 1` for a fixed reduction factor.
 
 - dbd_weight:
 
@@ -296,8 +295,11 @@ mize(
 
 - max_iter:
 
-  Maximum number of iterations to optimize for. Defaults to 100. See the
-  'Convergence' section for details.
+  Maximum number of outer iterations. Supply a finite non-negative
+  integer (default 100). For a caller-controlled loop with no iteration
+  limit, use
+  [`make_mize()`](https://jlmelville.github.io/mize/dev/reference/make_mize.md)
+  with `max_iter = Inf`.
 
 - max_fn:
 
@@ -316,8 +318,12 @@ mize(
 
 - abs_tol:
 
-  Absolute tolerance for comparing two function evaluations. See the
-  'Convergence' section for details.
+  Absolute tolerance for the change in objective value. Setting
+  `abs_tol = NULL` also disables `rel_tol` unless you set it separately.
+  With both disabled, the initial tolerance check skips the objective. A
+  gradient check can still make the starting point eligible for
+  selection. Without either observation, the starting point is excluded
+  from the comparison. See the Convergence section.
 
 - rel_tol:
 
@@ -586,15 +592,18 @@ The `method` specifies the optimization method:
 
 - `"TN"` is the Truncated Newton method, which approximately solves for
   the Newton step using Hessian-vector products. Supply `fg$hvp` to
-  avoid the extra gradient evaluations needed to estimate them.
+  avoid the extra gradient evaluations needed to estimate them. Each
+  outer step uses at most 40 iterations of linear conjugate gradient.
+  Starting from the previous direction can require one extra
+  Hessian-vector product before the inner iterations begin.
 
 - `"NEWTON"` is Newton's method using a Hessian or inverse Hessian
   supplied in `fg`. It is supported, but is less commonly used than the
   quasi-Newton and truncated Newton methods.
 
-- `"PHESS"` is a partial-Hessian Newton variant that reuses a Hessian
-  factorization. It is accepted by `make_mize`, but should be treated as
-  experimental/internal and may change without the same compatibility
+- `"PHESS"` factors the positive-definite Hessian returned by `fg$hs` at
+  the starting point and reuses that factorization for every step. This
+  experimental method may change without the same compatibility
   guarantees as the other methods.
 
 - `"NAG"` is the Nesterov Accelerated Gradient method. The exact form of
@@ -639,16 +648,16 @@ Use `line_search` to choose how far to move along the search direction.
 
 - `"Backtracking"` uses the Armijo sufficient decrease condition. By
   default, cubic interpolation uses both the objective and gradient at
-  trial points. Set `step_down` between 0 and 1 to use objective-only
-  trials with a fixed reduction factor. For example, `step_down = 0.5`
-  halves the step after each rejection. With `nonmonotone_window > 1`,
-  Armijo measures decrease from the largest objective among the most
-  recent accepted points. The window starts with the initial point and
-  advances with each accepted move, independently of convergence checks.
-  A step can increase the objective. If no trial meets the Armijo
-  condition, a fallback must still improve on the current point. After
-  an uphill step or a tie, the quadratic initializer reuses the `step0`
-  rule.
+  trial points. Supply a `step_down` strictly between 0 and 1 to use
+  objective-only trials with a fixed reduction factor. For example,
+  `step_down = 0.5` halves the step after each rejection. With
+  `nonmonotone_window > 1`, Armijo measures decrease from the largest
+  objective among the most recent accepted points. The window starts
+  with the initial point and advances with each accepted move,
+  independently of convergence checks. A step can increase the
+  objective. If no trial meets the Armijo condition, a fallback must
+  still improve on the current point. After an uphill step or a tie, the
+  quadratic initializer reuses the `step0` rule.
 
 - `"AdGD"` takes the first step at the supplied positive numeric
   `step0`. Leave `step_next_init` unset. The next step length is half
@@ -767,9 +776,9 @@ control its coordinatewise step sizes:
   direction where the current step size is deemed to be too short. This
   should be a positive scalar.
 
-- `step_down`: The amount by which to decrease the step size in a
-  direction where the current step size is deemed to be too long. This
-  should be a positive scalar smaller than 1. Default is 0.5.
+- `step_down`: Multiplier for a step size deemed too large. The default
+  is 0.5. A value of 0 sets the step size to zero and 1 leaves it
+  unchanged.
 
 - `step_up_fun`: How to increase the step size: either the method of
   Jacobs (addition of `step_up`) or Janet and co-workers (multiplication
@@ -1181,7 +1190,7 @@ res <- mize(rb0, rosenbrock_fg, method = "L-BFGS")
 # Conjugate gradient with Fletcher-Reeves update, tight Wolfe line search
 res <- mize(rb0, rosenbrock_fg, method = "CG", cg_update = "FR", c2 = 0.1)
 
-# Steepest decent with constant momentum = 0.9
+# Steepest descent with constant momentum = 0.9
 res <- mize(rb0, rosenbrock_fg, method = "MOM", mom_schedule = 0.9)
 
 # Apply half the Nesterov correction with objective restart

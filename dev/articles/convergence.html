@@ -242,9 +242,11 @@ minimum at <code>c(1, 1)</code> where the function equals zero.</p>
 <div class="section level2">
 <h2 id="iteration-limit">Iteration limit<a class="anchor" aria-label="anchor" href="#iteration-limit"></a>
 </h2>
-<p><code>max_iter</code> bounds the number of optimizer iterations.
-Disable the tolerances when the purpose of an example is to demonstrate
-that limit:</p>
+<p><code><a href="../reference/mize.html">mize()</a></code> requires a finite <code>max_iter</code>. In a
+stateful loop, you can pass <code>max_iter = Inf</code> to
+<code><a href="../reference/make_mize.html">make_mize()</a></code> or <code><a href="../reference/mize_init.html">mize_init()</a></code> if you want to
+control the iteration limit yourself. Here we disable the tolerances so
+that <code><a href="../reference/mize.html">mize()</a></code> runs for all ten iterations.</p>
 <div class="sourceCode" id="cb2"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span></span>
 <span>  <span class="va">rb0</span>,</span>
@@ -658,6 +660,11 @@ starting observation still has only a gradient, <code>mize</code>
 compares gradient infinity norms. The latest tied minimum wins. An
 iteration without the selected measurement cannot win. If no usable
 observations are available, the last iteration supplies the result.</p>
+<p>For example, setting <code>abs_tol = NULL</code> also disables the
+default relative tolerance. With a constant step and no gradient
+tolerance, the starting point then has no measurement for comparison.
+Set a gradient tolerance to include it in the gradient comparison, or
+set <code>rel_tol</code> explicitly to keep comparing objectives.</p>
 <p>The following constructed run makes the distinction visible. Its
 constant step moves from a lower objective to a stationary point with a
 higher objective. The gradient tolerance stops the run at the stationary
