@@ -65,13 +65,35 @@ mize_validate_convergence_controls <- function(convergence) {
   invisible(convergence)
 }
 
+# Keep match.arg's exact and unambiguous partial matches. Report the
+# public argument even when the caller uses a different name internally.
+mize_match_choice <- function(value, argument, choices, ignore_case = TRUE) {
+  force(value)
+  tryCatch(
+    match.arg(if (ignore_case) tolower(value) else value, choices),
+    error = function(e) {
+      if (length(value) != 1L) {
+        stop(argument, " must have length 1", call. = FALSE)
+      }
+      stop(
+        argument,
+        " is invalid or ambiguous. Choices include ",
+        paste(sQuote(choices), collapse = ", "),
+        ".",
+        call. = FALSE
+      )
+    }
+  )
+}
+
 mize_validate_range <- function(
   value,
   argument,
   left,
   right,
   left_open = FALSE,
-  right_open = FALSE
+  right_open = FALSE,
+  left_name = NULL
 ) {
   valid <- mize_is_numeric_scalar(value) && is.finite(value)
   if (valid) {
@@ -82,7 +104,13 @@ mize_validate_range <- function(
   if (!valid) {
     stop(
       argument,
-      " must be a finite numeric scalar in the required range",
+      " must be a finite numeric scalar satisfying ",
+      if (is.null(left_name)) left else left_name,
+      if (left_open) " < " else " <= ",
+      argument,
+      if (right_open) " < " else " <= ",
+      right,
+      if (!is.null(left_name)) paste0(" (", left_name, " = ", left, ")"),
       call. = FALSE
     )
   }
@@ -396,8 +424,9 @@ make_mize <- function(
 ) {
   # Gradient Descent Direction configuration
   dir_type <- NULL
-  method <- match.arg(
-    tolower(method),
+  method <- mize_match_choice(
+    method,
+    "method",
     c(
       "sd",
       "newton",
@@ -454,8 +483,9 @@ make_mize <- function(
       dir_type <- partial_hessian_direction()
     },
     cg = {
-      cg_update <- match.arg(
-        tolower(cg_update),
+      cg_update <- mize_match_choice(
+        cg_update,
+        "cg_update",
         c(
           "fr",
           "cd",
@@ -534,10 +564,7 @@ make_mize <- function(
           call. = FALSE
         )
       }
-      tn_exit <- match.arg(
-        tolower(tn_exit),
-        c("curvature", "strong")
-      )
+      tn_exit <- mize_match_choice(tn_exit, "tn_exit", c("curvature", "strong"))
 
       dir_type <- tn_direction(
         init = tn_init,
@@ -569,7 +596,12 @@ make_mize <- function(
     step_type <- adaptive_gradient_step(step0)
   } else if (line_search == "dbd") {
     mize_validate_positive_numeric(step_up, "step_up")
-    step_up_fun <- match.arg(step_up_fun)
+    step_up_fun <- mize_match_choice(
+      step_up_fun,
+      "step_up_fun",
+      c("*", "+"),
+      ignore_case = FALSE
+    )
     if (!is.null(step_down)) {
       mize_validate_range(step_down, "step_down", 0, 1)
     }
@@ -585,21 +617,7 @@ make_mize <- function(
         length(step0) == 1L &&
         !is.na(step0)
     ) {
-      eps_init <- tryCatch(
-        match.arg(
-          tolower(step0),
-          c("rasmussen", "scipy", "schmidt", "hz", "hager-zhang")
-        ),
-        error = function(condition) {
-          stop(
-            "step0 must be a documented initializer for method DBD",
-            call. = FALSE
-          )
-        }
-      )
-      if (eps_init == "hager-zhang") {
-        eps_init <- "hz"
-      }
+      eps_init <- match_step0(step0)
     } else {
       stop(
         paste(
@@ -646,7 +664,8 @@ make_mize <- function(
           c1,
           1,
           left_open = TRUE,
-          right_open = TRUE
+          right_open = TRUE,
+          left_name = "c1"
         )
       }
       mize_validate_count(ls_max_fn, "ls_max_fn", allow_inf = TRUE)
@@ -865,8 +884,9 @@ make_mize <- function(
         use_init_mom = use_init_mom
       )
     } else {
-      mom_schedule <- match.arg(
-        tolower(mom_schedule),
+      mom_schedule <- mize_match_choice(
+        mom_schedule,
+        "mom_schedule",
         c("ramp", "switch", "nsconvex")
       )
       if (mom_schedule == "switch") {
@@ -935,7 +955,11 @@ make_mize <- function(
 
   # Adaptive Restart
   if (!is.null(restart) && !static_zero_momentum) {
-    restart <- match.arg(tolower(restart), c("none", "fn", "gr", "speed"))
+    restart <- mize_match_choice(
+      restart,
+      "restart",
+      c("none", "fn", "gr", "speed")
+    )
     if (restart != "none") {
       mize_validate_count(restart_wait, "restart_wait", minimum = 1)
       opt <- adaptive_restart(opt, restart, wait = restart_wait)
@@ -969,7 +993,11 @@ resolve_momentum_lambda <- function(
   if (is.null(mom_type)) {
     mom_type <- if (is.null(mom_lambda)) "classical" else "unified"
   }
-  type <- match.arg(tolower(mom_type), c("classical", "nesterov", "unified"))
+  type <- mize_match_choice(
+    mom_type,
+    "mom_type",
+    c("classical", "nesterov", "unified")
+  )
   if (type != "unified") {
     if (!is.null(mom_lambda)) {
       stop("mom_lambda requires unified momentum", call. = FALSE)
@@ -1035,8 +1063,9 @@ resolve_step_rule <- function(
     }
     return("adgd")
   }
-  name <- match.arg(
-    tolower(line_search),
+  name <- mize_match_choice(
+    line_search,
+    "line_search",
     c(
       "more-thuente",
       "mt",

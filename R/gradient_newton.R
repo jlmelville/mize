@@ -84,8 +84,17 @@ partial_hessian_direction <- function() {
     init = function(opt, stage, sub_stage, par, fg, iter) {
       curvature <- calc_hs(opt, par, fg, allow_vector = FALSE)
       opt <- curvature$opt
-      hm <- curvature$value
-      sub_stage$rm <- chol(hm)
+      sub_stage$rm <- tryCatch(
+        chol(curvature$value),
+        error = function(e) {
+          stop(
+            "PHESS requires a positive-definite matrix from fg$hs(par) (",
+            conditionMessage(e),
+            ").",
+            call. = FALSE
+          )
+        }
+      )
       list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {

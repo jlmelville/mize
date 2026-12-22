@@ -8,6 +8,10 @@
   denominators. A fixed offset could distort directions and slow convergence
   when gradients were small, including after division by a large `fnscale`.
 
+* Errors from `mize()` and `make_mize()` now name invalid choices and show
+  the allowed bounds for numeric controls. If PHESS cannot factor the
+  initial Hessian, the error identifies `fg$hs`.
+
 * Truncated Newton keeps the last usable inner step if the next direction
   or slope overflows. It falls back to steepest descent if the first step
   is unusable.

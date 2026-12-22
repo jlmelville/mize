@@ -192,6 +192,16 @@ hager_zhang_ls <- function(
 
 # Line Search -------------------------------------------------------------
 
+# DBD and the line searches share the same named first-step estimates.
+match_step0 <- function(value) {
+  name <- mize_match_choice(
+    value,
+    "step0",
+    c("rasmussen", "scipy", "schmidt", "hz", "hager-zhang")
+  )
+  if (name == "hager-zhang") "hz" else name
+}
+
 line_search <- function(
   search_line,
   name,
@@ -210,8 +220,9 @@ line_search <- function(
   if (bb) {
     initializer <- tolower(initializer)
   } else if (!is.numeric(initializer)) {
-    initializer <- match.arg(
-      tolower(initializer),
+    initializer <- mize_match_choice(
+      initializer,
+      "step_next_init",
       c("slope ratio", "quadratic", "hz", "hager-zhang")
     )
     if (initializer == "hager-zhang") {
@@ -219,22 +230,10 @@ line_search <- function(
     }
   }
 
-  if (!is.numeric(initial_step_length)) {
-    first_alpha_initializer <- match.arg(
-      tolower(initial_step_length),
-      c(
-        "rasmussen",
-        "scipy",
-        "schmidt",
-        "hz",
-        "hager-zhang"
-      )
-    )
-    if (first_alpha_initializer == "hager-zhang") {
-      first_alpha_initializer <- "hz"
-    }
+  first_alpha_initializer <- if (is.numeric(initial_step_length)) {
+    initial_step_length
   } else {
-    first_alpha_initializer <- initial_step_length
+    match_step0(initial_step_length)
   }
   if (
     !is.numeric(first_alpha_initializer) || identical(initializer, "quadratic")
