@@ -74,9 +74,11 @@ request the corresponding norms. Set \code{calc_gr = TRUE} to get the gradient
 vector and both norms, for example to record the gradient before the first
 call to \code{\link[=mize_step]{mize_step()}}.
 
-The summary reuses observations cached at \code{par}. New evaluations count
-towards the optimizer's totals. Keep the returned \code{opt} so the next step
-can reuse the observations when applicable.
+The summary reuses observations cached at \code{par}. When both values are
+needed and both fit the budget, it calls \code{fg$fg} if supplied. This counts
+as one function and one gradient evaluation. With only one combined
+evaluation left, the function takes priority. Keep the returned \code{opt} so
+the next step can reuse the observations when applicable.
 
 Requested objective and gradient calculations honor the optimizer's hard
 callback budgets. If a request would exceed a budget, the corresponding

@@ -106,12 +106,7 @@ scale_mize_problem <- function(par, fg, parscale, fnscale, preconditioner) {
   )
   if (!is.null(fg[["fg"]])) {
     scaled$fg <- function(z) {
-      joint <- problem_callback(fg, "fg")
-      value <- mize_validate_combined_result(
-        joint(original(z)),
-        n,
-        "fg$fg(par)"
-      )
+      value <- evaluate_fg(fg, original(z))
       list(fn = objective(value[["fn"]]), gr = derivative(value[["gr"]]))
     }
   }

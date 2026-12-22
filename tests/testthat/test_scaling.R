@@ -58,7 +58,7 @@ test_that("scaling agrees with a manual change of variables through a joint sear
   }
   a <- fit(x, fg, parscale = d, fnscale = s)
   b <- fit(x / d, list(fn = function(u) sum(u^2) / 2, gr = identity))
-  expect_equal(calls, list(list("fn", x), list("gr", x), list("fg", x / 2)))
+  expect_equal(calls, list(list("fg", x), list("fg", x / 2)))
   expect_equal(c(a$nf, a$ng), c(2, 2))
   expect_equal(a$par, d * b$par)
   expect_equal(a$f, fn(a$par))

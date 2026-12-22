@@ -591,6 +591,11 @@ evaluate_gr <- function(fg, par) {
   mize_validate_gradient_result(gr(par), length(par), "fg$gr(par)")
 }
 
+evaluate_fg <- function(fg, par) {
+  joint <- problem_callback(fg, "fg")
+  mize_validate_combined_result(joint(par), length(par), "fg$fg(par)")
+}
+
 calc_hs <- function(opt, par, fg, allow_vector) {
   hs <- problem_callback(fg, "hs")
   value <- validate_hessian(hs(par), length(par), allow_vector)
@@ -603,6 +608,20 @@ calc_hi <- function(opt, par, fg) {
   value <- validate_inverse_hessian(hi(par), length(par))
   opt$counts$hi <- opt$counts$hi + 1
   list(opt = opt, value = value)
+}
+
+# Try a joint observation without spending either charge if the pair
+# does not fit. The caller can still request the function first.
+observe_joint <- function(opt, par, fg) {
+  if (is.null(fg[["fg"]]) || !is.null(callback_budget_termination(opt, "fn"))) {
+    return(NULL)
+  }
+  opt$counts$fn <- opt$counts$fn + 1
+  if (!is.null(callback_budget_termination(opt, "gr"))) {
+    return(NULL)
+  }
+  opt$counts$gr <- opt$counts$gr + 1
+  list(opt = opt, value = evaluate_fg(fg, par))
 }
 
 # A single observation outside a managed line evaluator. The caller knows

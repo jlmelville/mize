@@ -478,12 +478,7 @@ make_line_function <- function(
     }
 
     if (calc_gradient && !is.null(fg[["fg"]])) {
-      joint <- problem_callback(fg, "fg")
-      fg_res <- mize_validate_combined_result(
-        joint(trial_parameters),
-        length(trial_parameters),
-        "fg$fg(par)"
-      )
+      fg_res <- evaluate_fg(fg, trial_parameters)
       value <- fg_res[["fn"]]
       gradient <- fg_res[["gr"]]
     } else {

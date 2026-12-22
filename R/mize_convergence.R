@@ -9,9 +9,11 @@
 #' vector and both norms, for example to record the gradient before the first
 #' call to [mize_step()].
 #'
-#' The summary reuses observations cached at `par`. New evaluations count
-#' towards the optimizer's totals. Keep the returned `opt` so the next step
-#' can reuse the observations when applicable.
+#' The summary reuses observations cached at `par`. When both values are
+#' needed and both fit the budget, it calls `fg$fg` if supplied. This counts
+#' as one function and one gradient evaluation. With only one combined
+#' evaluation left, the function takes priority. Keep the returned `opt` so
+#' the next step can reuse the observations when applicable.
 #'
 #' Requested objective and gradient calculations honor the optimizer's hard
 #' callback budgets. If a request would exceed a budget, the corresponding
@@ -151,34 +153,38 @@ mize_step_summary <- function(
     calc_gr <- length(gr_norms) > 0
   }
 
-  f <- NULL
-  if (has_fn_curr(opt, iter + 1)) {
-    f <- opt$cache$fn_curr
-  } else if (calc_fn) {
-    if (count_fg) {
+  f <- if (has_fn_curr(opt, iter + 1)) opt$cache$fn_curr
+  g <- if (has_gr_curr(opt, iter + 1)) opt$cache$gr_curr
+  need_fn <- calc_fn && is.null(f)
+  need_gr <- calc_gr && is.null(g)
+  joint <- if (count_fg && need_fn && need_gr) observe_joint(opt, par, fg)
+  if (!is.null(joint)) {
+    opt <- joint$opt
+    f <- joint$value[["fn"]]
+    g <- joint$value[["gr"]]
+  } else if (count_fg) {
+    if (need_fn) {
       obs <- observe_point(opt, par, fg, "fn")
       opt <- obs$opt
       f <- obs$value
-      if (!is.null(f)) opt <- set_fn_curr(opt, f, iter + 1)
-    } else {
-      f <- evaluate_fn(fg, par)
     }
-  }
-
-  g <- NULL
-  if (has_gr_curr(opt, iter + 1)) {
-    g <- opt$cache$gr_curr
-  } else if (calc_gr) {
-    if (count_fg) {
+    if (need_gr) {
       obs <- observe_point(opt, par, fg, "gr")
       opt <- obs$opt
       g <- obs$value
-      if (!is.null(g) && grad_is_first_stage(opt)) {
-        opt <- set_gr_curr(opt, g, iter + 1)
-      }
-    } else {
-      g <- evaluate_gr(fg, par)
     }
+  } else {
+    if (need_fn) {
+      f <- evaluate_fn(fg, par)
+    }
+    if (need_gr) g <- evaluate_gr(fg, par)
+  }
+
+  if (count_fg && need_fn && !is.null(f)) {
+    opt <- set_fn_curr(opt, f, iter + 1)
+  }
+  if (count_fg && need_gr && !is.null(g) && grad_is_first_stage(opt)) {
+    opt <- set_gr_curr(opt, g, iter + 1)
   }
   g2n <- if (!is.null(g) && 2 %in% gr_norms) norm2(g)
   ginfn <- if (!is.null(g) && Inf %in% gr_norms) norm_inf(g)
