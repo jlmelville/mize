@@ -11,14 +11,10 @@ Description: Unconstrained optimization in R using conjugate gradient (CG),
     Run a complete optimization or control individual iterations.
 License: BSD 2-clause License + file LICENSE
 Encoding: UTF-8
-Imports:
-    methods
 Suggests:
     testthat,
     knitr,
-    rmarkdown,
-    covr,
-    pkgdown
+    rmarkdown
 Config/testthat/edition: 3
 Roxygen: list(markdown = TRUE)
 URL: https://jlmelville.github.io/mize/, https://github.com/jlmelville/mize

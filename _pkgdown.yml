@@ -70,6 +70,7 @@ home:
 reference:
   - title: Main optimizer
     contents:
+      - mize-package
       - mize
       - make_mize
   - title: Stateful optimization

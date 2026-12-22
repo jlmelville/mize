@@ -17,7 +17,7 @@ newton_direction <- function() {
         opt <- curvature$opt
         bm <- curvature$value
 
-        if (methods::is(bm, "matrix")) {
+        if (is.matrix(bm)) {
           rm <- tryCatch(chol(bm), error = function(e) NULL)
           if (is.null(rm)) {
             pm <- -gm
@@ -37,7 +37,7 @@ newton_direction <- function() {
         curvature <- calc_hi(opt, par, fg)
         opt <- curvature$opt
         hm <- curvature$value
-        if (methods::is(hm, "matrix")) {
+        if (is.matrix(hm)) {
           pm <- as.vector(-(hm %*% gm))
           direction_reason <- "inverse_hessian_multiply"
         } else {
