@@ -185,7 +185,7 @@ fallback_note <- function(what, step) {
   ""
 }
 
-mize_termination_summary <- function(terminate, last_step = NULL) {
+mize_termination_summary <- function(terminate, opt) {
   what <- terminate[["what"]]
   criteria <- c(
     abs_tol = "Absolute objective change",
@@ -204,13 +204,17 @@ mize_termination_summary <- function(terminate, last_step = NULL) {
       criteria[[what]],
       " met ",
       what,
-      fallback_note(what, last_step),
+      fallback_note(what, opt$last_step),
       "."
     )
   } else if (what %in% budget_whats) {
     status <- "budget_exhausted"
     converged <- FALSE
-    message <- paste0("Budget exhausted: ", what, " reached.")
+    message <- if (what == "max_fg" && terminate$val < opt$convergence$max_fg) {
+      "Budget exhausted: max_fg leaves one evaluation. The next trial needs two."
+    } else {
+      paste0("Budget exhausted: ", what, " reached.")
+    }
   } else if (what == "invalid_direction") {
     status <- "failed"
     converged <- FALSE
@@ -241,7 +245,7 @@ mize_termination_summary <- function(terminate, last_step = NULL) {
 }
 
 set_mize_termination <- function(opt, terminate) {
-  summary <- mize_termination_summary(terminate, opt$last_step)
+  summary <- mize_termination_summary(terminate, opt)
   opt$terminate <- terminate
   opt$is_terminated <- TRUE
   opt$converged <- summary$converged

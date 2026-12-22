@@ -108,6 +108,56 @@ search_allowance <- function(opt, limits) {
   )
 }
 
+# A joint callback still costs one function and one gradient evaluation.
+# Attribute the shortfall to max_fg only if the search itself could continue.
+trial_budget_stop <- function(opt, nf = 0, ng = 0, origin = 0) {
+  spent <- opt$counts$fn + opt$counts$gr + origin
+  if (opt$convergence$max_fg - spent >= 2) {
+    return(NULL)
+  }
+  search <- opt$stages$gradient_descent$step_size
+  limits <- search$limits
+  if (
+    isTRUE(search$trial_gr == 1) &&
+      limits$fn > nf &&
+      limits$gr > ng &&
+      limits$fg >= nf + ng + 2
+  ) {
+    list(what = "max_fg", val = spent)
+  }
+}
+
+# Before building a potentially expensive direction, account for any
+# missing origin value. Other stages can still move without a search step.
+check_search_start <- function(opt, par, fg) {
+  if (!is_single_stage(opt)) {
+    return(opt)
+  }
+  need_fn <- !has_fn_curr(opt, opt$iter)
+  terminate <- trial_budget_stop(opt, origin = as.integer(need_fn))
+  if (is.null(terminate) || all(opt$cache$gr_curr == 0)) {
+    return(opt)
+  }
+  if (need_fn) {
+    obs <- observe_point(opt, par, fg, "fn")
+    if (obs$opt$is_terminated) {
+      return(obs$opt)
+    }
+    opt <- set_fn_curr(obs$opt, obs$value, opt$iter)
+  }
+  if (!is.finite(opt$cache$fn_curr)) {
+    return(set_mize_termination(
+      opt,
+      list(what = "fn_inf", val = opt$cache$fn_curr)
+    ))
+  }
+  opt <- terminate_on_budget(opt)
+  if (opt$is_terminated) {
+    return(opt)
+  }
+  set_mize_termination(opt, terminate)
+}
+
 propose_search_start <- function(search, origin, evaluate_line, budget) {
   rule <- search$initializer
   previous <- search$value

@@ -236,6 +236,15 @@ line_search_no_step_termination <- function(mize_step_info) {
     return(terminate)
   }
 
+  if (identical(mize_step_info$ls_reason, "budget_exhausted")) {
+    terminate <- trial_budget_stop(
+      opt,
+      mize_step_info$ls_nf,
+      mize_step_info$ls_ng
+    )
+    if (!is.null(terminate)) return(terminate)
+  }
+
   list(
     what = "line_search_failed",
     val = mize_step_info$ls_reason

@@ -678,6 +678,86 @@ test_that("Bold Driver non-descent shortcut returns an exact zero step", {
   expect_equal(result$f, objective(result$par))
 })
 
+test_that("TN skips a direction when the next trial cannot fit max_fg", {
+  run <- function(limit) {
+    witness <- make_budget_witness(function(x) x^2 / 2, function(x) x)
+    products <- 0L
+    witness$fg$hvp <- function(par, v) {
+      products <<- products + 1L
+      v
+    }
+    fit <- mize(
+      1,
+      witness$fg,
+      method = "TN",
+      step0 = 0.5,
+      step_next_init = 1,
+      max_fg = limit,
+      ginf_tol = 1e-6,
+      abs_tol = NULL,
+      rel_tol = NULL,
+      step_tol = NULL
+    )
+    expect_budget_counts(fit, witness)
+    expect_equal(fit$nhvp, products)
+    fit
+  }
+
+  for (limit in 2:3) {
+    first <- run(limit)
+    expect_equal(c(first$par, first$f, first$nhvp), c(1, 0.5, 0))
+    expect_equal(first$terminate, list(what = "max_fg", val = 2))
+  }
+
+  next_step <- run(5)
+  expect_equal(c(next_step$par, next_step$f, next_step$nhvp), c(0.5, 0.125, 1))
+  expect_equal(next_step$terminate, list(what = "max_fg", val = 4))
+  expect_identical(next_step$status, "budget_exhausted")
+  expect_false(next_step$converged)
+  expect_match(next_step$message, "max_fg.*one evaluation")
+
+  enough <- run(6)
+  expect_identical(enough$terminate$what, "ginf_tol")
+  expect_equal(c(enough$par, enough$nhvp), c(0, 2))
+})
+
+test_that("an unfunded HZ step keeps the origin and skips TN differences", {
+  witness <- make_budget_witness()
+  opt <- make_mize(
+    "TN",
+    par = 1,
+    fg = witness$fg,
+    line_search = "HZ",
+    max_fg = 3
+  )
+  step <- mize_step(opt, 1, witness$fg)
+
+  expect_equal(step$opt$terminate, list(what = "max_fg", val = 2))
+  expect_equal(c(step$par, step$f, step$g), c(1, 1, 2))
+  expect_equal(witness$counts(), c(fn = 1, gr = 1))
+  expect_budget_counts(step, witness)
+})
+
+test_that("a rejected Wolfe trial distinguishes global and local limits", {
+  run <- function(local) {
+    witness <- make_budget_witness()
+    fit <- mize(
+      1,
+      witness$fg,
+      method = "SD",
+      line_search = "More-Thuente",
+      step0 = 2,
+      max_fg = 5,
+      ls_max_fg = local
+    )
+    expect_budget_counts(fit, witness)
+    expect_equal(c(fit$nf, fit$ng, fit$par), c(2, 2, 1))
+    fit
+  }
+  expect_equal(run(Inf)$terminate, list(what = "max_fg", val = 4))
+  expect_identical(run(2)$terminate$what, "line_search_failed")
+})
+
 test_that("fixed Schmidt Armijo budgets only objective evaluations", {
   cases <- list(
     local_gradient = list(ls_max_gr = 0),

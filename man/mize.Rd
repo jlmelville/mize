@@ -832,8 +832,10 @@ Indicated by \code{terminate$what} being \code{"max_fn"}.
 \item \code{max_gr}: Hard maximum number of gradient evaluations allowed.
 Indicated by \code{terminate$what} being \code{"max_gr"}.
 \item \code{max_fg}: Hard maximum combined number of function and gradient
-evaluations allowed.
-Indicated by \code{terminate$what} being \code{"max_fg"}.
+evaluations allowed. A trial requiring both costs two, even with a
+combined callback. If only one evaluation remains and the search
+needs both, \code{terminate$what} can be \code{"max_fg"} with \code{terminate$val}
+one below the limit.
 \item \code{abs_tol}: Absolute tolerance for the change in consecutive function
 values. It is reached when \code{abs(fn_old - fn_new) < abs_tol}, and is
 indicated by \code{terminate$what} being \code{"abs_tol"}.

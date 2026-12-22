@@ -463,8 +463,10 @@
 #' * `max_gr`: Hard maximum number of gradient evaluations allowed.
 #'   Indicated by `terminate$what` being `"max_gr"`.
 #' * `max_fg`: Hard maximum combined number of function and gradient
-#'   evaluations allowed.
-#'   Indicated by `terminate$what` being `"max_fg"`.
+#'   evaluations allowed. A trial requiring both costs two, even with a
+#'   combined callback. If only one evaluation remains and the search
+#'   needs both, `terminate$what` can be `"max_fg"` with `terminate$val`
+#'   one below the limit.
 #' * `abs_tol`: Absolute tolerance for the change in consecutive function
 #'   values. It is reached when `abs(fn_old - fn_new) < abs_tol`, and is
 #'   indicated by `terminate$what` being `"abs_tol"`.

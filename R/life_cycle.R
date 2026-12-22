@@ -255,6 +255,13 @@ step_diagnostics <- function(size) {
 propose_stage <- function(opt, name, par, fg, direction = NULL) {
   if (name == "gradient_descent") {
     opt <- prepare_gradient(opt, par, fg)
+    if (
+      !opt$is_terminated &&
+        is.null(direction) &&
+        is.finite(opt$convergence$max_fg)
+    ) {
+      opt <- check_search_start(opt, par, fg)
+    }
   }
   if (opt$is_terminated) {
     return(list(opt = opt, par = par))
