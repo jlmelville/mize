@@ -1,5 +1,8 @@
 # mize (development version)
 
+* New package-level help, available through `help("mize-package")`, introduces
+  the optimization interfaces and links to the main guides.
+
 * When a line search needs both a function value and a gradient but
   `max_fg` allows only one more evaluation, `mize()` reports an exhausted
   budget. A single-stage search can skip computing an unusable direction.
@@ -11,6 +14,9 @@
 * Conjugate gradient updates now use the actual inner products in their
   denominators. A fixed offset could distort directions and slow convergence
   when gradients were small, including after division by a large `fnscale`.
+
+* Newton, BFGS and SR1 avoid allocating an extra copy of a dense inverse
+  Hessian when computing a search direction.
 
 * Errors from `mize()` and `make_mize()` now name invalid choices and show
   the allowed bounds for numeric controls. If PHESS cannot factor the
@@ -55,7 +61,7 @@
 
 * For unpreconditioned CG, `cg_update = "HZ2013"` selects the full-space
   Hager-Zhang update with the scale-invariant lower bound from their 2013
-  paper. The existing `"HZ"` and `"HZ+"` updates are unchanged.
+  paper.
 
 * CG and truncated Newton accept a `preconditioner` function returning
   a diagonal, matrix or function that applies an approximate inverse.
