@@ -125,7 +125,7 @@ res <- mize(
 )
 result_summary(res)
 #>      status terminate iter nf ng   objective
-#> 1 converged   abs_tol   38 50 50 4.62269e-11
+#> 1 converged   abs_tol   38 50 50 4.62301e-11
 ```
 
 At a [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
@@ -197,7 +197,7 @@ res <- mize(
 )
 result_summary(res)
 #>      status terminate iter nf ng   objective
-#> 1 converged  grad_tol   37 49 49 4.54412e-10
+#> 1 converged  grad_tol   37 49 49 4.54456e-10
 ```
 
 A small gradient indicates approximate stationarity. It does not
@@ -225,7 +225,7 @@ res <- mize(
 )
 result_summary(res)
 #>      status terminate iter nf ng   objective
-#> 1 converged  ginf_tol   37 49 49 4.54412e-10
+#> 1 converged  ginf_tol   37 49 49 4.54456e-10
 ```
 
 Checking either gradient tolerance requires a gradient at the current
@@ -251,7 +251,7 @@ res <- mize(
 )
 result_summary(res)
 #>      status terminate iter nf ng   objective
-#> 1 converged  step_tol   38 50 50 4.62269e-11
+#> 1 converged  step_tol   38 50 50 4.62301e-11
 ```
 
 Some methods can reject an iteration and restart from the same
@@ -389,7 +389,7 @@ res <- mize(
 )
 result_summary(res)
 #>      status terminate iter nf ng   objective
-#> 1 converged  grad_tol   40 52 52 4.12327e-18
+#> 1 converged  grad_tol   40 52 52 4.12279e-18
 ```
 
 A larger interval can delay recognition of a satisfied tolerance and

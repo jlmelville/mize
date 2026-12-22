@@ -297,13 +297,13 @@ towards `ng` and `nhvp` stays at zero.
 
 | Preconditioner | CG iter | CG ng | TN nhvp |
 |:---------------|--------:|------:|--------:|
-| None           |     200 |   358 |     140 |
+| None           |     201 |   360 |     140 |
 | L-BFGS         |     177 |   318 |     148 |
 | Diagonal       |       8 |    18 |      12 |
 
 All six fits reach the same objective value to six decimal places
 (0.574677). The diagonal cuts the number of gradient evaluations from
-358 to 18. For TN, the 6 calls to `hi` (`tn$Diagonal$nhi`) save us 128
+360 to 18. For TN, the 6 calls to `hi` (`tn$Diagonal$nhi`) save us 128
 Hessian-vector products.
 
 What if we’d left the columns alone?
@@ -540,7 +540,7 @@ results <- compare("TN", x0, rosen, choices)
 |:---------------|-----------:|---------:|----:|
 | None           |         62 |      125 |   0 |
 | L-BFGS         |         41 |      129 |   0 |
-| Diagonal       |         85 |      343 |  85 |
+| Diagonal       |         77 |      329 |  77 |
 | Dense          |         30 |       75 |  30 |
 | Blocks         |         30 |       75 |  30 |
 

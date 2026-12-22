@@ -95,7 +95,7 @@ res[c("par", "f", "status", "message")]
 #> [1] 0.9999972 0.9999923
 #> 
 #> $f
-#> [1] 4.544123e-10
+#> [1] 4.544562e-10
 #> 
 #> $status
 #> [1] "converged"
@@ -160,7 +160,7 @@ res[c("converged", "terminate")]
 #> [1] "abs_tol"
 #> 
 #> $terminate$val
-#> [1] 1.067832e-08
+#> [1] 1.067866e-08
 ```
 
 ## Inspect progress
@@ -193,7 +193,7 @@ progress_view <- res$progress[, c("f", "step", "nf", "ng"), drop = FALSE]
 |         2 |     11.57 |   0.04729 |              4 |              4 |
 |        35 | 2.306e-06 |   0.01136 |             47 |             47 |
 |        36 | 1.113e-08 |  0.003087 |             48 |             48 |
-|        37 | 4.544e-10 | 0.0002132 |             49 |             49 |
+|        37 | 4.545e-10 | 0.0002132 |             49 |             49 |
 
 The initial row represents the starting point. Here `f` is the current
 objective, `step` is the size of the parameter update, and `nf` and `ng`

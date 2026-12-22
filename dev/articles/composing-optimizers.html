@@ -397,11 +397,11 @@ make it every time.</p>
 <span>  <span class="st">"HS+ throughout"</span> <span class="op">=</span> <span class="fu">bill</span><span class="op">(</span><span class="va">always</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span><span class="co">#&gt;                steps  fn  gr total</span></span>
-<span><span class="co">#&gt; L-BFGS            50 191 142   333</span></span>
+<span><span class="co">#&gt; L-BFGS            46 146 101   247</span></span>
 <span><span class="co">#&gt; HS+ once          23  64  42   106</span></span>
 <span><span class="co">#&gt; HS+ throughout    29  72  44   116</span></span></code></pre></div>
 <p>That’s a much more satisfactory improvement. Our expensive second
-step ended up saving us 227 calls. Have a look at what happened to the
+step ended up saving us 141 calls. Have a look at what happened to the
 first and third coordinates.</p>
 <div class="figure">
 <img src="composing-optimizers_files/figure-html/wood-path-1.png" class="r-plt" alt="Wood iterates in coordinates one and three. From the common first point, L-BFGS heads left into the negative quadrant and loops around. Adding HS+ once keeps both coordinates positive and gives a shorter route to the minimum." width="100%"><p class="caption">
@@ -460,9 +460,9 @@ seven.</p>
 <span><span class="va">experiment</span></span>
 <span><span class="co">#&gt;           2   3   4   5   6   7</span></span>
 <span><span class="co">#&gt; changed   1   1   1   0   0   1</span></span>
-<span><span class="co">#&gt; work    106 355 314 333 333 250</span></span></code></pre></div>
-<p>Moving the correction to step three gives us 355 calls, compared with
-333 for plain L-BFGS. Which one wins can vary from one machine to the
+<span><span class="co">#&gt; work    106 290 302 247 247 250</span></span></code></pre></div>
+<p>Moving the correction to step three gives us 290 calls, compared with
+247 for plain L-BFGS. Which one wins can vary from one machine to the
 next.</p>
 <p>The zeros on steps five and six are more interesting. We asked for a
 change and got exactly the original result. The “plus” in HS+ sets a

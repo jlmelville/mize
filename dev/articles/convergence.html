@@ -283,7 +283,7 @@ reached when <code>abs(fn_old - fn_new) &lt; abs_tol</code>.</p>
 <span><span class="op">)</span></span>
 <span><span class="fu">result_summary</span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      status terminate iter nf ng   objective</span></span>
-<span><span class="co">#&gt; 1 converged   abs_tol   38 50 50 4.62269e-11</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 converged   abs_tol   38 50 50 4.62301e-11</span></span></code></pre></div>
 <p>At a <code><a href="../reference/mize.html">mize()</a></code> call, <code>rel_tol</code> defaults to the
 value supplied for <code>abs_tol</code>. Set <code>rel_tol = NULL</code>
 explicitly when you want the absolute criterion alone; similarly, set
@@ -356,7 +356,7 @@ you get</a>.</p>
 <span><span class="op">)</span></span>
 <span><span class="fu">result_summary</span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      status terminate iter nf ng   objective</span></span>
-<span><span class="co">#&gt; 1 converged  grad_tol   37 49 49 4.54412e-10</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 converged  grad_tol   37 49 49 4.54456e-10</span></span></code></pre></div>
 <p>A small gradient indicates approximate stationarity. It does not
 distinguish a minimum from a saddle point or maximum, and an absolute
 threshold depends on the scaling of both the parameters and the
@@ -379,7 +379,7 @@ Hager and Zhang</a>.</p>
 <span><span class="op">)</span></span>
 <span><span class="fu">result_summary</span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      status terminate iter nf ng   objective</span></span>
-<span><span class="co">#&gt; 1 converged  ginf_tol   37 49 49 4.54412e-10</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 converged  ginf_tol   37 49 49 4.54456e-10</span></span></code></pre></div>
 <p>Checking either gradient tolerance requires a gradient at the current
 position. A cached current gradient avoids an additional callback;
 otherwise the check requests one. The method and line search determine
@@ -402,7 +402,7 @@ consecutive parameter vectors is small.</p>
 <span><span class="op">)</span></span>
 <span><span class="fu">result_summary</span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      status terminate iter nf ng   objective</span></span>
-<span><span class="co">#&gt; 1 converged  step_tol   38 50 50 4.62269e-11</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 converged  step_tol   38 50 50 4.62301e-11</span></span></code></pre></div>
 <p>Some methods can reject an iteration and restart from the same
 parameters with different optimizer state. <code>step_tol</code> ignores
 that restart. Because the criterion uses an absolute Euclidean distance,
@@ -560,7 +560,7 @@ five iterations:</p>
 <span><span class="op">)</span></span>
 <span><span class="fu">result_summary</span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      status terminate iter nf ng   objective</span></span>
-<span><span class="co">#&gt; 1 converged  grad_tol   40 52 52 4.12327e-18</span></span></code></pre></div>
+<span><span class="co">#&gt; 1 converged  grad_tol   40 52 52 4.12279e-18</span></span></code></pre></div>
 <p>A larger interval can delay recognition of a satisfied tolerance and
 therefore overshoot it. Callback budgets remain hard:
 <code>max_fn</code>, <code>max_gr</code>, and <code>max_fg</code> are

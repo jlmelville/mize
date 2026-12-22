@@ -64,5 +64,5 @@ H(Y[, 1]) # The newest gradient change maps to the corresponding step.
 #> [1] -0.5882353 -1.1764706
 second <- mize_step(first$opt, first$par, fg, direction = -H(first$g))
 second$par
-#> [1] 4.440892e-16 0.000000e+00
+#> [1] 0.000000e+00 5.551115e-17
 ```

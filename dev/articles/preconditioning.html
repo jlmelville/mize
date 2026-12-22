@@ -415,8 +415,8 @@ The extra evaluations count towards <code>ng</code> and
 <tbody>
 <tr class="odd">
 <td align="left">None</td>
-<td align="right">200</td>
-<td align="right">358</td>
+<td align="right">201</td>
+<td align="right">360</td>
 <td align="right">140</td>
 </tr>
 <tr class="even">
@@ -435,7 +435,7 @@ The extra evaluations count towards <code>ng</code> and
 </table>
 <p>All six fits reach the same objective value to six decimal places
 (0.574677). The diagonal cuts the number of gradient evaluations from
-358 to 18. For TN, the 6 calls to <code>hi</code>
+360 to 18. For TN, the 6 calls to <code>hi</code>
 (<code>tn$Diagonal$nhi</code>) save us 128 Hessian-vector products.</p>
 <p>What if we’d left the columns alone?</p>
 <div class="sourceCode" id="cb5"><pre class="downlit sourceCode r">
@@ -723,9 +723,9 @@ the inner solve. Let’s count how often TN calls it.</p>
 </tr>
 <tr class="odd">
 <td align="left">Diagonal</td>
-<td align="right">85</td>
-<td align="right">343</td>
-<td align="right">85</td>
+<td align="right">77</td>
+<td align="right">329</td>
+<td align="right">77</td>
 </tr>
 <tr class="even">
 <td align="left">Dense</td>

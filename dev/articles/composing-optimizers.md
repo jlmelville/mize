@@ -306,13 +306,13 @@ rbind(
   "HS+ throughout" = bill(always)
 )
 #>                steps  fn  gr total
-#> L-BFGS            50 191 142   333
+#> L-BFGS            46 146 101   247
 #> HS+ once          23  64  42   106
 #> HS+ throughout    29  72  44   116
 ```
 
 That’s a much more satisfactory improvement. Our expensive second step
-ended up saving us 227 calls. Have a look at what happened to the first
+ended up saving us 141 calls. Have a look at what happened to the first
 and third coordinates.
 
 ![Wood iterates in coordinates one and three. From the common first
@@ -382,11 +382,11 @@ colnames(experiment) <- 2:7
 experiment
 #>           2   3   4   5   6   7
 #> changed   1   1   1   0   0   1
-#> work    106 355 314 333 333 250
+#> work    106 290 302 247 247 250
 ```
 
-Moving the correction to step three gives us 355 calls, compared with
-333 for plain L-BFGS. Which one wins can vary from one machine to the
+Moving the correction to step three gives us 290 calls, compared with
+247 for plain L-BFGS. Which one wins can vary from one machine to the
 next.
 
 The zeros on steps five and six are more interesting. We asked for a

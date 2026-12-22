@@ -550,7 +550,7 @@ knitr::kable(summarize_runs(nag_runs), digits = 6)
 
 | Run | Best objective | Last objective | Function callbacks | Gradient callbacks | Status | Termination |
 |:---|---:|---:|---:|---:|:---|:---|
-| q = 0 | 1.054056 | 6.041810 | 994 | 993 | budget_exhausted | max_iter |
+| q = 0 | 1.054056 | 6.056640 | 994 | 993 | budget_exhausted | max_iter |
 | q = 0.001 | 1.147505 | 2.765938 | 835 | 834 | budget_exhausted | max_iter |
 
 ``` r
@@ -793,9 +793,9 @@ knitr::kable(summarize_runs(restart_runs), digits = 6)
 | Run | Best objective | Last objective | Function callbacks | Gradient callbacks | Status | Termination |
 |:---|---:|---:|---:|---:|:---|:---|
 | None | 3.423736 | 20.331401 | 1272 | 1271 | budget_exhausted | max_iter |
-| fn, wait = 10 | 0.000766 | 0.000766 | 303 | 299 | budget_exhausted | max_iter |
-| gr, wait = 10 | 0.019920 | 110.588608 | 1057 | 1056 | budget_exhausted | max_iter |
-| fn, wait = 1 | 0.000766 | 0.000766 | 303 | 299 | budget_exhausted | max_iter |
+| fn, wait = 10 | 0.002472 | 0.002472 | 302 | 299 | budget_exhausted | max_iter |
+| gr, wait = 10 | 0.019920 | 110.588600 | 1057 | 1056 | budget_exhausted | max_iter |
+| fn, wait = 1 | 0.002472 | 0.002472 | 302 | 299 | budget_exhausted | max_iter |
 | gr, wait = 1 | 0.000000 | 0.000000 | 408 | 407 | budget_exhausted | max_iter |
 
 ``` r
