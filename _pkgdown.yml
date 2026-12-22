@@ -44,6 +44,8 @@ navbar:
           href: articles/preconditioning.html
         - text: Convergence
           href: articles/convergence.html
+        - text: What to try when a fit looks wrong
+          href: articles/troubleshooting.html
         - text: Stateful optimization
           href: articles/stateful.html
         - text: Metric MDS
@@ -90,6 +92,7 @@ articles:
       - spectral
       - preconditioning
       - convergence
+      - articles/troubleshooting
       - stateful
       - mmds
   - title: Background notes
