@@ -944,8 +944,10 @@ Indicated by <code>terminate$what</code> being <code>"max_fn"</code>.</p></li>
 <li><p><code>max_gr</code>: Hard maximum number of gradient evaluations allowed.
 Indicated by <code>terminate$what</code> being <code>"max_gr"</code>.</p></li>
 <li><p><code>max_fg</code>: Hard maximum combined number of function and gradient
-evaluations allowed.
-Indicated by <code>terminate$what</code> being <code>"max_fg"</code>.</p></li>
+evaluations allowed. A trial requiring both costs two, even with a
+combined callback. If only one evaluation remains and the search
+needs both, <code>terminate$what</code> can be <code>"max_fg"</code> with <code>terminate$val</code>
+one below the limit.</p></li>
 <li><p><code>abs_tol</code>: Absolute tolerance for the change in consecutive function
 values. It is reached when <code>abs(fn_old - fn_new) &lt; abs_tol</code>, and is
 indicated by <code>terminate$what</code> being <code>"abs_tol"</code>.</p></li>

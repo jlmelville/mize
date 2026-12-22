@@ -62,7 +62,8 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="mize-development-version">mize (development version)<a class="anchor" aria-label="anchor" href="#mize-development-version"></a></h2>
-<ul><li><p><code><a href="../reference/mize.html">mize()</a></code> accepts <code>parscale</code> and <code>fnscale</code> to change the units used by the optimizer and its stopping tests. Callbacks, returned parameters and reported objective values stay in the original units.</p></li>
+<ul><li><p>When a line search needs both a function value and a gradient but <code>max_fg</code> allows only one more evaluation, <code><a href="../reference/mize.html">mize()</a></code> reports an exhausted budget. A single-stage search can skip computing an unusable direction.</p></li>
+<li><p><code><a href="../reference/mize.html">mize()</a></code> accepts <code>parscale</code> and <code>fnscale</code> to change the units used by the optimizer and its stopping tests. Callbacks, returned parameters and reported objective values stay in the original units.</p></li>
 <li><p>Conjugate gradient updates now use the actual inner products in their denominators. A fixed offset could distort directions and slow convergence when gradients were small, including after division by a large <code>fnscale</code>.</p></li>
 <li><p>Errors from <code><a href="../reference/mize.html">mize()</a></code> and <code><a href="../reference/make_mize.html">make_mize()</a></code> now name invalid choices and show the allowed bounds for numeric controls. If PHESS cannot factor the initial Hessian, the error identifies <code>fg$hs</code>.</p></li>
 <li><p>Truncated Newton keeps the last usable inner step if the next direction or slope overflows. It falls back to steepest descent if the first step is unusable.</p></li>

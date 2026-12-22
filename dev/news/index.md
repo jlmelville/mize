@@ -2,6 +2,12 @@
 
 ## mize (development version)
 
+- When a line search needs both a function value and a gradient but
+  `max_fg` allows only one more evaluation,
+  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
+  reports an exhausted budget. A single-stage search can skip computing
+  an unusable direction.
+
 - [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
   accepts `parscale` and `fnscale` to change the units used by the
   optimizer and its stopping tests. Callbacks, returned parameters and
