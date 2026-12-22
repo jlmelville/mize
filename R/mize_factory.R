@@ -213,8 +213,9 @@ mize_validate_initial_par <- function(par) {
 #' @param nest_convex_approx If `TRUE`, then use an approximation due to
 #'   Sutskever for calculating the momentum parameter in the NAG method. Only
 #'   applies with the `"nsconvex"` schedule.
-#' @param nest_burn_in Number of iterations to wait before using a non-zero
-#'   momentum with the `"nsconvex"` schedule.
+#' @param nest_burn_in Number of iterations to wait before using non-zero
+#'   momentum with the `"nsconvex"` schedule. The wait starts again after
+#'   each momentum restart.
 #' @param step_up Value by which to increase the step size for the `"bold"`
 #'   step size method or the `"DBD"` method.
 #' @param step_up_fun Operator to use when combining the current step size with

@@ -109,8 +109,8 @@
 #'   if `nest_convex_approx` is `TRUE`.
 #'   * `nest_convex_approx`: If `TRUE`, then use an approximation
 #'   due to Sutskever for calculating the momentum parameter.
-#'   * `nest_burn_in`: Number of iterations to wait before using a
-#'   non-zero momentum.
+#'   * `nest_burn_in`: Delay before using non-zero momentum at the start
+#'   of the run and after each momentum restart.
 #'
 #' * `"DBD"` is the Delta-Bar-Delta method of Jacobs.
 #' * `"Momentum"` is steepest descent with momentum. See below for
@@ -585,9 +585,9 @@
 #' Sutskever for calculating the momentum parameter in the NAG method. Only
 #' applies using the NAG method or a momentum method with Nesterov momentum
 #' schedule.
-#' @param nest_burn_in Number of iterations to wait before using a non-zero
-#' momentum. Only applies using the NAG method or a momentum method with
-#' Nesterov momentum schedule.
+#' @param nest_burn_in Number of iterations to wait before using non-zero
+#'   momentum with the `"nsconvex"` schedule. The wait starts again after
+#'   each momentum restart.
 #' @param step_up Value by which to increase the step size for the `"bold"`
 #' step size method or the `"DBD"` method.
 #' @param step_up_fun Operator to use when combining the current step size with

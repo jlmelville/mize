@@ -12,6 +12,9 @@
   or slope overflows. It falls back to steepest descent if the first step
   is unusable.
 
+* Exact Nesterov momentum schedules now repeat `nest_burn_in` after a
+  restart. The default of zero and the approximate schedule are unchanged.
+
 * `mize()` uses the starting objective observed by a single-stage line
   search when comparing iterates, even if the initial check only requested
   a gradient. If the only enabled tolerances are gradient tolerances and

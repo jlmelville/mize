@@ -245,3 +245,51 @@ test_that("DBD with momentum uses full updates regardless of gradient smoothing"
   expect_equal(rates(0.9), rates(0.9, "gr"))
   expect_equal(rates(0.9)[4], 0.726)
 })
+
+test_that("Nesterov repeats burn-in after a gradient restart", {
+  fg <- list(fn = function(x) x^2 / 2, gr = function(x) x)
+  for (schedule in c("convex", "strongly convex", "approximate")) {
+    x <- 1
+    opt <- make_mize(
+      "NAG",
+      par = x,
+      fg = fg,
+      line_search = "constant",
+      step0 = 0.8,
+      nest_burn_in = 4,
+      nest_q = if (schedule == "strongly convex") 0.1 else 0,
+      nest_convex_approx = schedule == "approximate",
+      restart = "gr"
+    )
+    # The three schedules overshoot at different times.
+    initial <- numeric(5)
+    for (i in 1:30) {
+      step <- mize_step(opt, x, fg)
+      if (!step$opt$ok) {
+        break
+      }
+      if (i <= 5) {
+        initial[i] <- step$opt$last_step$mu
+      }
+      x <- step$par
+      opt <- step$opt
+    }
+    expect_false(step$opt$ok)
+    expect_identical(step$par, x)
+    expect_equal(initial[1:4], numeric(4))
+    expect_gt(initial[5], 0)
+
+    # Resume from the rejected step and compare with uninterrupted stepping.
+    direct <- step
+    step$opt <- unserialize(serialize(step$opt, NULL))
+    after <- numeric(5)
+    for (i in seq_along(after)) {
+      direct <- mize_step(direct$opt, direct$par, fg)
+      step <- mize_step(step$opt, step$par, fg)
+      expect_identical(step$par, direct$par)
+      expect_identical(step$opt$counts, direct$opt$counts)
+      after[i] <- step$opt$last_step$mu
+    }
+    expect_identical(after, initial, info = schedule)
+  }
+})

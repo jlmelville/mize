@@ -130,93 +130,47 @@ nesterov_convex_approx_step <- function(burn_in = 0, use_init_mu = FALSE) {
   )
 }
 
-# The NAG pseudo-momentum schedule.
-# q is inversely proportional to how strongly convex the function is
-# 0 gives the highest momentum, 1 gives zero momentum. Often, q is assumed to be
-# zero.
-# burn_in Lags the calculation by this number of iterations. By setting this
-#  to 2, you get the same "pattern" of results as if you were using the
-#  Sutskever Nesterov Momentum approach (i.e. applying a classical momentum
-#  step before a steepest descent step)
+# Both exact schedules start their recurrence at 1. Count accepted steps
+# since initialization or the most recent momentum restart, as for the
+# approximate schedule. The first recurrence itself gives zero momentum.
 nesterov_convex_step <- function(burn_in = 0, q = 0) {
-  if (q == 0) {
-    # Use the expression for momentum from the Sutskever paper appendix
-    nesterov_strong_convex_step(burn_in = burn_in)
-  } else {
-    # Use the expression for momentum from Candes paper which includes q term
-    nesterov_convex_step_q(q = q, burn_in = burn_in)
-  }
-}
-
-# The NAG pseudo-momentum schedule for strongly convex functions.
-# This expression is missing the parameter "q" that measures how strongly convex
-# the function is. It is implicitly zero, which gives the largest momentum
-# values. This uses an expression in the appendix of the Sutskever paper, which
-# is a bit simpler to calculate than the version given by O'Donoghue and Candes.
-nesterov_strong_convex_step <- function(burn_in) {
+  force(q)
   make_step_size(list(
     burn_in = burn_in,
     name = "nesterov_convex",
     init = function(opt, stage, sub_stage, par, fg, iter) {
-      sub_stage$a_old <- 1
+      sub_stage$t <- 1
+      sub_stage$previous <- 1
       list(opt = opt, sub_stage = sub_stage)
     },
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
-      if (iter < burn_in) {
+      if (sub_stage$t < sub_stage$burn_in) {
         sub_stage$value <- 0
-        sub_stage$a <- 1
-      } else {
-        a_old <- sub_stage$a_old
+        sub_stage$current <- 1
+      } else if (q == 0) {
+        # Sutskever's appendix uses a = 1 / theta when q is zero.
+        a_old <- sub_stage$previous
         a <- (1 + sqrt(4 * a_old * a_old + 1)) / 2
         sub_stage$value <- (a_old - 1) / a
-        sub_stage$a <- a
+        sub_stage$current <- a
+      } else {
+        # O'Donoghue and Candes, algorithm 1, steps 3 and 4.
+        # https://arxiv.org/abs/1204.3982
+        theta_old <- sub_stage$previous
+        theta <- max(solve_theta(theta_old, q))
+        sub_stage$value <- theta_old *
+          (1 - theta_old) /
+          (theta_old * theta_old + theta)
+        sub_stage$current <- theta
       }
       list(opt = opt, sub_stage = sub_stage)
     },
     finish = function(sub_stage, step, stage) {
       if (step$state == "accepted") {
-        sub_stage$a_old <- sub_stage$a
+        sub_stage$previous <- sub_stage$current
+        sub_stage$t <- sub_stage$t + 1
       }
       sub_stage
-    }
-  ))
-}
-
-# The NAG pseudo-momentum schedule. This expression includes the parameter "q"
-# that measures how strongly convex This uses the algorithm given by
-# O'Donoghue and Candes, which is a bit more complex than the one in the
-# appendix of the Sutskever paper (but that one assumes q = 0).
-# See https://arxiv.org/abs/1204.3982 for more.
-nesterov_convex_step_q <- function(q, burn_in = 0) {
-  make_step_size(list(
-    burn_in = burn_in,
-    name = "nesterov_convex",
-    init = function(opt, stage, sub_stage, par, fg, iter) {
-      sub_stage$theta_old <- 1
-      list(opt = opt, sub_stage = sub_stage)
-    },
-    calculate = function(opt, stage, sub_stage, par, fg, iter) {
-      if (iter < burn_in) {
-        sub_stage$value <- 0
-        sub_stage$theta_old <- 1
-      } else {
-        theta_old <- sub_stage$theta_old
-        thetas <- solve_theta(theta_old, q)
-        theta <- max(thetas)
-        # Step 4 of algorithm 1 in https://arxiv.org/abs/1204.3982
-        # Calculates beta, effectively the momentum
-        # q (taking a value between 0 and 1) is related to the strong convexity
-        # parameter (which has the symbol mu in the paper, it's not the momentum!).
-        # A q of 1 causes momentum to be zero. A q of 0 gives the same results as
-        # the Sutskever momentum (not the approximation he gives, but the actual
-        # expression given in the appendix/thesis).
-        sub_stage$value <- theta_old *
-          (1 - theta_old) /
-          (theta_old * theta_old + theta)
-        sub_stage$theta_old <- theta
-        # message("Nesterov momentum = ", formatC(sub_stage$value))
-      }
-      list(opt = opt, sub_stage = sub_stage)
     }
   ))
 }

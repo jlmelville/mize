@@ -105,8 +105,9 @@ using the exact \code{"nsconvex"} schedule.}
 Sutskever for calculating the momentum parameter in the NAG method. Only
 applies with the \code{"nsconvex"} schedule.}
 
-\item{nest_burn_in}{Number of iterations to wait before using a non-zero
-momentum with the \code{"nsconvex"} schedule.}
+\item{nest_burn_in}{Number of iterations to wait before using non-zero
+momentum with the \code{"nsconvex"} schedule. The wait starts again after
+each momentum restart.}
 
 \item{step_up}{Value by which to increase the step size for the \code{"bold"}
 step size method or the \code{"DBD"} method.}
