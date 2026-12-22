@@ -22,7 +22,7 @@ test_that("shared line evaluator validates, recovers, and accounts", {
     initial_point,
     max_evaluations = 3
   )
-  evaluator_state <- environment(evaluator)
+  evaluator_state <- evaluator$state
 
   recovered <- recover_finite_line_point(
     evaluator,
@@ -34,11 +34,12 @@ test_that("shared line evaluator validates, recovers, and accounts", {
   expect_equal(recovered$line_point$alpha, 2)
   expect_equal(evaluator_state$evaluation_count, 2)
 
-  recover_finite_line_point(evaluator, alpha = 1, max_evaluations = 1)
+  # Selection belongs to the evaluator even when no recovery is needed.
+  evaluator$evaluate(1)
   expect_equal(evaluator_state$evaluation_count, 3)
   expect_equal(evaluator_state$best_decreasing_point$alpha, 1)
   expect_equal(evaluated, c(4, 2, 1))
-  expect_error(evaluator(0.5), "budget exhausted")
+  expect_error(evaluator$evaluate(0.5), "budget exhausted")
 })
 
 test_that("line evaluator rejects malformed callback results after accounting", {
@@ -79,11 +80,11 @@ test_that("line evaluator rejects malformed callback results after accounting", 
     )
 
     expect_error(
-      evaluator(1),
+      evaluator$evaluate(1),
       "point",
       info = name
     )
-    expect_equal(environment(evaluator)$evaluation_count, 1, info = name)
+    expect_equal(evaluator$state$evaluation_count, 1, info = name)
   }
 })
 
@@ -122,8 +123,9 @@ test_that("finite recovery rejects nonfinite numeric line points", {
     )
 
     expect_false(recovered$succeeded, info = case_name)
+    expect_null(evaluator$state$best_decreasing_point, info = case_name)
     expect_identical(
-      environment(evaluator)$evaluation_count,
+      evaluator$state$evaluation_count,
       1L,
       info = case_name
     )
@@ -253,7 +255,7 @@ test_that("condition policy selects exact, approximate, and curvature rules", {
   expect_true(weak$wolfe(initial_point, weak_only_trial))
 })
 
-test_that("Wolfe finalization keeps the best usable evaluated decrease", {
+test_that("Wolfe finalization keeps the first best usable decrease", {
   initial_point <- list(
     alpha = 0,
     value = 1,
@@ -264,18 +266,19 @@ test_that("Wolfe finalization keeps the best usable evaluated decrease", {
   evaluate_line <- function(alpha, calc_gradient = TRUE) {
     list(
       alpha = alpha,
-      value = if (alpha == 2) 0.25 else Inf,
-      gradient = if (alpha == 2) -0.5 else Inf,
-      slope = if (alpha == 2) -0.5 else Inf,
+      value = if (alpha <= 2) 0.25 else 0,
+      gradient = if (alpha <= 2) -0.5 else Inf,
+      slope = if (alpha <= 2) -0.5 else Inf,
       parameters = alpha
     )
   }
   evaluator <- make_line_evaluator(
     evaluate_line,
     initial_point,
-    max_evaluations = 2
+    max_evaluations = 3
   )
-  recover_finite_line_point(evaluator, alpha = 2, max_evaluations = 1)
+  evaluator$evaluate(2)
+  evaluator$evaluate(1)
   failed_point <- recover_finite_line_point(
     evaluator,
     alpha = 3,
@@ -298,8 +301,8 @@ test_that("Wolfe finalization keeps the best usable evaluated decrease", {
     )
   )
   expect_equal(result$line_point$alpha, 2)
-  expect_equal(result$function_evaluations, 2)
-  expect_equal(result$gradient_evaluations, 2)
+  expect_equal(result$function_evaluations, 3)
+  expect_equal(result$gradient_evaluations, 3)
   expect_identical(result$outcome, "improving_fallback")
 })
 
@@ -319,7 +322,10 @@ test_that("shared Wolfe core boundary preserves result and callback types", {
       search_direction = search_direction,
       method_policy = method_policy
     )
-    make_line_search_core_result("wolfe", evaluator(initial_alpha))
+    make_line_search_core_result(
+      "wolfe",
+      evaluator$evaluate(initial_alpha)$line_point
+    )
   }
   search <- make_wolfe_line_search(
     core = core,
@@ -768,7 +774,7 @@ test_that("a novel parameter vector remains evaluable at an equal objective", {
 
   expect_true(recovery$succeeded)
   expect_false(recovery$accepted)
-  expect_identical(environment(evaluator)$evaluation_count, 1L)
+  expect_identical(evaluator$state$evaluation_count, 1L)
   expect_equal(callback_parameters, recovery$line_point$parameters)
   expect_equal(recovery$line_point$value, initial_point$value)
 })
@@ -884,6 +890,49 @@ test_that("bracket admission preserves legacy behavior for inconsistent maps", {
   }
 })
 
+test_that("bracketed retries share the original evaluation allowance", {
+  point <- function(alpha, value) {
+    list(
+      alpha = alpha,
+      parameters = alpha,
+      value = value,
+      gradient = -1,
+      slope = -1
+    )
+  }
+  origin <- point(0, 1)
+  trials <- numeric()
+  evaluator <- make_line_evaluator(
+    function(alpha, calc_gradient) {
+      trials <<- c(trials, alpha)
+      point(alpha, if (alpha > 1) Inf else 0)
+    },
+    origin,
+    max_evaluations = 4,
+    search_direction = 1
+  )
+  recover <- function(limit) {
+    recover_bracketed_line_point(
+      evaluator,
+      alpha = 2,
+      min_alpha = 0,
+      first_endpoint = origin,
+      second_endpoint = point(4, 2),
+      initial_point = origin,
+      condition_policy = make_line_condition_policy(0.1, 0.5),
+      search_direction = 1,
+      max_evaluations = limit
+    )
+  }
+  expect_false(recover(0)$succeeded)
+  expect_length(trials, 0)
+  expect_false(recover(1)$succeeded)
+  expect_identical(trials, 2)
+  expect_true(recover(2)$succeeded)
+  expect_identical(trials, c(2, 2, 1))
+  expect_identical(evaluator$state$evaluation_count, 3L)
+})
+
 test_that("the fast admission path falls back for nonconformable endpoints", {
   initial_parameters <- c(1, 2)
   search_direction <- c(-0.25, 0)
@@ -911,12 +960,9 @@ test_that("the fast admission path falls back for nonconformable endpoints", {
         parameters = initial_parameters + alpha * search_direction
       )
     },
-    max_evaluations = 1
-  )
-  initialize_line_evaluator_parameter_witness(
-    evaluator,
-    initial_point,
-    search_direction
+    initial_point = initial_point,
+    max_evaluations = 1,
+    search_direction = search_direction
   )
 
   recovery <- recover_bracketed_line_point(
@@ -934,5 +980,5 @@ test_that("the fast admission path falls back for nonconformable endpoints", {
   expect_true(recovery$succeeded)
   expect_false(recovery$accepted)
   expect_equal(recovery$line_point$alpha, 1)
-  expect_identical(environment(evaluator)$evaluation_count, 1L)
+  expect_identical(evaluator$state$evaluation_count, 1L)
 })

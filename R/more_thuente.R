@@ -88,7 +88,7 @@ run_more_thuente_search <- function(
   }
 
   armijo_slope <- condition_policy$armijo_constant * initial_point$slope
-  evaluator_state <- environment(evaluator)
+  evaluator_state <- evaluator$state
   previous_transition_is_valid <- TRUE
 
   repeat {

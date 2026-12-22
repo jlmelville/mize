@@ -465,7 +465,7 @@ test_that("Hager-Zhang repairs a high-value negative-slope bound", {
   )
 
   expect_true(result$succeeded)
-  expect_identical(environment(evaluator)$evaluation_count, 3L)
+  expect_identical(evaluator$state$evaluation_count, 3L)
   expect_equal(
     vapply(result$bracket, `[[`, numeric(1), "alpha"),
     c(lower_endpoint = 2.75, upper_endpoint = 3.625)
@@ -518,7 +518,7 @@ test_that("Hager-Zhang retains bracket repair completed at budget exhaustion", {
 
   expect_false(result$succeeded)
   expect_identical(result$termination_reason, "budget_exhausted")
-  expect_identical(environment(evaluator)$evaluation_count, 1L)
+  expect_identical(evaluator$state$evaluation_count, 1L)
   expect_equal(
     vapply(result$bracket, `[[`, numeric(1), "alpha"),
     c(lower_endpoint = 1.4, upper_endpoint = 1.8)
@@ -693,7 +693,7 @@ test_that("finite-value recovery rejects a non-finite initial alpha", {
   )
 
   expect_null(res$line_point)
-  expect_identical(environment(evaluator)$evaluation_count, 0L)
+  expect_identical(evaluator$state$evaluation_count, 0L)
   expect_false(res$succeeded)
 })
 
@@ -734,7 +734,7 @@ test_that("finite-value recovery stops without representable progress", {
 
   expect_equal(evaluated_alphas, smallest_positive)
   expect_equal(res$line_point$alpha, smallest_positive)
-  expect_identical(environment(evaluator)$evaluation_count, 1L)
+  expect_identical(evaluator$state$evaluation_count, 1L)
   expect_false(res$succeeded)
 })
 

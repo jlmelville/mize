@@ -12,7 +12,7 @@ run_bracket_zoom <- function(
     return(make_line_search_core_result("non_descent_direction"))
   }
 
-  evaluator_state <- environment(evaluator)
+  evaluator_state <- evaluator$state
   trial_alpha <- initial_alpha
   expansion_state <- list(
     initial_point = initial_point,

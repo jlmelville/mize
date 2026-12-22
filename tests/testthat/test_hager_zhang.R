@@ -458,7 +458,7 @@ test_that("Hager-Zhang bisection stops at parameter exhaustion", {
 
   expect_false(result$succeeded)
   expect_identical(result$termination_reason, "rounding_stagnation")
-  expect_identical(environment(evaluator)$evaluation_count, 0L)
+  expect_identical(evaluator$state$evaluation_count, 0L)
   expect_identical(
     result$bracket,
     make_hager_zhang_bracket(initial_point, upper_endpoint)
@@ -491,7 +491,7 @@ test_that("Hager-Zhang bisection gives a consumed budget precedence", {
 
   expect_false(result$succeeded)
   expect_identical(result$termination_reason, "budget_exhausted")
-  expect_identical(environment(evaluator)$evaluation_count, 1L)
+  expect_identical(evaluator$state$evaluation_count, 1L)
   expect_equal(result$bracket$lower_endpoint$alpha, 1)
   expect_equal(result$bracket$upper_endpoint$alpha, 2)
 })
@@ -522,7 +522,7 @@ test_that("Hager-Zhang keeps interval tolerance when a new vector is reachable",
 
   expect_false(result$succeeded)
   expect_identical(result$termination_reason, "relative_interval_tolerance")
-  expect_identical(environment(evaluator)$evaluation_count, 0L)
+  expect_identical(evaluator$state$evaluation_count, 0L)
 })
 
 test_that("Hager-Zhang classifies an exhausted small main-loop bracket", {

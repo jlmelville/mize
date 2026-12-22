@@ -381,13 +381,8 @@ recover_finite_line_point <- function(
   min_alpha = 0,
   max_evaluations = 20
 ) {
-  evaluator_state <- environment(evaluator)
-  final_evaluation_count <- min(
-    evaluator_state$max_evaluations,
-    evaluator_state$evaluation_count + max_evaluations
-  )
-  succeeded <- FALSE
-  line_point <- NULL
+  state <- evaluator$state
+  final_evaluation_count <- line_evaluation_limit(state, max_evaluations)
   if (
     !is.numeric(alpha) ||
       length(alpha) != 1L ||
@@ -395,29 +390,15 @@ recover_finite_line_point <- function(
       !is.numeric(min_alpha) ||
       length(min_alpha) != 1L ||
       !isTRUE(is.finite(min_alpha)) ||
-      !isTRUE(alpha >= min_alpha)
+      !isTRUE(alpha >= min_alpha) ||
+      state$evaluation_count >= final_evaluation_count
   ) {
-    return(list(
-      line_point = line_point,
-      succeeded = succeeded
-    ))
+    return(list(line_point = NULL, succeeded = FALSE))
   }
-  while (
-    evaluator_state$evaluation_count < final_evaluation_count &&
-      alpha >= min_alpha
-  ) {
-    line_point <- evaluator(alpha)
-    if (wolfe_trial_point_is_usable(line_point)) {
-      succeeded <- TRUE
-      if (
-        !is.null(evaluator_state$initial_point) &&
-          line_point$value < evaluator_state$initial_point$value &&
-          (is.null(evaluator_state$best_decreasing_point) ||
-            line_point$value < evaluator_state$best_decreasing_point$value)
-      ) {
-        evaluator_state$best_decreasing_point <- line_point
-      }
-      break
+  repeat {
+    trial <- evaluator$evaluate(alpha)
+    if (trial$succeeded || state$evaluation_count >= final_evaluation_count) {
+      return(trial)
     }
     next_alpha <- min_alpha + (alpha - min_alpha) / 2
     if (
@@ -425,14 +406,10 @@ recover_finite_line_point <- function(
         !isTRUE(next_alpha > min_alpha) ||
         !isTRUE(next_alpha < alpha)
     ) {
-      break
+      return(trial)
     }
     alpha <- next_alpha
   }
-  list(
-    line_point = line_point,
-    succeeded = succeeded
-  )
 }
 
 # Initial Step Length -----------------------------------------------------

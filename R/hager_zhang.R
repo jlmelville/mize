@@ -657,7 +657,7 @@ propose_hager_zhang_secant_alpha <- function(first_point, second_point) {
 }
 
 hager_zhang_budget_available <- function(evaluator) {
-  evaluator_state <- environment(evaluator)
+  evaluator_state <- evaluator$state
   evaluator_state$evaluation_count < evaluator_state$max_evaluations
 }
 

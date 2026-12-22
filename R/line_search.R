@@ -294,27 +294,61 @@ admit_bracketed_line_alpha <- function(
 make_line_evaluator <- function(
   evaluate_line,
   initial_point = NULL,
-  max_evaluations = Inf
+  max_evaluations = Inf,
+  search_direction = NULL
 ) {
   if (!is.function(evaluate_line)) {
     stop("evaluate_line must be a function")
   }
-  evaluation_count <- 0L
-  best_decreasing_point <- NULL
-  parameter_projection_witness_initialized <- FALSE
-  parameter_projection_witness <- NULL
-  evaluator <- function(alpha, calc_gradient = TRUE) {
-    if (evaluation_count >= max_evaluations) {
+  state <- new.env(parent = emptyenv())
+  state$initial_point <- initial_point
+  state$max_evaluations <- max_evaluations
+  state$evaluation_count <- 0L
+  state$best_decreasing_point <- NULL
+  state$parameter_projection_witness_initialized <- FALSE
+
+  evaluate <- function(alpha) {
+    if (state$evaluation_count >= state$max_evaluations) {
       stop("line evaluator budget exhausted")
     }
-    line_point <- evaluate_line(alpha, calc_gradient = calc_gradient)
-    if (is.list(line_point) && isTRUE(line_point$projection_failed)) {
-      return(line_point)
+    point <- evaluate_line(alpha, calc_gradient = TRUE)
+    if (is.list(point) && isTRUE(point$projection_failed)) {
+      return(list(line_point = point, succeeded = FALSE))
     }
-    evaluation_count <<- evaluation_count + 1L
-    validate_wolfe_trial_point(line_point)
+    state$evaluation_count <- state$evaluation_count + 1L
+    validate_wolfe_trial_point(point)
+    usable <- wolfe_trial_point_is_usable(point)
+    if (
+      usable &&
+        !is.null(state$initial_point) &&
+        point$value < state$initial_point$value &&
+        (is.null(state$best_decreasing_point) ||
+          point$value < state$best_decreasing_point$value)
+    ) {
+      state$best_decreasing_point <- point
+    }
+    list(line_point = point, succeeded = usable)
+  }
+
+  evaluator <- list(state = state, evaluate = evaluate)
+  if (missing(search_direction)) {
+    # Older saved searches initialize the witness separately and read the
+    # evaluation limits with environment() in their serialized search core.
+    attr(evaluator, ".Environment") <- state
+  } else {
+    initialize_line_evaluator_parameter_witness(
+      evaluator,
+      initial_point,
+      search_direction
+    )
   }
   evaluator
+}
+
+# A recovery can impose a tighter cap within the search. Carry the absolute
+# cutoff across retries so only callbacks that actually ran use the allowance.
+line_evaluation_limit <- function(state, max_evaluations) {
+  min(state$max_evaluations, state$evaluation_count + max_evaluations)
 }
 
 initialize_line_evaluator_parameter_witness <- function(
@@ -322,7 +356,7 @@ initialize_line_evaluator_parameter_witness <- function(
   initial_point,
   search_direction
 ) {
-  evaluator_state <- environment(evaluator)
+  evaluator_state <- evaluator$state
   initial_parameters <- initial_point$parameters
   witness_is_available <-
     line_numeric_vector_is_finite(initial_parameters) &&
@@ -345,19 +379,11 @@ initialize_line_evaluator_parameter_witness <- function(
 }
 
 bracketed_line_proposal_is_definitely_novel <- function(
-  evaluator,
+  witness,
   alpha,
   first_endpoint,
   second_endpoint
 ) {
-  evaluator_state <- environment(evaluator)
-  if (!isTRUE(evaluator_state$parameter_projection_witness_initialized)) {
-    return(FALSE)
-  }
-  witness <- evaluator_state$parameter_projection_witness
-  if (is.null(witness)) {
-    return(FALSE)
-  }
   witness_index <- witness$index
   if (
     witness_index > length(first_endpoint$parameters) ||
@@ -381,7 +407,7 @@ continue_bracketed_line_recovery <- function(
   initial_point,
   condition_policy,
   search_direction,
-  max_evaluations
+  final_evaluation_count
 ) {
   current_parameters <- project_line_parameters(
     initial_point$parameters,
@@ -400,11 +426,6 @@ continue_bracketed_line_recovery <- function(
     recovery$termination_reason <- NULL
     return(recovery)
   }
-  remaining_evaluations <- if (is.finite(max_evaluations)) {
-    max(0, max_evaluations - 1)
-  } else {
-    max_evaluations
-  }
   recover_bracketed_line_point_slow(
     evaluator = evaluator,
     alpha = next_alpha,
@@ -414,7 +435,7 @@ continue_bracketed_line_recovery <- function(
     initial_point = initial_point,
     condition_policy = condition_policy,
     search_direction = search_direction,
-    max_evaluations = remaining_evaluations,
+    final_evaluation_count = final_evaluation_count,
     initial_nonfinite_recovery = recovery,
     initial_nonfinite_alpha = failed_alpha,
     initial_nonfinite_parameters = current_parameters
@@ -432,14 +453,12 @@ recover_bracketed_line_point <- function(
   search_direction,
   max_evaluations = 20
 ) {
-  evaluator_state <- environment(evaluator)
-  final_evaluation_count <- min(
-    evaluator_state$max_evaluations,
-    evaluator_state$evaluation_count + max_evaluations
+  evaluator_state <- evaluator$state
+  final_evaluation_count <- line_evaluation_limit(
+    evaluator_state,
+    max_evaluations
   )
-  witness_initialized <-
-    evaluator_state$parameter_projection_witness_initialized
-  if (isTRUE(witness_initialized)) {
+  if (evaluator_state$parameter_projection_witness_initialized) {
     witness <- evaluator_state$parameter_projection_witness
     if (is.null(witness)) {
       recovery <- recover_finite_line_point(
@@ -454,7 +473,7 @@ recover_bracketed_line_point <- function(
     }
     if (
       bracketed_line_proposal_is_definitely_novel(
-        evaluator,
+        witness,
         alpha,
         first_endpoint,
         second_endpoint
@@ -464,7 +483,7 @@ recover_bracketed_line_point <- function(
         evaluator,
         alpha,
         min_alpha = alpha,
-        max_evaluations = 1
+        max_evaluations = min(1, max_evaluations)
       )
       if (recovery$succeeded) {
         recovery$accepted <- FALSE
@@ -481,9 +500,7 @@ recover_bracketed_line_point <- function(
         initial_point = initial_point,
         condition_policy = condition_policy,
         search_direction = search_direction,
-        max_evaluations = final_evaluation_count -
-          evaluator_state$evaluation_count +
-          1
+        final_evaluation_count = final_evaluation_count
       ))
     }
   }
@@ -497,7 +514,7 @@ recover_bracketed_line_point <- function(
     initial_point = initial_point,
     condition_policy = condition_policy,
     search_direction = search_direction,
-    max_evaluations = max_evaluations
+    final_evaluation_count = final_evaluation_count
   )
 }
 
@@ -510,16 +527,12 @@ recover_bracketed_line_point_slow <- function(
   initial_point,
   condition_policy,
   search_direction,
-  max_evaluations,
+  final_evaluation_count,
   initial_nonfinite_recovery = NULL,
   initial_nonfinite_alpha = NULL,
   initial_nonfinite_parameters = NULL
 ) {
-  evaluator_state <- environment(evaluator)
-  final_evaluation_count <- min(
-    evaluator_state$max_evaluations,
-    evaluator_state$evaluation_count + max_evaluations
-  )
+  evaluator_state <- evaluator$state
   if (first_endpoint$alpha <= second_endpoint$alpha) {
     resolution_lower_endpoint <- first_endpoint
     resolution_upper_endpoint <- second_endpoint
@@ -698,7 +711,7 @@ finalize_wolfe_line_search_result <- function(
   evaluator,
   termination_reason
 ) {
-  evaluator_state <- environment(evaluator)
+  evaluator_state <- evaluator$state
 
   if (!is.null(accepted_point) && identical(termination_reason, "wolfe")) {
     selected_point <- accepted_point
@@ -769,11 +782,7 @@ make_wolfe_line_search <- function(
     evaluator <- make_line_evaluator(
       evaluate_line,
       initial_point,
-      evaluation_limit
-    )
-    initialize_line_evaluator_parameter_witness(
-      evaluator,
-      initial_point,
+      evaluation_limit,
       search_direction
     )
 
