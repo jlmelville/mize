@@ -2,6 +2,8 @@
 
 ## Main optimizer
 
+- [`mize-package`](https://jlmelville.github.io/mize/dev/reference/mize-package.md)
+  : mize: Unconstrained Numerical Optimization Algorithms
 - [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md) :
   Numerical Optimization
 - [`make_mize()`](https://jlmelville.github.io/mize/dev/reference/make_mize.md)
