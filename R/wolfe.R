@@ -487,7 +487,7 @@ propose_first_hager_zhang_alpha <- function(
     parameter_inf_norm <- norm_inf(parameters)
     if (isTRUE(is.finite(parameter_inf_norm)) && parameter_inf_norm != 0) {
       proposed_alpha <-
-        initial_scale * (parameter_inf_norm / gradient_inf_norm)
+        scaled_ratio(initial_scale, parameter_inf_norm, gradient_inf_norm)
     } else if (is_finite_numeric(objective) && objective != 0) {
       gradient_norm_squared <- sqnorm2(gradient)
       if (
@@ -495,7 +495,7 @@ propose_first_hager_zhang_alpha <- function(
           gradient_norm_squared != 0
       ) {
         proposed_alpha <-
-          initial_scale * (abs(objective) / gradient_norm_squared)
+          scaled_ratio(initial_scale, abs(objective), gradient_norm_squared)
       }
     }
   }
@@ -515,8 +515,11 @@ propose_slope_ratio_alpha <- function(
   # NB the p vector must be a descent direction or the directional
   # derivative will be positive => a negative initial step size!
   # An absolute offset can reverse the sign of a small descent slope.
-  slope_ratio <- previous_slope / initial_point$slope
-  proposed_alpha <- previous_alpha * slope_ratio
+  proposed_alpha <- scaled_ratio(
+    previous_alpha,
+    previous_slope,
+    initial_point$slope
+  )
   max(proposed_alpha, eps)
 }
 
@@ -526,8 +529,12 @@ propose_quadratic_initial_alpha <- function(
   initial_point,
   try_newton_step = FALSE
 ) {
-  proposed_alpha <-
-    2 * (initial_point$value - previous_value) / initial_point$slope
+  change <- initial_point$value - previous_value
+  proposed_alpha <- if (is.infinite(change)) {
+    4 * ((initial_point$value / 2 - previous_value / 2) / initial_point$slope)
+  } else {
+    2 * (change / initial_point$slope)
+  }
   if (try_newton_step) {
     proposed_alpha <- min(1, 1.01 * proposed_alpha)
   }

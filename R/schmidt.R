@@ -196,9 +196,7 @@ update_schmidt_zoom <- function(
     zoom_state$endpoints[[other_index]] <- trial_point
   } else {
     if (
-      trial_point$slope *
-        (other_point$alpha - best_point$alpha) >=
-        0
+      sign(trial_point$slope) * sign(other_point$alpha - best_point$alpha) >= 0
     ) {
       zoom_state$endpoints[[other_index]] <- best_point
     }
@@ -505,39 +503,12 @@ propose_schmidt_cubic_alpha <- function(
   lower_alpha = min(first_point$alpha, second_point$alpha),
   upper_alpha = max(first_point$alpha, second_point$alpha)
 ) {
-  if (first_point$alpha <= second_point$alpha) {
-    lower_point <- first_point
-    upper_point <- second_point
-  } else {
-    lower_point <- second_point
-    upper_point <- first_point
+  if (first_point$alpha == second_point$alpha) {
+    return(first_point$alpha)
   }
-  if (lower_point$alpha == upper_point$alpha) {
-    return(lower_point$alpha)
+  proposed_alpha <- propose_cubic_alpha(first_point, second_point)
+  if (!is.finite(proposed_alpha)) {
+    return(lower_alpha + (upper_alpha - lower_alpha) / 2)
   }
-  midpoint_alpha <- lower_alpha + (upper_alpha - lower_alpha) / 2
-
-  cubic_shape <- lower_point$slope +
-    upper_point$slope -
-    3 *
-      (lower_point$value - upper_point$value) /
-      (lower_point$alpha - upper_point$alpha)
-  discriminant <- cubic_shape^2 - lower_point$slope * upper_point$slope
-  if (!isTRUE(is.finite(discriminant)) || discriminant < 0) {
-    return(midpoint_alpha)
-  }
-
-  discriminant_root <- sqrt(discriminant)
-  denominator <- upper_point$slope - lower_point$slope + 2 * discriminant_root
-  if (!isTRUE(is.finite(denominator)) || denominator == 0) {
-    return(midpoint_alpha)
-  }
-  proposed_alpha <- upper_point$alpha -
-    (upper_point$alpha - lower_point$alpha) *
-      ((upper_point$slope + discriminant_root - cubic_shape) / denominator)
-  if (!isTRUE(is.finite(proposed_alpha))) {
-    return(midpoint_alpha)
-  }
-
   min(max(proposed_alpha, lower_alpha), upper_alpha)
 }

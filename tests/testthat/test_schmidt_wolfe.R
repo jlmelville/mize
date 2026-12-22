@@ -208,7 +208,9 @@ test_that("Schmidt Wolfe retains its modified-function output oracles", {
   }
 })
 
-test_that("Schmidt Wolfe recovers from an undefined cubic expansion", {
+test_that("Schmidt Wolfe bounds a cubic minimum behind the trial", {
+  # The derivative vanishes at 1/3 (minimum) and 1/2 (maximum).
+  # The former interpolation formula produced 0/0 at the first trial.
   objective <- function(alpha) {
     1 - alpha + 2.5 * alpha^2 - 2 * alpha^3
   }
@@ -245,8 +247,8 @@ test_that("Schmidt Wolfe recovers from an undefined cubic expansion", {
     search_direction = 1
   )
 
-  expect_equal(evaluated_alphas, c(1, 5.505))
-  expect_equal(result$line_point$alpha, 5.505)
+  expect_equal(evaluated_alphas, c(1, 1.01))
+  expect_equal(result$line_point$alpha, 1.01)
   expect_equal(result$function_evaluations, 2)
   expect_equal(result$gradient_evaluations, 2)
 })

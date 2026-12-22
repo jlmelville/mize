@@ -115,10 +115,7 @@ propose_rasmussen_expansion_alpha <- function(
   expansion_factor,
   interior_fraction
 ) {
-  proposed_alpha <- propose_rasmussen_expansion_cubic_alpha(
-    initial_point,
-    trial_point
-  )
+  proposed_alpha <- propose_cubic_alpha(initial_point, trial_point)
   minimum_alpha <- trial_point$alpha +
     interior_fraction * (trial_point$alpha - initial_point$alpha)
   maximum_alpha <- trial_point$alpha * expansion_factor
@@ -127,38 +124,6 @@ propose_rasmussen_expansion_alpha <- function(
     return(maximum_alpha)
   }
   min(max(proposed_alpha, minimum_alpha), maximum_alpha)
-}
-
-propose_rasmussen_expansion_cubic_alpha <- function(
-  first_point,
-  second_point
-) {
-  alpha_difference <- second_point$alpha - first_point$alpha
-  if (!isTRUE(is.finite(alpha_difference)) || alpha_difference == 0) {
-    return(NA_real_)
-  }
-  scaled_cubic_term <- 6 *
-    (first_point$value - second_point$value) +
-    3 * (second_point$slope + first_point$slope) * alpha_difference
-  scaled_quadratic_term <- 3 *
-    (second_point$value - first_point$value) -
-    (2 * first_point$slope + second_point$slope) * alpha_difference
-  discriminant <- scaled_quadratic_term^2 -
-    scaled_cubic_term * first_point$slope * alpha_difference
-  if (!isTRUE(is.finite(discriminant)) || discriminant < 0) {
-    return(NA_real_)
-  }
-
-  denominator <- scaled_quadratic_term + sqrt(discriminant)
-  if (!isTRUE(is.finite(denominator)) || denominator == 0) {
-    return(NA_real_)
-  }
-  proposed_alpha <- first_point$alpha -
-    first_point$slope * alpha_difference^2 / denominator
-  if (!isTRUE(is.finite(proposed_alpha))) {
-    return(NA_real_)
-  }
-  proposed_alpha
 }
 
 initialize_rasmussen_zoom_state <- function(bracket) {
@@ -180,14 +145,7 @@ propose_rasmussen_zoom_alpha <- function(
   proposed_alpha <- if (zoom_state$upper_point$value > initial_point$value) {
     propose_quadratic_alpha(zoom_state$lower_point, zoom_state$upper_point)
   } else {
-    cubic_interpolate(
-      zoom_state$lower_point$alpha,
-      zoom_state$lower_point$value,
-      zoom_state$lower_point$slope,
-      zoom_state$upper_point$alpha,
-      zoom_state$upper_point$value,
-      zoom_state$upper_point$slope
-    )
+    propose_cubic_alpha(zoom_state$lower_point, zoom_state$upper_point)
   }
   safeguard_rasmussen_zoom_alpha(
     proposed_alpha,

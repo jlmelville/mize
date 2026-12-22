@@ -623,20 +623,9 @@ hager_zhang_recovery_result <- function(recovery, bracket = NULL) {
   make_hager_zhang_bracket_result(bracket, FALSE, reason)
 }
 
+# Saved optimizers retain the search core and call this helper by name.
 propose_hager_zhang_secant_alpha <- function(first_point, second_point) {
-  denominator <- second_point$slope - first_point$slope
-  if (!isTRUE(is.finite(denominator)) || denominator == 0) {
-    return(NA_real_)
-  }
-  proposed_alpha <-
-    (first_point$alpha *
-      second_point$slope -
-      second_point$alpha * first_point$slope) /
-    denominator
-  if (!isTRUE(is.finite(proposed_alpha))) {
-    return(NA_real_)
-  }
-  proposed_alpha
+  propose_slope_secant_alpha(first_point, second_point)
 }
 
 hager_zhang_budget_available <- function(evaluator) {

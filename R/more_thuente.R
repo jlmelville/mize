@@ -263,6 +263,7 @@ classify_more_thuente_termination <- function(
 
 measure_more_thuente_point <- function(point, armijo_slope = 0) {
   list(
+    alpha = point$alpha,
     value = point$value - point$alpha * armijo_slope,
     slope = point$slope - armijo_slope
   )
@@ -281,8 +282,8 @@ classify_more_thuente_case <- function(
     (state$is_bracketed &&
       (trial_point$alpha <= min(reference$alpha, other$alpha) ||
         trial_point$alpha >= max(reference$alpha, other$alpha))) ||
-      reference_measure$slope *
-        (trial_point$alpha - reference$alpha) >=
+      sign(reference_measure$slope) *
+        sign(trial_point$alpha - reference$alpha) >=
         0 ||
       trial_bounds$upper < trial_bounds$lower
   ) {
@@ -292,8 +293,7 @@ classify_more_thuente_case <- function(
     ))
   }
 
-  opposite_slope <- trial_measure$slope *
-    (reference_measure$slope / abs(reference_measure$slope)) <
+  opposite_slope <- sign(trial_measure$slope) * sign(reference_measure$slope) <
     0
   if (trial_measure$value > reference_measure$value) {
     classification <- "higher_trial_value"
@@ -330,20 +330,10 @@ propose_more_thuente_trial <- function(
   classification <- case$classification
 
   if (identical(classification, "higher_trial_value")) {
-    cubic_proposal <- cubic_interpolate(
-      reference$alpha,
-      reference_measure$value,
-      reference_measure$slope,
-      trial_point$alpha,
-      trial_measure$value,
-      trial_measure$slope
-    )
-    quadratic_proposal <- quadratic_interpolate(
-      reference$alpha,
-      reference_measure$value,
-      reference_measure$slope,
-      trial_point$alpha,
-      trial_measure$value
+    cubic_proposal <- propose_cubic_alpha(reference_measure, trial_measure)
+    quadratic_proposal <- propose_quadratic_alpha(
+      reference_measure,
+      trial_measure
     )
     cubic_is_valid <- isTRUE(is.finite(cubic_proposal))
 
@@ -364,19 +354,10 @@ propose_more_thuente_trial <- function(
         (quadratic_proposal - cubic_proposal) / 2
     }
   } else if (identical(classification, "lower_value_opposite_slope")) {
-    cubic_proposal <- cubic_interpolate(
-      reference$alpha,
-      reference_measure$value,
-      reference_measure$slope,
-      trial_point$alpha,
-      trial_measure$value,
-      trial_measure$slope
-    )
+    cubic_proposal <- propose_cubic_alpha(reference_measure, trial_measure)
     secant_proposal <- propose_slope_secant_alpha(
-      trial_point$alpha,
-      trial_measure$slope,
-      reference$alpha,
-      reference_measure$slope
+      trial_measure,
+      reference_measure
     )
     cubic_is_valid <- isTRUE(is.finite(cubic_proposal))
 
@@ -396,46 +377,18 @@ propose_more_thuente_trial <- function(
       next_alpha <- secant_proposal
     }
   } else if (identical(classification, "lower_value_reduced_slope_magnitude")) {
-    theta <- 3 *
-      (reference_measure$value - trial_measure$value) /
-      (trial_point$alpha - reference$alpha) +
-      reference_measure$slope +
-      trial_measure$slope
-    scale <- norm(
-      rbind(theta, reference_measure$slope, trial_measure$slope),
-      "i"
-    )
-    gamma <- scale *
-      sqrt(
-        max(
-          0,
-          (theta / scale)^2 -
-            (reference_measure$slope / scale) *
-              (trial_measure$slope / scale)
-        )
-      )
-    if (trial_point$alpha > reference$alpha) {
-      gamma <- -gamma
-    }
-    p <- (gamma - trial_measure$slope) + theta
-    q <- (gamma +
-      (reference_measure$slope - trial_measure$slope)) +
-      gamma
-    ratio <- p / q
-
-    if (ratio < 0 && gamma != 0) {
-      cubic_proposal <- trial_point$alpha +
-        ratio * (reference$alpha - trial_point$alpha)
+    minimum <- cubic_minimum(trial_measure, reference_measure)
+    # From the trial towards the reference, a negative fraction is forward.
+    if (isTRUE(minimum$fraction < 0) && is.finite(minimum$alpha)) {
+      cubic_proposal <- minimum$alpha
     } else if (trial_point$alpha > reference$alpha) {
       cubic_proposal <- trial_bounds$upper
     } else {
       cubic_proposal <- trial_bounds$lower
     }
     secant_proposal <- propose_slope_secant_alpha(
-      trial_point$alpha,
-      trial_measure$slope,
-      reference$alpha,
-      reference_measure$slope
+      trial_measure,
+      reference_measure
     )
 
     if (state$is_bracketed) {
@@ -456,17 +409,10 @@ propose_more_thuente_trial <- function(
       next_alpha <- secant_proposal
     }
   } else if (state$is_bracketed) {
-    cubic_proposal <- cubic_interpolate(
-      other$alpha,
-      other_measure$value,
-      other_measure$slope,
-      trial_point$alpha,
-      trial_measure$value,
-      trial_measure$slope
-    )
+    cubic_proposal <- propose_cubic_alpha(other_measure, trial_measure)
     cubic_is_valid <- isTRUE(is.finite(cubic_proposal))
     if (!cubic_is_valid) {
-      cubic_proposal <- (other$alpha + trial_point$alpha) / 2
+      cubic_proposal <- other$alpha + (trial_point$alpha - other$alpha) / 2
     }
     next_alpha <- safeguard_more_thuente_cubic(
       cubic_proposal,
