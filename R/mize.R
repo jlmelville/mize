@@ -331,6 +331,36 @@
 #' no effect. Other momentum configurations retain momentum-specific reporting
 #' even if their schedule evaluates to zero.
 #'
+#' @section Scaling:
+#'
+#' With `parscale = d` and `fnscale = s`, the solver works with
+#' `z = par / d` and minimizes `fg$fn(d * z) / s`. Choose `d` so that
+#' changing each parameter by its scale has a comparable effect on the
+#' model. For a sum of losses, setting `s` to the number of terms gives
+#' the solver the mean loss. This divides the entire objective, including
+#' any penalty. Both scales default to one.
+#'
+#' Supply the starting point, callbacks and preconditioner in the original
+#' units. `mize()` transforms derivatives and products internally. If a
+#' Hessian callback supplies one block to repeat, the parameter scales must
+#' repeat with the same block size. Extreme scales can cause overflow or
+#' underflow during conversion.
+#'
+#' Returned parameters and objective values, including `progress$f` and the
+#' objective in verbose output, use the original units. The solver uses its
+#' own units for search directions, slopes and all tolerance checks,
+#' including the value in `terminate$val` when a tolerance is met.
+#'
+#' * `grad_tol` and `ginf_tol` test norms of `d * fg$gr(par) / s`.
+#'   The reported `g2n` and `ginfn` use this same convention. For a norm
+#'   in the original units, evaluate `fg$gr(fit$par)` and take its norm.
+#' * `step_tol` and `progress$step` use the Euclidean distance in `z`.
+#' * To retain an absolute objective change threshold `A` in the original
+#'   units, set `abs_tol = A / s`. Set `rel_tol` explicitly as it defaults
+#'   to `abs_tol`. Dividing by `s` leaves the relative change between two
+#'   given points unchanged, although the optimizer may visit different
+#'   points.
+#'
 #' @section Progress:
 #'
 #' If `store_progress = TRUE`, the returned `progress` data frame records the
@@ -657,6 +687,11 @@
 #' optimization in a data frame and include it in the return value. This option
 #' does not independently request objective or gradient calculations. See the
 #' 'Progress' section.
+#' @param parscale Positive finite divisor for the parameters, either a
+#' scalar or one value per parameter. A named vector of length greater
+#' than one must match the names and order of `par`. See 'Scaling'.
+#' @param fnscale Positive finite scalar divisor for the objective. See
+#' 'Scaling' for the units used by the stopping tests and diagnostics.
 #' @return A list with components:
 #'
 #' * `par`: Returned parameters selected by the rules in 'Convergence'.
@@ -702,6 +737,9 @@
 #' * `status`: Short string classifying the termination reason. One of
 #'  `"converged"`, `"budget_exhausted"`, `"failed"`, or `"terminated"`.
 #' * `message`: Human-readable summary of the termination reason.
+#' * `scaling`: When either scale differs from one, a list containing
+#'  `parscale` expanded to one value per parameter, `fnscale` and a
+#'  description of the reporting `units`.
 #' * `progress`: Optional data frame containing optimization progress and
 #'  method-specific diagnostics. Only present if `store_progress` is set to
 #'  `TRUE`. See the 'Progress' section. Could get quite large if the
@@ -891,8 +929,11 @@ mize <- function(
   verbose = FALSE,
   store_progress = FALSE,
   nonmonotone_window = 1,
-  mom_lambda = NULL
+  mom_lambda = NULL,
+  parscale = 1,
+  fnscale = 1
 ) {
+  problem <- scale_mize_problem(par, fg, parscale, fnscale, preconditioner)
   opt <- make_mize(
     method = method,
     nonmonotone_window = nonmonotone_window,
@@ -900,7 +941,7 @@ mize <- function(
     scale_hess = scale_hess,
     memory = memory,
     cg_update = cg_update,
-    preconditioner = preconditioner,
+    preconditioner = problem$preconditioner,
     tn_init = tn_init,
     tn_exit = tn_exit,
     nest_q = nest_q,
@@ -938,8 +979,8 @@ mize <- function(
 
   res <- opt_loop(
     opt,
-    par,
-    fg,
+    problem$par,
+    problem$fg,
     max_iter = max_iter,
     max_fn = max_fn,
     max_gr = max_gr,
@@ -952,10 +993,11 @@ mize <- function(
     check_conv_every = check_conv_every,
     log_every = log_every,
     store_progress = store_progress,
-    verbose = verbose
+    verbose = verbose,
+    scaling = problem$scaling
   )
 
-  Filter(
+  fit <- Filter(
     Negate(is.null),
     res[c(
       "f",
@@ -981,4 +1023,5 @@ mize <- function(
       "progress"
     )]
   )
+  if (is.null(problem$scaling)) fit else restore_scaled_fit(fit, problem)
 }

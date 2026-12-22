@@ -50,7 +50,8 @@ opt_loop <- function(
   step_tol = .Machine$double.eps,
   check_conv_every = 1,
   log_every = check_conv_every,
-  ret_opt = FALSE
+  ret_opt = FALSE,
+  scaling = NULL
 ) {
   mize_validate_count(max_iter, "max_iter")
   mize_validate_loop_cadence(
@@ -85,6 +86,9 @@ opt_loop <- function(
     )
   }
 
+  if (verbose && !is.null(scaling)) {
+    message(scaling$units)
+  }
   progress <- if (store_progress) make_progress() else NULL
   best <- NULL
   par0 <- NULL
@@ -163,11 +167,15 @@ opt_loop <- function(
     }
     final <- iter == max_iter || opt$is_terminated
     if ((verbose || store_progress) && (final || iter %% log_every == 0)) {
+      shown <- info
+      if (!is.null(scaling) && !is.null(shown$f)) {
+        shown$f <- shown$f * scaling$fnscale
+      }
       if (store_progress) {
-        progress$add(info)
+        progress$add(shown)
       }
       if (verbose) {
-        opt_report(info, print_time = TRUE, reason = opt$terminate$what)
+        opt_report(shown, print_time = TRUE, reason = opt$terminate$what)
       }
     }
     if (final) {

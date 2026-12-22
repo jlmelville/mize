@@ -59,7 +59,9 @@ mize(
   verbose = FALSE,
   store_progress = FALSE,
   nonmonotone_window = 1,
-  mom_lambda = NULL
+  mom_lambda = NULL,
+  parscale = 1,
+  fnscale = 1
 )
 }
 \arguments{
@@ -269,6 +271,13 @@ require \code{method = "SD"} with backtracking, no normalization and no momentum
 \item{mom_lambda}{Fixed unified momentum weight from 0 (classical) to 1
 (Nesterov). Supplying it selects \code{mom_type = "unified"} when \code{mom_type}
 is omitted. Explicitly selecting \code{"unified"} alone uses 0.5.}
+
+\item{parscale}{Positive finite divisor for the parameters, either a
+scalar or one value per parameter. A named vector of length greater
+than one must match the names and order of \code{par}. See 'Scaling'.}
+
+\item{fnscale}{Positive finite scalar divisor for the objective. See
+'Scaling' for the units used by the stopping tests and diagnostics.}
 }
 \value{
 A list with components:
@@ -316,6 +325,9 @@ the tolerance-based convergence criteria.
 \item \code{status}: Short string classifying the termination reason. One of
 \code{"converged"}, \code{"budget_exhausted"}, \code{"failed"}, or \code{"terminated"}.
 \item \code{message}: Human-readable summary of the termination reason.
+\item \code{scaling}: When either scale differs from one, a list containing
+\code{parscale} expanded to one value per parameter, \code{fnscale} and a
+description of the reporting \code{units}.
 \item \code{progress}: Optional data frame containing optimization progress and
 method-specific diagnostics. Only present if \code{store_progress} is set to
 \code{TRUE}. See the 'Progress' section. Could get quite large if the
@@ -675,6 +687,39 @@ In these cases, status reporting follows \code{method = "SD"}, so
 momentum-specific fields such as \code{mu} are omitted. Adaptive restart also has
 no effect. Other momentum configurations retain momentum-specific reporting
 even if their schedule evaluates to zero.
+}
+
+\section{Scaling}{
+
+
+With \code{parscale = d} and \code{fnscale = s}, the solver works with
+\code{z = par / d} and minimizes \code{fg$fn(d * z) / s}. Choose \code{d} so that
+changing each parameter by its scale has a comparable effect on the
+model. For a sum of losses, setting \code{s} to the number of terms gives
+the solver the mean loss. This divides the entire objective, including
+any penalty. Both scales default to one.
+
+Supply the starting point, callbacks and preconditioner in the original
+units. \code{mize()} transforms derivatives and products internally. If a
+Hessian callback supplies one block to repeat, the parameter scales must
+repeat with the same block size. Extreme scales can cause overflow or
+underflow during conversion.
+
+Returned parameters and objective values, including \code{progress$f} and the
+objective in verbose output, use the original units. The solver uses its
+own units for search directions, slopes and all tolerance checks,
+including the value in \code{terminate$val} when a tolerance is met.
+\itemize{
+\item \code{grad_tol} and \code{ginf_tol} test norms of \code{d * fg$gr(par) / s}.
+The reported \code{g2n} and \code{ginfn} use this same convention. For a norm
+in the original units, evaluate \code{fg$gr(fit$par)} and take its norm.
+\item \code{step_tol} and \code{progress$step} use the Euclidean distance in \code{z}.
+\item To retain an absolute objective change threshold \code{A} in the original
+units, set \code{abs_tol = A / s}. Set \code{rel_tol} explicitly as it defaults
+to \code{abs_tol}. Dividing by \code{s} leaves the relative change between two
+given points unchanged, although the optimizer may visit different
+points.
+}
 }
 
 \section{Progress}{
