@@ -1,11 +1,3 @@
-# partial function application
-partial <- function(f, ...) {
-  args <- list(...)
-  function(...) {
-    do.call(f, c(args, list(...)))
-  }
-}
-
 # Square of the Euclidean norm of a vector
 sqnorm2 <- function(v) {
   dot(v)
@@ -57,25 +49,8 @@ sclamp <- function(x, min, max) {
   base::min(base::max(x, min), max)
 }
 
-vec_formatC <- function(v) {
-  paste(
-    Map(
-      function(x) {
-        formatC(x)
-      },
-      v
-    ),
-    collapse = ", "
-  )
-}
-
-# Include both endpoints by default. Set lopen or ropen to FALSE to
-# exclude the left or right endpoint, respectively.
-is_in_range <- function(x, left, right, lopen = TRUE, ropen = TRUE) {
-  `%lop%` <- ifelse(lopen, `<=`, `<`)
-  `%rop%` <- ifelse(ropen, `<=`, `<`)
-
-  left %lop% x && x %rop% right
+is_in_range <- function(x, left, right) {
+  left <= x && x <= right
 }
 
 # Checks if nullable x is finite

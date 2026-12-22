@@ -279,9 +279,7 @@ test_that("TN validates each finite-difference gradient result once", {
   expect_identical(witness$counts(), c(fn = 0L, gr = 2L, fg = 0L))
 })
 
-test_that("uncounted summaries validate their direct callback results", {
-  # count_res_fg is an internal test mode that bypasses the calc helpers. This
-  # protects the direct summary-consumption boundary used by that mode.
+test_that("summaries validate individual objective and gradient results", {
   par <- c(1, -1)
 
   objective <- validation_result_witness(
@@ -294,7 +292,6 @@ test_that("uncounted summaries validate their direct callback results", {
     par = par,
     fg = objective$fg
   )
-  opt$count_res_fg <- FALSE
   expect_callback_validation_error(
     function() mize_step_summary(opt, par, objective$fg, calc_fn = TRUE),
     "fg\\$fn\\(par\\).*numeric scalar.*no dimensions"
@@ -311,7 +308,6 @@ test_that("uncounted summaries validate their direct callback results", {
     par = par,
     fg = gradient$fg
   )
-  opt$count_res_fg <- FALSE
   expect_callback_validation_error(
     function() mize_step_summary(opt, par, gradient$fg, calc_gr = TRUE),
     "fg\\$gr\\(par\\).*numeric vector.*no dimensions"

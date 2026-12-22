@@ -1,47 +1,4 @@
-test_that("steepest descent with constant step size", {
-  opt <- make_opt(
-    make_stages(
-      gradient_stage(
-        direction = sd_direction(),
-        step_size = constant_step_size(
-          value = 0.0001
-        )
-      )
-    )
-  )
-
-  opt$count_res_fg <- FALSE
-  res <- opt_loop(
-    opt,
-    rb0,
-    rosenbrock_fg,
-    3,
-    store_progress = TRUE,
-    verbose = FALSE,
-    grad_tol = 1e-5
-  )
-
-  nfs <- c(0, 0, 0, 0)
-  ngs <- c(0, 1, 2, 3)
-  fs <- c(24.2, 19.18, 15.52, 12.81)
-  g2ns <- c(232.87, 198.56, 170.43, 147.11)
-  steps <- c(0, 0.0233, 0.0199, 0.017) # step size is multiplied by gradient!
-  par <- c(-1.144, 1.023)
-
-  expect_equal(res$progress$nf, nfs)
-  expect_equal(res$progress$ng, ngs)
-  expect_equal(res$progress$f, fs, tolerance = 1e-3)
-  expect_equal(res$progress$g2n, g2ns, tolerance = 1e-3)
-  expect_equal_abs(res$progress$step, steps, tolerance = 1e-3)
-  expect_equal(res$par, par, tolerance = 1e-3)
-
-  expect_equal(res$f, min(res$progress$f))
-  expect_equal(res$g2n, min(res$progress$g2n))
-  expect_equal(res$nf, nfs[length(nfs)])
-  expect_equal(res$ng, ngs[length(ngs)])
-})
-
-test_that("counting result fun grad calls increases counts", {
+test_that("constant steps reuse the gradient from each convergence check", {
   opt <- make_opt(
     make_stages(
       gradient_stage(
@@ -63,8 +20,7 @@ test_that("counting result fun grad calls increases counts", {
     grad_tol = 1e-5
   )
 
-  # extra f and g calls are recorded corresponding to generating progress
-  # data (including during iteration 0)
+  # The first row includes the starting objective and gradient.
   nfs <- c(1, 2, 3, 4)
   ngs <- c(1, 2, 3, 4)
 
@@ -145,7 +101,6 @@ test_that("no grad norm returned or stored in progress when grad_tol is NULL", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -157,7 +112,7 @@ test_that("no grad norm returned or stored in progress when grad_tol is NULL", {
     grad_tol = NULL
   )
 
-  nfs <- c(0, 0, 0, 0)
+  nfs <- c(1, 2, 3, 4)
   ngs <- c(0, 1, 2, 3)
   fs <- c(24.2, 19.18, 15.52, 12.81)
   steps <- c(0, 0.0233, 0.0199, 0.017)
@@ -183,7 +138,6 @@ test_that("steepest descent with constant step size and normalized direction", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -195,8 +149,8 @@ test_that("steepest descent with constant step size and normalized direction", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 0, 0, 0)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 2, 3, 4)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 24.18, 24.15, 24.13)
   g2ns <- c(232.87, 232.72, 232.57, 232.42)
   steps <- c(0, 1e-4, 1e-4, 1e-4)
@@ -221,7 +175,6 @@ test_that("steepest descent with bold driver", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -233,8 +186,8 @@ test_that("steepest descent with bold driver", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 4, 7, 12)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 4, 7, 12)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 6.32, 4.12, 4.11)
   g2ns <- c(232.87, 64.72, 2.90, 2.39)
   steps <- c(0, 0.25, 0.069, 0.0047)
@@ -266,7 +219,6 @@ test_that("classical momentum with 0 step size should be like using no momentum"
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -278,8 +230,8 @@ test_that("classical momentum with 0 step size should be like using no momentum"
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 0, 0, 0)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 2, 3, 4)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 21.95, 19.84, 17.88)
   g2ns <- c(232.87, 217.96, 203.31, 188.93)
   steps <- c(0, 1e-2, 1e-2, 1e-2)
@@ -312,7 +264,6 @@ test_that("classical momentum with constant step size", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -324,8 +275,8 @@ test_that("classical momentum with constant step size", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 0, 0, 0)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 2, 3, 4)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 21.95, 19.44, 17.06)
   g2ns <- c(232.87, 217.96, 200.42, 182.69)
   steps <- c(0, 0.01, 0.012, 0.0124)
@@ -358,7 +309,6 @@ test_that("eager classical momentum with constant step size should give same res
       )
     )
   )
-  opt$count_res_fg <- FALSE
   opt$eager_update <- TRUE
 
   res <- opt_loop(
@@ -371,8 +321,8 @@ test_that("eager classical momentum with constant step size should give same res
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 0, 0, 0)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 2, 3, 4)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 21.95, 19.44, 17.06)
   g2ns <- c(232.87, 217.96, 200.42, 182.69)
   steps <- c(0, 0.01, 0.012, 0.0124)
@@ -404,7 +354,6 @@ test_that("classical momentum with bold driver", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -416,8 +365,8 @@ test_that("classical momentum with bold driver", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 4, 8, 10)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 5, 9, 11)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 6.32, 5.25, 4.62)
   g2ns <- c(232.87, 64.72, 47.19, 33.88)
   steps <- c(0, 0.25, 0.020, 0.0795)
@@ -450,7 +399,6 @@ test_that("eager classical momentum with bold driver same as 'lazy' result", {
   )
 
   opt$eager_update <- TRUE
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -462,8 +410,8 @@ test_that("eager classical momentum with bold driver same as 'lazy' result", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 4, 8, 10)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 5, 9, 11)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 6.32, 5.25, 4.62)
   g2ns <- c(232.87, 64.72, 47.19, 33.88)
   steps <- c(0, 0.25, 0.020, 0.0795)
@@ -494,7 +442,6 @@ test_that("linear weighted classical momentum with bold driver", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   opt <- append_stage(opt, momentum_correction_stage())
 
@@ -508,8 +455,8 @@ test_that("linear weighted classical momentum with bold driver", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 4, 10, 12)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 5, 11, 13)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 4.27, 5.04, 4.67)
   g2ns <- c(232.87, 17.16, 42.78, 33.27)
   steps <- c(0, 0.2, 0.027, 0.01)
@@ -522,7 +469,10 @@ test_that("linear weighted classical momentum with bold driver", {
   expect_equal(res$progress$g2n, g2ns, tolerance = 1e-3)
   expect_equal_abs(res$progress$step, steps, tolerance = 1e-3)
   expect_equal_abs(res$progress$mu, mus, tolerance = 1e-3)
-  expect_equal(res$par, par, tolerance = 1e-3)
+  expect_equal(res$last_par, par, tolerance = 1e-3)
+  expect_equal(res$best_iter, 1)
+  expect_equal(res$f, min(res$progress$f))
+  expect_equal(rosenbrock_fg$fn(res$par), res$f)
 })
 
 test_that("linear weighted eager classical momentum with bold driver", {
@@ -543,7 +493,6 @@ test_that("linear weighted eager classical momentum with bold driver", {
 
   opt <- append_stage(opt, momentum_correction_stage())
 
-  opt$count_res_fg <- FALSE
   opt$eager_update <- TRUE
 
   res <- opt_loop(
@@ -556,8 +505,8 @@ test_that("linear weighted eager classical momentum with bold driver", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 4, 10, 12)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 5, 11, 13)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 4.27, 5.04, 4.67)
   g2ns <- c(232.87, 17.16, 42.78, 33.27)
   steps <- c(0, 0.2, 0.027, 0.01)
@@ -570,7 +519,10 @@ test_that("linear weighted eager classical momentum with bold driver", {
   expect_equal(res$progress$g2n, g2ns, tolerance = 1e-3)
   expect_equal_abs(res$progress$step, steps, tolerance = 1e-3)
   expect_equal_abs(res$progress$mu, mus, tolerance = 1e-3)
-  expect_equal(res$par, par, tolerance = 1e-3)
+  expect_equal(res$last_par, par, tolerance = 1e-3)
+  expect_equal(res$best_iter, 1)
+  expect_equal(res$f, min(res$progress$f))
+  expect_equal(rosenbrock_fg$fn(res$par), res$f)
 })
 
 test_that("Bold Driver zero momentum steps remain safe with and without cache", {
@@ -586,10 +538,9 @@ test_that("Bold Driver zero momentum steps remain safe with and without cache", 
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   # The initial momentum direction is zero. Its next proposal must not be
-  # applied to the completed update or raised from zero by a minimum floor.
+  # applied to the completed update.
   first <- opt_loop(opt, rb0, rosenbrock_fg, 1, ret_opt = TRUE)
   expect_equal(first$opt$stages$momentum$result, c(0, 0))
   expect_equal(first$opt$last_step$mu, 0)
@@ -625,13 +576,14 @@ test_that("Bold Driver zero momentum steps remain safe with and without cache", 
   }
   cached <- results[[1L]]
   uncached <- results[[2L]]
-  columns <- setdiff(names(cached$progress), c("nf", "ls_nf"))
+  columns <- setdiff(names(cached$progress), c("nf", "ng", "ls_nf"))
   expect_identical(cached$progress[columns], uncached$progress[columns])
   expect_identical(cached$par, uncached$par)
-  expect_equal(uncached$progress$nf - cached$progress$nf, c(0, 0, 0, 1))
+  expect_equal(uncached$progress$nf - cached$progress$nf, c(0, 1, 2, 3))
+  expect_equal(uncached$progress$ng - cached$progress$ng, c(0, 1, 2, 3))
   expect_equal(
     tail(uncached$progress$ls_nf, 3) - tail(cached$progress$ls_nf, 3),
-    c(0, 0, 1)
+    c(1, 1, 1)
   )
 })
 
@@ -650,7 +602,6 @@ test_that("classical momentum with bold driver and fn adaptive restart, same res
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   opt <- adaptive_restart(opt, "fn")
 
@@ -664,11 +615,9 @@ test_that("classical momentum with bold driver and fn adaptive restart, same res
     grad_tol = 1e-5
   )
 
-  # Have to carry out one extra fn evaluation when doing the first validation
-  # After that, bold driver doesn't need to do a calculation for f0 on the
-  # subsequent step
-  nfs <- c(0, 5, 9, 11)
-  ngs <- c(0, 1, 2, 3)
+  # The restart check supplies the objective for the next search.
+  nfs <- c(1, 5, 9, 11)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 6.32, 5.25, 4.62)
   g2ns <- c(232.87, 64.72, 47.19, 33.88)
   steps <- c(0, 0.25, 0.020, 0.0795)
@@ -699,7 +648,6 @@ test_that("classical momentum with bold driver and gr adaptive restart, same res
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   opt <- adaptive_restart(opt, "gr")
 
@@ -713,9 +661,8 @@ test_that("classical momentum with bold driver and gr adaptive restart, same res
     grad_tol = 1e-5
   )
 
-  # Get adaptive update check for free if using gradient!
-  nfs <- c(0, 4, 8, 10)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 5, 9, 11)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 6.32, 5.25, 4.62)
   g2ns <- c(232.87, 64.72, 47.19, 33.88)
   steps <- c(0, 0.25, 0.020, 0.0795)
@@ -746,7 +693,6 @@ test_that("classical momentum with bold driver aggressive momentum can cause cos
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -758,8 +704,8 @@ test_that("classical momentum with bold driver aggressive momentum can cause cos
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 4, 8, 10)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 5, 9, 11)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 6.32, 8.71, 4.69)
   g2ns <- c(232.87, 64.72, 91.13, 34.39)
   steps <- c(0, 0.25, 0.033, 0.064)
@@ -790,7 +736,6 @@ test_that("classical momentum with bold driver adaptive gr momentum prevents cos
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   opt <- adaptive_restart(opt, "gr")
 
@@ -804,8 +749,8 @@ test_that("classical momentum with bold driver adaptive gr momentum prevents cos
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 4, 8, 10)
-  ngs <- c(0, 1, 2, 2) # no grad calc needed on repeated step
+  nfs <- c(1, 5, 8, 10)
+  ngs <- c(1, 2, 2, 3) # no grad calc needed on repeated step
   fs <- c(24.2, 6.32, 6.32, 4.12)
   g2ns <- c(232.87, 64.72, 64.72, 2.90)
   steps <- c(0, 0.25, 0, 0.069)
@@ -836,7 +781,6 @@ test_that("classical momentum with bold driver adaptive fn momentum prevents cos
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   opt <- adaptive_restart(opt, "fn")
 
@@ -850,8 +794,8 @@ test_that("classical momentum with bold driver adaptive fn momentum prevents cos
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 5, 9, 11)
-  ngs <- c(0, 1, 2, 2) # no grad calc needed on repeated step
+  nfs <- c(1, 5, 9, 11)
+  ngs <- c(1, 2, 2, 3) # no grad calc needed on repeated step
   fs <- c(24.2, 6.32, 6.32, 4.12)
   g2ns <- c(232.87, 64.72, 64.72, 2.90)
   steps <- c(0, 0.25, 0, 0.069)
@@ -889,7 +833,6 @@ test_that("classical momentum with constant function factory", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -901,8 +844,8 @@ test_that("classical momentum with constant function factory", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 0, 0, 0)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 2, 3, 4)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 21.95, 19.44, 17.06)
   g2ns <- c(232.87, 217.96, 200.42, 182.69)
   steps <- c(0, 0.01, 0.012, 0.0124)
@@ -940,7 +883,6 @@ test_that("classical momentum with ramp function", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -952,8 +894,8 @@ test_that("classical momentum with ramp function", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 0, 0, 0)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 2, 3, 4)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 21.95, 19.44, 16.84)
   g2ns <- c(232.87, 217.96, 200.42, 181.00)
   steps <- c(0, 0.01, 0.012, 0.0136)
@@ -991,7 +933,6 @@ test_that("classical momentum with switch function", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -1003,8 +944,8 @@ test_that("classical momentum with switch function", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 0, 0, 0)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 2, 3, 4)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 21.95, 18.26, 14.00)
   g2ns <- c(232.87, 217.96, 191.79, 157.67)
   steps <- c(0, 0.01, 0.018, 0.0244)
@@ -1035,7 +976,6 @@ test_that("sutskever nesterov momentum with bold driver", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   opt$eager_update <- TRUE
 
@@ -1049,8 +989,8 @@ test_that("sutskever nesterov momentum with bold driver", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 4, 7, 10)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 5, 8, 11)
+  ngs <- c(1, 3, 5, 7)
   fs <- c(24.2, 6.32, 4.33, 4.78)
   g2ns <- c(232.87, 64.72, 22.22, 36.89)
   steps <- c(0, 0.25, 0.088, 0.0584)
@@ -1083,7 +1023,6 @@ test_that("nesterov momentum with bold driver and adaptive fn", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
   opt$eager_update <- TRUE
 
   opt <- adaptive_restart(opt, "fn")
@@ -1098,8 +1037,8 @@ test_that("nesterov momentum with bold driver and adaptive fn", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 5, 8, 11)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 5, 8, 12)
+  ngs <- c(1, 3, 5, 7)
   fs <- c(24.2, 6.32, 4.33, 4.33)
   g2ns <- c(232.87, 64.72, 22.22, 22.22)
   steps <- c(0, 0.25, 0.088, 0)
@@ -1147,7 +1086,6 @@ test_that("nesterov accelerated gradient with wolfe line search", {
     )
   )
 
-  opt$count_res_fg <- FALSE
   opt$eager_update <- TRUE
   record_stage_values()
 
@@ -1162,8 +1100,8 @@ test_that("nesterov accelerated gradient with wolfe line search", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 11, 21, 28)
-  ngs <- c(0, 9, 17, 22)
+  nfs <- c(1, 12, 22, 29)
+  ngs <- c(1, 10, 18, 23)
   fs <- c(24.2, 4.128, 3.913, 3.558)
   g2ns <- c(232.87, 1.777, 23.908, 7.200)
   steps <- c(0, 0.184, 0.301, 0.048)
@@ -1200,7 +1138,6 @@ test_that("nesterov momentum with wolfe line search is like NAG", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   opt$eager_update <- TRUE
   record_stage_values()
@@ -1216,8 +1153,8 @@ test_that("nesterov momentum with wolfe line search is like NAG", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 11, 21, 28)
-  ngs <- c(0, 9, 17, 22)
+  nfs <- c(1, 12, 22, 29)
+  ngs <- c(1, 11, 20, 26)
   fs <- c(24.2, 4.128, 3.886, 3.582)
   g2ns <- c(232.87, 1.777, 18.114, 1.858)
   steps <- c(0, 0.184, 0.235, 0.0709)
@@ -1250,7 +1187,6 @@ test_that("NAG with q = 1 is steepest descent", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -1262,8 +1198,8 @@ test_that("NAG with q = 1 is steepest descent", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 9, 17, 22)
-  ngs <- c(0, 9, 17, 22)
+  nfs <- c(1, 10, 18, 23)
+  ngs <- c(1, 10, 18, 23)
   fs <- c(24.2, 4.128, 3.886, 3.704)
   g2ns <- c(232.87, 1.777, 18.114, 1.843)
   steps <- c(0, 0.184, 0.235, 0.020)
@@ -1297,7 +1233,6 @@ test_that("NAG with q close to 0 is the same as == 0", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -1309,8 +1244,8 @@ test_that("NAG with q close to 0 is the same as == 0", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 9, 17, 22)
-  ngs <- c(0, 9, 17, 22)
+  nfs <- c(1, 10, 18, 23)
+  ngs <- c(1, 10, 18, 23)
   fs <- c(24.2, 4.128, 3.913, 3.558)
   g2ns <- c(232.87, 1.777, 23.908, 7.200)
   steps <- c(0, 0.184, 0.301, 0.048)
@@ -1339,7 +1274,6 @@ test_that("NAG with q = 0.5 between full NAG and SD", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -1351,8 +1285,8 @@ test_that("NAG with q = 0.5 between full NAG and SD", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 9, 17, 21)
-  ngs <- c(0, 9, 17, 21)
+  nfs <- c(1, 10, 18, 22)
+  ngs <- c(1, 10, 18, 22)
   fs <- c(24.2, 4.128, 3.891, 3.664)
   g2ns <- c(232.87, 1.777, 20.711, 3.442)
   steps <- c(0, 0.184, 0.265, 0.028)
@@ -1381,7 +1315,6 @@ test_that("NAG with approximate convex momentum", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -1393,8 +1326,8 @@ test_that("NAG with approximate convex momentum", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 9, 17, 22)
-  ngs <- c(0, 9, 17, 22)
+  nfs <- c(1, 10, 18, 23)
+  ngs <- c(1, 10, 18, 23)
   fs <- c(24.2, 4.128, 4.004, 3.337)
   g2ns <- c(232.87, 1.777, 30.137, 7.777)
   steps <- c(0, 0.184, 0.369, 0.0999)
@@ -1425,7 +1358,6 @@ test_that("NAG with approximate convex momentum and mu = 0.5 at t = 1", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -1437,8 +1369,8 @@ test_that("NAG with approximate convex momentum and mu = 0.5 at t = 1", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 9, 15, 26)
-  ngs <- c(0, 9, 15, 26)
+  nfs <- c(1, 10, 16, 27)
+  ngs <- c(1, 10, 16, 27)
   fs <- c(24.2, 8.223, 4.097, 15.55)
   g2ns <- c(232.87, 86.69, 1.791, 77.44)
   steps <- c(0, 0.275, 0.0926, 1.703)
@@ -1454,7 +1386,10 @@ test_that("NAG with approximate convex momentum and mu = 0.5 at t = 1", {
   expect_equal(res$progress$g2n, g2ns, tolerance = 1e-3)
   expect_equal_abs(res$progress$step, steps, tolerance = 1e-3)
   expect_equal_abs(res$progress$mu, mus, tolerance = 1e-3)
-  expect_equal(res$par, par, tolerance = 1e-3)
+  expect_equal(res$last_par, par, tolerance = 1e-3)
+  expect_equal(res$best_iter, 2)
+  expect_equal(res$f, min(res$progress$f))
+  expect_equal(rosenbrock_fg$fn(res$par), res$f)
 })
 
 
@@ -1471,7 +1406,6 @@ test_that("Polak Ribiere CG with Rasmussen LS", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -1483,8 +1417,8 @@ test_that("Polak Ribiere CG with Rasmussen LS", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 6, 10, 12)
-  ngs <- c(0, 6, 10, 12)
+  nfs <- c(1, 6, 10, 12)
+  ngs <- c(1, 6, 10, 12)
   fs <- c(24.2, 4.13, 3.84, 3.52)
   g2ns <- c(232.87, 1.87, 19.06, 25.24)
   steps <- c(0, 0.184, 0.273, 0.311)
@@ -1512,7 +1446,6 @@ test_that("BFGS with More-Thuente LS", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -1524,8 +1457,8 @@ test_that("BFGS with More-Thuente LS", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 6, 11, 17)
-  ngs <- c(0, 6, 11, 17)
+  nfs <- c(1, 6, 11, 17)
+  ngs <- c(1, 6, 11, 17)
   fs <- c(24.2, 4.13, 3.85, 3.53)
   g2ns <- c(232.87, 1.78, 18.62, 24.98)
   steps <- c(0, 0.184, 0.261, 0.307)
@@ -1554,7 +1487,6 @@ test_that("L-BFGS with More-Thuente LS gives same results as BFGS with sufficien
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -1566,8 +1498,8 @@ test_that("L-BFGS with More-Thuente LS gives same results as BFGS with sufficien
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 6, 11, 17)
-  ngs <- c(0, 6, 11, 17)
+  nfs <- c(1, 6, 11, 17)
+  ngs <- c(1, 6, 11, 17)
   fs <- c(24.2, 4.13, 3.85, 3.53)
   g2ns <- c(232.87, 1.78, 18.62, 24.98)
   steps <- c(0, 0.184, 0.261, 0.307)
@@ -1596,7 +1528,6 @@ test_that("delta bar delta adaptive learning rate", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -1608,8 +1539,8 @@ test_that("delta bar delta adaptive learning rate", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 0, 0, 0)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 2, 3, 4)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 7.10, 5.28, 4.21)
   g2ns <- c(232.87, 83.18, 47.48, 13.66)
   steps <- c(0, 0.11, 0.121, 0.0605)
@@ -1645,7 +1576,6 @@ test_that("delta bar delta adaptive learning rate using momentum", {
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -1657,8 +1587,8 @@ test_that("delta bar delta adaptive learning rate using momentum", {
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 0, 0, 0)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 2, 3, 4)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 7.10, 6.53, 4.84)
   g2ns <- c(232.87, 83.18, 67.62, 37.87)
   steps <- c(0, 0.11, 0.143, 0.032)
@@ -1698,7 +1628,6 @@ test_that("delta bar delta adaptive learning rate using momentum and additive in
       )
     )
   )
-  opt$count_res_fg <- FALSE
 
   res <- opt_loop(
     opt,
@@ -1710,8 +1639,8 @@ test_that("delta bar delta adaptive learning rate using momentum and additive in
     grad_tol = 1e-5
   )
 
-  nfs <- c(0, 0, 0, 0)
-  ngs <- c(0, 1, 2, 3)
+  nfs <- c(1, 2, 3, 4)
+  ngs <- c(1, 2, 3, 4)
   fs <- c(24.2, 5.59, 9.45, 6.01)
   g2ns <- c(232.87, 53.36, 97.69, 60.21)
   steps <- c(0, 0.238, 0.052, 0.044)
@@ -1724,5 +1653,8 @@ test_that("delta bar delta adaptive learning rate using momentum and additive in
   expect_equal(res$progress$g2n, g2ns, tolerance = 1e-3)
   expect_equal_abs(res$progress$step, steps, tolerance = 1e-3)
   expect_equal_abs(res$progress$mu, mus, tolerance = 1e-3)
-  expect_equal(res$par, par, tolerance = 1e-3)
+  expect_equal(res$last_par, par, tolerance = 1e-3)
+  expect_equal(res$best_iter, 1)
+  expect_equal(res$f, min(res$progress$f))
+  expect_equal(rosenbrock_fg$fn(res$par), res$f)
 })

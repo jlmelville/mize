@@ -215,13 +215,9 @@ test_that("Bold Driver preserves a rejected proposal without applying or growing
   expect_equal(summary$ls_nf, 2)
 })
 
-test_that("Bold Driver retains explicit floors and representational termination", {
+test_that("Bold Driver stops when the step or trial point cannot change", {
   fg <- list(fn = function(x) 2^30 * x^2 / 2, gr = function(x) 2^30 * x)
-  opt <- make_mize(method = "SD", line_search = "bold")
-  # The floor remains an internal control for custom optimizer stages.
-  opt$stages$gradient_descent$step_size <- bold_driver(
-    min_step_size = sqrt(.Machine$double.eps)
-  )
+  opt <- make_mize(method = "SD", line_search = "bold", step_down = 1)
   opt <- mize_init(opt, 1, fg)
   step <- mize_step(opt, 1, fg)
   summary <- mize_step_summary(step$opt, step$par, fg, par_old = 1)

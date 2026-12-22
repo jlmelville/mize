@@ -1,7 +1,7 @@
 # Newton Method -----------------------------------------------------------
 
 # Newton method. Requires the Hessian to be calculated, via a function hs in fg.
-newton_direction <- function(try_safe_chol = FALSE) {
+newton_direction <- function() {
   make_direction(list(
     init = function(opt, stage, sub_stage, par, fg, iter) {
       sub_stage$direction_reason <- NULL
@@ -18,23 +18,8 @@ newton_direction <- function(try_safe_chol = FALSE) {
         bm <- curvature$value
 
         if (methods::is(bm, "matrix")) {
-          if (try_safe_chol) {
-            rm <- safe_chol(bm)
-          } else {
-            chol_result <- try(
-              {
-                # O(N^3)
-                rm <- chol(bm)
-              },
-              silent = TRUE
-            )
-            if (methods::is(chol_result, "try-error")) {
-              rm <- NULL
-            }
-          }
-
+          rm <- tryCatch(chol(bm), error = function(e) NULL)
           if (is.null(rm)) {
-            # message("Hessian is not positive-definite, resetting to SD")
             pm <- -gm
             direction_reason <- "cholesky_fallback"
           } else {
@@ -133,48 +118,6 @@ hessian_solve <- function(um, gm) {
   pm <- upper_solve(um, -gm)
   dim(pm) <- NULL
   pm
-}
-
-
-# Attempts to ensure a safe Cholesky decomposition of a Hessian by detecting
-# a failure, rebuilding the Hessian by flooring eigenvalues below eps, and then
-# trying again. Not a fast procedure!
-#
-# Suggested by
-# https://www.r-bloggers.com/fixing-non-positive-definite-correlation-matrices-using-r-2/
-# Refs:
-# Brissette, F. P., Khalili, M., & Leconte, R. (2007).
-# Efficient stochastic generation of multi-site synthetic precipitation data.
-# Journal of Hydrology, 345(3), 121-133.
-# https://www.etsmtl.ca/getattachment/Unites-de-recherche/Drame/Publications/Brissette_al07---JH.pdf
-#
-# Rebonato, R., & Jaeckel, P. (2011).
-# The most general methodology to create a valid correlation matrix for risk
-# management and option pricing purposes.
-# doi 10.21314/JOR.2000.023
-safe_chol <- function(hm, eps = 1e-10) {
-  rm <- NULL
-  chol_result <- try(
-    {
-      # O(N^3)
-      rm <- chol(hm)
-    },
-    silent = TRUE
-  )
-  if (methods::is(chol_result, "try-error")) {
-    # Also O(N^3)
-    eig <- eigen(hm, symmetric = TRUE)
-    eig$values[eig$values < eps] <- eps
-    hm <- eig$vectors %*% (eig$values * t(eig$vectors))
-    hm <- (hm + t(hm)) / 2
-    chol_result <- try(
-      {
-        rm <- chol(hm)
-      },
-      silent = TRUE
-    )
-  }
-  rm
 }
 
 

@@ -591,7 +591,7 @@ test_that("line-search backends share one explicit callable protocol", {
   )
   searches <- list(
     more_thuente = make_wolfe_line_search(
-      core = more_thuente_core,
+      core = run_more_thuente_search,
       armijo_constant = 0.05,
       curvature_constant = 0.1,
       method_policy = make_more_thuente_policy()
@@ -612,10 +612,10 @@ test_that("line parameter projection uses exact numeric identity", {
   named <- c(first = 1, second = -0)
 
   expect_equal(project_line_parameters(c(1, 2), 0.5, c(-2, 4)), c(0, 4))
-  expect_true(line_parameters_are_identical(unnamed, named))
-  expect_true(line_parameters_are_identical(c(0, -0), c(-0, 0)))
-  expect_false(line_parameters_are_identical(c(1, 2), c(1, 2, 3)))
-  expect_false(line_parameters_are_identical(c(1, 2), c(1, Inf)))
+  expect_true(line_parameters_have_same_values(unnamed, named))
+  expect_true(line_parameters_have_same_values(c(0, -0), c(-0, 0)))
+  expect_false(line_parameters_have_same_values(c(1, 2), c(1, 2, 3)))
+  expect_false(line_parameters_have_same_values(c(1, 2), c(1, Inf)))
 })
 
 test_that("bracket admission reconstructs a truthful colliding point", {
@@ -702,11 +702,11 @@ test_that("bracket admission finds a third realized parameter vector", {
 
   expect_identical(admission$status, "collision")
   expect_equal(replacement$alpha, 1)
-  expect_false(line_parameters_are_identical(
+  expect_false(line_parameters_have_same_values(
     replacement$parameters,
     lower_point$parameters
   ))
-  expect_false(line_parameters_are_identical(
+  expect_false(line_parameters_have_same_values(
     replacement$parameters,
     upper_point$parameters
   ))

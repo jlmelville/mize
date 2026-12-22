@@ -240,12 +240,7 @@ bfgs_pair <- function(sm, ym, eps_curv = 1e-8) {
 #  Nocedal & Wright suggest using it with a trust-region approach rather than
 #  line search. Here we simply replace the SR1 update with the BFGS version to
 #  ensure a descent direction.
-sr1_direction <- function(
-  scale_inverse = FALSE,
-  skip_bad_update = TRUE,
-  tol = 1e-8,
-  try_bfgs = TRUE
-) {
+sr1_direction <- function(scale_inverse = FALSE) {
   force(scale_inverse)
   make_direction(list(
     init = function(opt, stage, sub_stage, par, fg, iter) {
@@ -290,8 +285,7 @@ sr1_direction <- function(
         # Skip rule based on 6.26 in Nocedal & Wright
         # Their version uses strict < rather than <=, but we want to catch
         # the case where one of shy or ym is exactly zero
-        if (skip_bad_update && abs(up_den) <= tol * norm2(shy) * norm2(ym)) {
-          # message("SR1: skipping bad update")
+        if (abs(up_den) <= 1e-8 * norm2(shy) * norm2(ym)) {
           sub_stage$hm <- hm
         } else {
           sub_stage$hm <- hm + outer(shy, shy) / up_den
@@ -301,8 +295,7 @@ sr1_direction <- function(
 
       descent <- dot(gm, pm)
       if (!is.finite(descent) || descent >= 0) {
-        if (try_bfgs && has_secant_pair) {
-          # message("SR1 iter ", iter, " not a descent direction, trying BFGS")
+        if (has_secant_pair) {
           hm_bfgs <- bfgs_update(hm, sm, ym)
           pm <- as.vector(-(hm_bfgs %*% gm))
           descent <- dot(gm, pm)
@@ -495,7 +488,6 @@ lbfgs_direction <- function(
   }
   make_direction(list(
     memory = memory,
-    k = 0,
     init = lbfgs_init,
     calculate = function(opt, stage, sub_stage, par, fg, iter) {
       gm <- get_gr_curr(opt, iter)

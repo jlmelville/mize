@@ -50,12 +50,6 @@ project_line_parameters <- function(parameters, alpha, search_direction) {
   parameters + (alpha * search_direction)
 }
 
-line_parameters_are_identical <- function(first, second) {
-  line_numeric_vector_is_finite(first) &&
-    line_numeric_vector_is_finite(second) &&
-    line_parameters_have_same_values(first, second)
-}
-
 line_numeric_vector_is_finite <- function(parameters) {
   is.numeric(parameters) &&
     is.null(dim(parameters)) &&

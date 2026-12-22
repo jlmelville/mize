@@ -24,7 +24,7 @@ more_thuente_ls <- function(
 ) {
   line_search(
     make_wolfe_line_search(
-      core = more_thuente_core,
+      core = run_more_thuente_search,
       armijo_constant = c1,
       curvature_constant = c2,
       strong_curvature = strong_curvature,
@@ -784,38 +784,6 @@ armijo_condition_is_met <- function(
 ) {
   trial_value <= initial_value + c1 * alpha * initial_slope
 }
-
-# Armijo Rule (or Sufficient Decrease Condition)
-#
-# Line search test.
-#
-# The sufficient decrease condition is met if the line search step length yields
-# a decrease in the function value that is sufficiently large (relative to the
-# size of the step).
-#
-# This test prevents large step sizes that, while representing a function value
-# decrease, don't reduce it by very much, which could indicate that the
-# function minimum has been stepped over and you're now going back up the slope.
-# Also, this condition can always be met by taking a sufficiently small step,
-# so line searches involving this condition can always terminate. The downside
-# is that you can end up taking very small steps, so it's usual to combine this
-# condition with one that encourages larger step sizes.
-#
-# @param initial_point Line search values at starting point.
-# @param trial_point Line search values at a trial point.
-# @param c1 the sufficient decrease constant. Should take a value between 0 and
-#   1.
-# @return `TRUE` if the step represents a sufficient decrease.
-line_point_satisfies_armijo <- function(initial_point, trial_point, c1) {
-  armijo_condition_is_met(
-    initial_point$value,
-    initial_point$slope,
-    trial_point$alpha,
-    trial_point$value,
-    c1
-  )
-}
-
 
 # Curvature Condition
 #

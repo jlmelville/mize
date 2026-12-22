@@ -1,6 +1,5 @@
 # More'-Thuente Line Search
 #
-# Adapter from the shared Wolfe helpers to the More-Thuente transition.
 # @references
 # More, J. J., & Thuente, D. J. (1994).
 # Line search algorithms with guaranteed sufficient decrease.
@@ -9,23 +8,6 @@
 # @seealso This implementation was informed by
 #  [Dianne O'Leary's Matlab implementation](https://www.cs.umd.edu/users/oleary/software/)
 #  of the More-Thuente method.
-more_thuente_core <- function(
-  evaluator,
-  initial_point,
-  initial_alpha,
-  condition_policy,
-  search_direction,
-  method_policy
-) {
-  run_more_thuente_search(
-    evaluator = evaluator,
-    initial_point = initial_point,
-    initial_alpha = initial_alpha,
-    condition_policy = condition_policy,
-    policy = method_policy,
-    search_direction = search_direction
-  )
-}
 
 make_more_thuente_policy <- function(
   relative_interval_tolerance = .Machine$double.eps,
@@ -91,8 +73,10 @@ run_more_thuente_search <- function(
   initial_point,
   initial_alpha,
   condition_policy,
-  policy,
-  search_direction = NULL
+  method_policy,
+  search_direction = NULL,
+  # The adapter stored in older checkpoints calls this function with policy.
+  policy = method_policy
 ) {
   state <- initialize_more_thuente_search_state(
     initial_point = initial_point,

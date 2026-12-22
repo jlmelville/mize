@@ -20,8 +20,9 @@ rasmussen_cg_oracle <- list(
     0.00000000000000,
     0
   ),
+  # The initial summary counts the first evaluation, reused by the search.
   cumulative_evaluations = c(
-    0,
+    1,
     6,
     8,
     9,
@@ -89,7 +90,6 @@ run_rasmussen_cg_oracle <- function(objective) {
       )
     )
   )
-  optimizer$count_res_fg <- FALSE
 
   opt_loop(
     optimizer,

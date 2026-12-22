@@ -122,14 +122,6 @@ mize_step_summary <- function(
   }
 
   iter <- opt$iter
-  # An internal flag useful for unit tests: if FALSE, doesn't count any
-  # fn/gr calculations towards their counts. Can still get back fn/gr values
-  # without confusing the issue of the expected number of fn/gr evaluations
-  if (!is.null(opt$count_res_fg)) {
-    count_fg <- opt$count_res_fg
-  } else {
-    count_fg <- TRUE
-  }
 
   # Whether and what convergence info to calculate if fn/gr calculation not
   # explicitly asked for
@@ -157,12 +149,12 @@ mize_step_summary <- function(
   g <- if (has_gr_curr(opt, iter + 1)) opt$cache$gr_curr
   need_fn <- calc_fn && is.null(f)
   need_gr <- calc_gr && is.null(g)
-  joint <- if (count_fg && need_fn && need_gr) observe_joint(opt, par, fg)
+  joint <- if (need_fn && need_gr) observe_joint(opt, par, fg)
   if (!is.null(joint)) {
     opt <- joint$opt
     f <- joint$value[["fn"]]
     g <- joint$value[["gr"]]
-  } else if (count_fg) {
+  } else {
     if (need_fn) {
       obs <- observe_point(opt, par, fg, "fn")
       opt <- obs$opt
@@ -173,17 +165,12 @@ mize_step_summary <- function(
       opt <- obs$opt
       g <- obs$value
     }
-  } else {
-    if (need_fn) {
-      f <- evaluate_fn(fg, par)
-    }
-    if (need_gr) g <- evaluate_gr(fg, par)
   }
 
-  if (count_fg && need_fn && !is.null(f)) {
+  if (need_fn && !is.null(f)) {
     opt <- set_fn_curr(opt, f, iter + 1)
   }
-  if (count_fg && need_gr && !is.null(g) && grad_is_first_stage(opt)) {
+  if (need_gr && !is.null(g) && grad_is_first_stage(opt)) {
     opt <- set_gr_curr(opt, g, iter + 1)
   }
   g2n <- if (!is.null(g) && 2 %in% gr_norms) norm2(g)

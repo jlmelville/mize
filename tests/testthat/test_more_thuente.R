@@ -16,7 +16,7 @@ mtls <- function(
   safeguard_cubic = FALSE
 ) {
   search <- make_wolfe_line_search(
-    more_thuente_core,
+    run_more_thuente_search,
     armijo_constant = c1,
     curvature_constant = c2,
     approximation_tolerance = eps,
@@ -476,7 +476,7 @@ test_that("More-Thuente bisects after insufficient two-trial contraction", {
     evaluate_line(alpha, calc_gradient)
   }
   search <- make_wolfe_line_search(
-    more_thuente_core,
+    run_more_thuente_search,
     armijo_constant = 0.1,
     curvature_constant = 0.1,
     method_policy = make_more_thuente_policy()
@@ -839,7 +839,7 @@ test_that("More-Thuente accepts a colliding alpha from endpoint data", {
     )
   }
   search <- make_wolfe_line_search(
-    more_thuente_core,
+    run_more_thuente_search,
     armijo_constant = 0.1,
     curvature_constant = 0.5,
     max_evaluations = 10,

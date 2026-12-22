@@ -31,8 +31,7 @@ make_momentum_step <- function(
   mu_fn,
   min_momentum = 0,
   max_momentum = 1,
-  use_init_mom = FALSE,
-  verbose = FALSE
+  use_init_mom = FALSE
 ) {
   force(use_init_mom)
   make_step_size(list(

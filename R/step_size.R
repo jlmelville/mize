@@ -29,17 +29,13 @@ constant_step_size <- function(value = 1) {
 #   by this amount to generate the first candidate step size at the next
 #   time step.
 # dec_mult - the candidate step sizes will be multiplied by this value (and
-#   hence should be a value between 0 and 1 exclusive) while looking for an
-#   an acceptable step size.
+#   hence should be a value between 0 and 1 inclusive) while looking for an
+#   acceptable step size.
 # init_step_size - the initial candidate step size for the first line search.
 bold_driver <- function(
   inc_mult = 1.1,
   dec_mult = 0.5,
-  inc_fn = partial(`*`, inc_mult),
-  dec_fn = partial(`*`, dec_mult),
   init_step_size = 1,
-  min_step_size = 0,
-  max_step_size = NULL,
   max_fn = Inf
 ) {
   force(max_fn)
@@ -109,7 +105,6 @@ bold_driver <- function(
 
       alpha <- sub_stage$value
       accepted <- FALSE
-      last_fn <- NULL
       previous_parameters <- NULL
       termination_reason <- "budget_exhausted"
       while (remaining_fn > 0) {
@@ -119,7 +114,7 @@ bold_driver <- function(
           break
         }
         if (any(!is.finite(para))) {
-          alpha_new <- max(alpha / 2, sub_stage$min_value)
+          alpha_new <- max(0, alpha / 2)
           if (!isTRUE(alpha_new < alpha)) {
             termination_reason <- "nonfinite_trial"
             break
@@ -128,54 +123,31 @@ bold_driver <- function(
           next
         }
         if (
-          !is.null(previous_parameters) &&
-            line_parameters_have_same_values(para, previous_parameters)
+          is.null(previous_parameters) ||
+            !line_parameters_have_same_values(para, previous_parameters)
         ) {
-          alpha_new <- sclamp(
-            sub_stage$dec_fn(alpha),
-            min = sub_stage$min_value,
-            max = sub_stage$max_value
-          )
-          if (identical(alpha_new, alpha)) {
-            termination_reason <- "step_size_floor"
+          obs <- observe_point(opt, para, fg, "fn")
+          opt <- obs$opt
+          if (!is.null(opt$terminate)) {
+            sub_stage$value <- 0
+            return(list(opt = opt, sub_stage = sub_stage))
+          }
+          sub_stage$ls_nf <- sub_stage$ls_nf + 1L
+          remaining_fn <- remaining_fn - 1
+          last_fn <- obs$value
+          previous_parameters <- para
+
+          if (is.finite(last_fn) && isTRUE(last_fn < f0)) {
+            accepted <- TRUE
+            termination_reason <- "objective_decrease"
             break
           }
-          alpha <- alpha_new
-          next
-        }
-        obs <- observe_point(opt, para, fg, "fn")
-        opt <- obs$opt
-        if (!is.null(opt$terminate)) {
-          sub_stage$value <- 0
-          return(list(opt = opt, sub_stage = sub_stage))
-        }
-        sub_stage$ls_nf <- sub_stage$ls_nf + 1L
-        remaining_fn <- remaining_fn - 1
-        last_fn <- obs$value
-        previous_parameters <- para
-
-        if (is.finite(last_fn) && isTRUE(last_fn < f0)) {
-          accepted <- TRUE
-          termination_reason <- "objective_decrease"
-          break
-        }
-        if (remaining_fn <= 0) {
-          termination_reason <- "budget_exhausted"
-          break
-        }
-        if (alpha <= sub_stage$min_value) {
-          termination_reason <- if (is.finite(last_fn)) {
-            "step_size_floor"
-          } else {
-            "nonfinite_trial"
+          if (remaining_fn <= 0) {
+            termination_reason <- "budget_exhausted"
+            break
           }
-          break
         }
-        alpha_new <- sclamp(
-          sub_stage$dec_fn(alpha),
-          min = sub_stage$min_value,
-          max = sub_stage$max_value
-        )
+        alpha_new <- max(0, sub_stage$dec_mult * alpha)
         if (identical(alpha_new, alpha)) {
           termination_reason <- "step_size_floor"
           break
@@ -206,24 +178,17 @@ bold_driver <- function(
       if (alpha_old == 0) {
         alpha_new <- sub_stage$alpha_init
       } else if (step$state == "accepted") {
-        alpha_new <- sub_stage$inc_fn(alpha_old)
+        alpha_new <- sub_stage$inc_mult * alpha_old
       } else {
         alpha_new <- alpha_old
       }
 
-      sub_stage$value <- sclamp(
-        alpha_new,
-        min = sub_stage$min_value,
-        max = sub_stage$max_value
-      )
-
+      sub_stage$value <- max(0, alpha_new)
       sub_stage
     },
-    inc_fn = inc_fn,
-    dec_fn = dec_fn,
-    init_value = init_step_size,
-    min_value = min_step_size,
-    max_value = max_step_size
+    inc_mult = inc_mult,
+    dec_mult = dec_mult,
+    init_value = init_step_size
   ))
 }
 

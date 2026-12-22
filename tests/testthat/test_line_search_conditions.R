@@ -51,7 +51,9 @@ test_that("Armijo backtracking accepts steps with sufficient decrease", {
 
     expect_true(res$line_point$alpha > 0, info = case$name)
     expect_true(
-      line_point_satisfies_armijo(setup$initial_point, res$line_point, case$c1),
+      res$line_point$value <=
+        setup$initial_point$value +
+          case$c1 * res$line_point$alpha * setup$initial_point$slope,
       info = case$name
     )
   }
@@ -359,11 +361,6 @@ test_that("Hager-Zhang initial exhaustion distinguishes acceptance from fallback
     quartic_trial,
     c2 = 0.5
   ))
-  expect_false(line_point_satisfies_armijo(
-    quartic_start,
-    quartic_trial,
-    c1 = 0.1
-  ))
   weak_conditions <- make_line_condition_policy(
     armijo_constant = 0.1,
     curvature_constant = 0.5,
@@ -377,6 +374,7 @@ test_that("Hager-Zhang initial exhaustion distinguishes acceptance from fallback
     approximate_armijo = TRUE,
     strong_curvature = TRUE
   )
+  expect_false(weak_conditions$exact_armijo(quartic_start, quartic_trial))
   expect_false(strong_conditions$curvature(quartic_start, quartic_trial))
   expect_false(
     weak_conditions$wolfe(quartic_start, quartic_trial)
@@ -385,7 +383,7 @@ test_that("Hager-Zhang initial exhaustion distinguishes acceptance from fallback
   linear_start <- list(alpha = 0, value = 1, gradient = -1, slope = -1)
   linear_trial <- list(alpha = 1, value = 0, gradient = -1, slope = -1)
 
-  expect_true(line_point_satisfies_armijo(linear_start, linear_trial, c1 = 0.1))
+  expect_true(weak_conditions$exact_armijo(linear_start, linear_trial))
   expect_false(line_point_satisfies_weak_curvature(
     linear_start,
     linear_trial,
@@ -548,7 +546,7 @@ test_that("line searches return the initial step when evaluation budgets are exh
 
   wolfe_searches <- list(
     `more-thuente` = make_wolfe_line_search(
-      more_thuente_core,
+      run_more_thuente_search,
       armijo_constant = c1,
       curvature_constant = c2,
       max_evaluations = 0,

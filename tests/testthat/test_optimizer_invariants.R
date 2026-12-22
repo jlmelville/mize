@@ -79,7 +79,6 @@ exact_quadratic_cg_trace <- function(cg_update, par, fg) {
       )
     )
   )
-  opt$count_res_fg <- FALSE
   opt <- mize_init(
     opt,
     par,

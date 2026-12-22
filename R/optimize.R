@@ -315,8 +315,6 @@ opt_clear_cache <- function(opt) {
 opt_report <- function(
   step_info,
   print_time = FALSE,
-  print_par = FALSE,
-  par = NULL,
   reason = NULL
 ) {
   fmsg <- ""
@@ -348,10 +346,6 @@ opt_report <- function(
 
   if (print_time) {
     msg <- paste(format(Sys.time(), "%H:%M:%S"), msg, collapse = " ")
-  }
-
-  if (print_par) {
-    msg <- paste0(msg, " par = ", vec_formatC(par))
   }
 
   if (!is.null(reason)) {

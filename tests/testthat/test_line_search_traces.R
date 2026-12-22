@@ -41,7 +41,7 @@ test_that("default Wolfe search profiles retain their trial traces", {
     `more-thuente` = list(
       factory = function() {
         make_wolfe_line_search(
-          more_thuente_core,
+          run_more_thuente_search,
           armijo_constant = 1e-4,
           curvature_constant = 0.1,
           method_policy = make_more_thuente_policy(
