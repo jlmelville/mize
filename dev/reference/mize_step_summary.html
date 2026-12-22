@@ -149,9 +149,11 @@ it if an absolute or relative tolerance requires it. Gradient tolerances
 request the corresponding norms. Set <code>calc_gr = TRUE</code> to get the gradient
 vector and both norms, for example to record the gradient before the first
 call to <code><a href="mize_step.html">mize_step()</a></code>.</p>
-<p>The summary reuses observations cached at <code>par</code>. New evaluations count
-towards the optimizer's totals. Keep the returned <code>opt</code> so the next step
-can reuse the observations when applicable.</p>
+<p>The summary reuses observations cached at <code>par</code>. When both values are
+needed and both fit the budget, it calls <code>fg$fg</code> if supplied. This counts
+as one function and one gradient evaluation. With only one combined
+evaluation left, the function takes priority. Keep the returned <code>opt</code> so
+the next step can reuse the observations when applicable.</p>
 <p>Requested objective and gradient calculations honor the optimizer's hard
 callback budgets. If a request would exceed a budget, the corresponding
 field is omitted and the returned <code>opt</code> records the termination. Always

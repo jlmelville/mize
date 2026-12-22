@@ -652,7 +652,7 @@ plane get us?
 here <- visit(z, quad)
 c(in_plane = norm2(project(here$Q, here$g)), full = norm2(here$g))
 #>   in_plane       full 
-#> 1.2884e-14 8.9529e-01
+#> 1.8010e-14 8.9529e-01
 ```
 
 We’ve reduced the gradient in the plane to practically zero. Meanwhile

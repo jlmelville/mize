@@ -26,6 +26,13 @@
   gradient. If the only enabled tolerances are gradient tolerances and
   one is met, `par` is the point that met it.
 
+- [`mize_step_summary()`](https://jlmelville.github.io/mize/dev/reference/mize_step_summary.md)
+  and convergence checks in
+  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
+  use `fg$fg` when both the objective and gradient need evaluation and
+  the budget allows both. One call still counts as one function and one
+  gradient evaluation.
+
 - `mize_step_summary(..., calc_gr = TRUE)` now returns the gradient
   vector as `g` along with both norms. It reuses a cached gradient when
   available.
