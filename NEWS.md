@@ -1,4 +1,4 @@
-# mize (development version)
+# mize 0.3.0.9000
 
 * New package-level help, available through `help("mize-package")`, introduces
   the optimization interfaces and links to the main guides.
