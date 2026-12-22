@@ -12,6 +12,14 @@
   convergence when gradients were small, including after division by a
   large `fnscale`.
 
+- Truncated Newton keeps the last usable inner step if the next
+  direction or slope overflows. It falls back to steepest descent if the
+  first step is unusable.
+
+- Exact Nesterov momentum schedules now repeat `nest_burn_in` after a
+  restart. The default of zero and the approximate schedule are
+  unchanged.
+
 - [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
   uses the starting objective observed by a single-stage line search
   when comparing iterates, even if the initial check only requested a

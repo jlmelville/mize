@@ -221,9 +221,9 @@ schedule.</p></dd>
 
 
 <dt id="arg-nest-burn-in">nest_burn_in<a class="anchor" aria-label="anchor" href="#arg-nest-burn-in"></a></dt>
-<dd><p>Number of iterations to wait before using a non-zero
-momentum. Only applies using the NAG method or a momentum method with
-Nesterov momentum schedule.</p></dd>
+<dd><p>Number of iterations to wait before using non-zero
+momentum with the <code>"nsconvex"</code> schedule. The wait starts again after
+each momentum restart.</p></dd>
 
 
 <dt id="arg-step-up">step_up<a class="anchor" aria-label="anchor" href="#arg-step-up"></a></dt>
@@ -617,8 +617,8 @@ following parameters:</p><ul><li><p><code>nest_q</code>: NAG momentum parameter.
 if <code>nest_convex_approx</code> is <code>TRUE</code>.</p></li>
 <li><p><code>nest_convex_approx</code>: If <code>TRUE</code>, then use an approximation
 due to Sutskever for calculating the momentum parameter.</p></li>
-<li><p><code>nest_burn_in</code>: Number of iterations to wait before using a
-non-zero momentum.</p></li>
+<li><p><code>nest_burn_in</code>: Delay before using non-zero momentum at the start
+of the run and after each momentum restart.</p></li>
 </ul></li>
 <li><p><code>"DBD"</code> is the Delta-Bar-Delta method of Jacobs.</p></li>
 <li><p><code>"Momentum"</code> is steepest descent with momentum. See below for

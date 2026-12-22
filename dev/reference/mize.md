@@ -156,9 +156,9 @@ mize(
 
 - nest_burn_in:
 
-  Number of iterations to wait before using a non-zero momentum. Only
-  applies using the NAG method or a momentum method with Nesterov
-  momentum schedule.
+  Number of iterations to wait before using non-zero momentum with the
+  `"nsconvex"` schedule. The wait starts again after each momentum
+  restart.
 
 - step_up:
 
@@ -608,8 +608,8 @@ The `method` specifies the optimization method:
   - `nest_convex_approx`: If `TRUE`, then use an approximation due to
     Sutskever for calculating the momentum parameter.
 
-  - `nest_burn_in`: Number of iterations to wait before using a non-zero
-    momentum.
+  - `nest_burn_in`: Delay before using non-zero momentum at the start of
+    the run and after each momentum restart.
 
 - `"DBD"` is the Delta-Bar-Delta method of Jacobs.
 

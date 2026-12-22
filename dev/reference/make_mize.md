@@ -135,8 +135,9 @@ make_mize(
 
 - nest_burn_in:
 
-  Number of iterations to wait before using a non-zero momentum with the
-  `"nsconvex"` schedule.
+  Number of iterations to wait before using non-zero momentum with the
+  `"nsconvex"` schedule. The wait starts again after each momentum
+  restart.
 
 - step_up:
 
