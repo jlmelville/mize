@@ -1,6 +1,6 @@
 # Changelog
 
-## mize (development version)
+## mize 0.3.0.9000
 
 - New package-level help, available through
   [`help("mize-package")`](https://jlmelville.github.io/mize/dev/reference/mize-package.md),

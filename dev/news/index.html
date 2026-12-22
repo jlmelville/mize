@@ -61,7 +61,7 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="mize-development-version">mize (development version)<a class="anchor" aria-label="anchor" href="#mize-development-version"></a></h2>
+<h2 class="pkg-version" data-toc-text="0.3.0.9000" id="mize-0309000">mize 0.3.0.9000<a class="anchor" aria-label="anchor" href="#mize-0309000"></a></h2>
 <ul><li><p>New package-level help, available through <code><a href="../reference/mize-package.html">help("mize-package")</a></code>, introduces the optimization interfaces and links to the main guides.</p></li>
 <li><p>When a line search needs both a function value and a gradient but <code>max_fg</code> allows only one more evaluation, <code><a href="../reference/mize.html">mize()</a></code> reports an exhausted budget. A single-stage search can skip computing an unusable direction.</p></li>
 <li><p><code><a href="../reference/mize.html">mize()</a></code> accepts <code>parscale</code> and <code>fnscale</code> to change the units used by the optimizer and its stopping tests. Callbacks, returned parameters and reported objective values stay in the original units.</p></li>
