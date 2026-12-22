@@ -126,14 +126,9 @@ run_hager_zhang_search <- function(
       search_direction = search_direction,
       max_evaluations = Inf
     )
-    if (isTRUE(recovery$accepted)) {
-      return(make_line_search_core_result("wolfe", recovery$line_point))
-    }
-    if (!is.null(recovery$termination_reason)) {
-      return(make_line_search_core_result(recovery$termination_reason))
-    }
-    if (!isTRUE(recovery$succeeded)) {
-      return(make_line_search_core_result("nonfinite_recovery"))
+    result <- hager_zhang_recovery_result(recovery)
+    if (!is.null(result)) {
+      return(result)
     }
     trial_point <- recovery$line_point
 
@@ -202,14 +197,9 @@ run_hager_zhang_search <- function(
         search_direction = search_direction,
         max_evaluations = Inf
       )
-      if (isTRUE(recovery$accepted)) {
-        return(make_line_search_core_result("wolfe", recovery$line_point))
-      }
-      if (!is.null(recovery$termination_reason)) {
-        return(make_line_search_core_result(recovery$termination_reason))
-      }
-      if (!isTRUE(recovery$succeeded)) {
-        return(make_line_search_core_result("nonfinite_recovery"))
+      result <- hager_zhang_recovery_result(recovery)
+      if (!is.null(result)) {
+        return(result)
       }
       midpoint_point <- recovery$line_point
 
@@ -471,26 +461,9 @@ bisect_hager_zhang_bracket <- function(
       search_direction = search_direction,
       max_evaluations = Inf
     )
-    if (isTRUE(recovery$accepted)) {
-      return(make_hager_zhang_bracket_result(
-        current_bracket,
-        TRUE,
-        accepted_point = recovery$line_point
-      ))
-    }
-    if (!is.null(recovery$termination_reason)) {
-      return(make_hager_zhang_bracket_result(
-        current_bracket,
-        FALSE,
-        recovery$termination_reason
-      ))
-    }
-    if (!isTRUE(recovery$succeeded)) {
-      return(make_hager_zhang_bracket_result(
-        current_bracket,
-        FALSE,
-        "nonfinite_recovery"
-      ))
+    result <- hager_zhang_recovery_result(recovery, current_bracket)
+    if (!is.null(result)) {
+      return(result)
     }
     trial_point <- recovery$line_point
 
@@ -582,26 +555,9 @@ refine_hager_zhang_bracket_with_secants <- function(
     search_direction = search_direction,
     max_evaluations = Inf
   )
-  if (isTRUE(recovery$accepted)) {
-    return(make_hager_zhang_bracket_result(
-      updated_bracket,
-      TRUE,
-      accepted_point = recovery$line_point
-    ))
-  }
-  if (!is.null(recovery$termination_reason)) {
-    return(make_hager_zhang_bracket_result(
-      updated_bracket,
-      FALSE,
-      recovery$termination_reason
-    ))
-  }
-  if (!isTRUE(recovery$succeeded)) {
-    return(make_hager_zhang_bracket_result(
-      updated_bracket,
-      FALSE,
-      "nonfinite_recovery"
-    ))
+  result <- hager_zhang_recovery_result(recovery, updated_bracket)
+  if (!is.null(result)) {
+    return(result)
   }
 
   second_update <- update_hager_zhang_bracket(
@@ -638,6 +594,33 @@ recover_hager_zhang_bracketed_point <- function(
     search_direction = search_direction,
     max_evaluations = max_evaluations
   )
+}
+
+# Recovery can accept a rounded trial using endpoint data. Return NULL when
+# the caller still needs to process the trial. Bracket updates keep their bounds.
+hager_zhang_recovery_result <- function(recovery, bracket = NULL) {
+  if (isTRUE(recovery$accepted)) {
+    if (is.null(bracket)) {
+      return(make_line_search_core_result("wolfe", recovery$line_point))
+    }
+    return(make_hager_zhang_bracket_result(
+      bracket,
+      TRUE,
+      accepted_point = recovery$line_point
+    ))
+  }
+
+  reason <- recovery$termination_reason
+  if (is.null(reason)) {
+    if (isTRUE(recovery$succeeded)) {
+      return(NULL)
+    }
+    reason <- "nonfinite_recovery"
+  }
+  if (is.null(bracket)) {
+    return(make_line_search_core_result(reason))
+  }
+  make_hager_zhang_bracket_result(bracket, FALSE, reason)
 }
 
 propose_hager_zhang_secant_alpha <- function(first_point, second_point) {

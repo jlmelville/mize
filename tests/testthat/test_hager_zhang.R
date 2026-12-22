@@ -432,6 +432,44 @@ test_that("Hager-Zhang accepts a colliding secant alpha from endpoint data", {
   )
 })
 
+test_that("Hager-Zhang bisection keeps the bracket at a rounded midpoint", {
+  # The midpoint rounds to the upper endpoint. Only the internal result
+  # exposes the bracket that must survive either decision.
+  fixture <- make_hager_zhang_projection_fixture(-2^-53)
+  origin <- fixture$point(0, 1, -0.5)
+  bracket <- make_hager_zhang_bracket(
+    fixture$point(1, 0.85, -0.4),
+    fixture$point(2, 0.8, 0)
+  )
+  evaluator <- make_line_evaluator(
+    function(...) stop("a rounded midpoint must reuse endpoint data"),
+    origin,
+    search_direction = fixture$search_direction
+  )
+  bisect <- function(c1) {
+    bisect_hager_zhang_bracket(
+      bracket,
+      origin,
+      evaluator,
+      approximate_decrease_tolerance = 0,
+      condition_policy = make_line_condition_policy(c1, 0.5),
+      method_policy = make_hager_zhang_policy(),
+      search_direction = fixture$search_direction
+    )
+  }
+
+  accepted <- bisect(0.25)
+  expect_true(accepted$succeeded)
+  expect_identical(accepted$accepted_point$alpha, 1.5)
+  expect_identical(accepted$bracket, bracket)
+
+  stopped <- bisect(0.3)
+  expect_false(stopped$succeeded)
+  expect_identical(stopped$termination_reason, "rounding_stagnation")
+  expect_identical(stopped$bracket, bracket)
+  expect_identical(evaluator$state$evaluation_count, 0L)
+})
+
 test_that("Hager-Zhang bisection stops at parameter exhaustion", {
   fixture <- make_hager_zhang_projection_fixture(-2^-54)
   initial_point <- fixture$point(alpha = 0, value = 1, slope = -0.5)
@@ -587,6 +625,8 @@ test_that("Hager-Zhang safely handles a nonfinite second secant trial", {
 
   expect_equal(evaluated_alphas, c(1, 5, 1.8, 47 / 35))
   expect_equal(result$line_point$alpha, 1)
+  expect_identical(result$termination_reason, "nonfinite_recovery")
+  expect_identical(result$outcome, "improving_fallback")
   expect_identical(result$function_evaluations, 4L)
   expect_identical(result$gradient_evaluations, 4L)
 })
