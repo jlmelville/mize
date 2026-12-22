@@ -260,7 +260,7 @@ following calculation.
 
 ```{r hs-plus}
 hs_plus <- function(h, p, y) {
-  beta <- max(0, sum(y * h) / (sum(p * y) + .Machine$double.eps))
+  beta <- max(0, sum(y * h) / sum(p * y))
   -h + beta * p
 }
 
