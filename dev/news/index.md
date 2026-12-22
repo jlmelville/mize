@@ -2,6 +2,10 @@
 
 ## mize (development version)
 
+- New package-level help, available through
+  [`help("mize-package")`](https://jlmelville.github.io/mize/dev/reference/mize-package.md),
+  introduces the optimization interfaces and links to the main guides.
+
 - When a line search needs both a function value and a gradient but
   `max_fg` allows only one more evaluation,
   [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
@@ -17,6 +21,9 @@
   denominators. A fixed offset could distort directions and slow
   convergence when gradients were small, including after division by a
   large `fnscale`.
+
+- Newton, BFGS and SR1 avoid allocating an extra copy of a dense inverse
+  Hessian when computing a search direction.
 
 - Errors from
   [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
@@ -76,7 +83,7 @@
 
 - For unpreconditioned CG, `cg_update = "HZ2013"` selects the full-space
   Hager-Zhang update with the scale-invariant lower bound from their
-  2013 paper. The existing `"HZ"` and `"HZ+"` updates are unchanged.
+  2013 paper.
 
 - CG and truncated Newton accept a `preconditioner` function returning a
   diagonal, matrix or function that applies an approximate inverse. Use
