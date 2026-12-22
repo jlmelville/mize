@@ -3,6 +3,11 @@
 ## mize (development version)
 
 - [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
+  accepts `parscale` and `fnscale` to change the units used by the
+  optimizer and its stopping tests. Callbacks, returned parameters and
+  reported objective values stay in the original units.
+
+- [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
   uses the starting objective observed by a single-stage line search
   when comparing iterates, even if the initial check only requested a
   gradient. If the only enabled tolerances are gradient tolerances and

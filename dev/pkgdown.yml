@@ -12,7 +12,8 @@ articles:
   articles/qhm: qhm.html
   spectral: spectral.html
   stateful: stateful.html
-last_built: 2026-12-20T16:52Z
+  articles/troubleshooting: troubleshooting.html
+last_built: 2026-12-22T01:52Z
 urls:
   reference: https://jlmelville.github.io/mize/reference
   article: https://jlmelville.github.io/mize/articles

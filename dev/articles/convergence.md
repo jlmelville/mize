@@ -39,6 +39,15 @@ is capped at 100 outer iterations, while `max_fn`, `max_gr`, and
 run-wide callback limits are separate from the controls applied within
 an individual line search.
 
+If you supply `parscale` or `fnscale` to
+[`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md), the
+tolerances apply to the scaled problem. For example, if you divide the
+objective by 100, divide `abs_tol` by 100 to keep the same absolute
+threshold and set `rel_tol` explicitly to keep its previous value. The
+reported objective stays in the original units. See the Scaling section
+of [`?mize`](https://jlmelville.github.io/mize/dev/reference/mize.md)
+for gradient and step units.
+
 For a general smooth problem, enable a gradient criterion when its scale
 is meaningful, retain callback or iteration limits as safety bounds, and
 treat objective-change or step tolerances as evidence of stagnation

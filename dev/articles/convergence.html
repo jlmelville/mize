@@ -42,6 +42,7 @@
     <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
     <li><a class="dropdown-item" href="../articles/preconditioning.html">Preconditioning CG and truncated Newton</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
+    <li><a class="dropdown-item" href="../articles/troubleshooting.html">What to try when a fit looks wrong</a></li>
     <li><a class="dropdown-item" href="../articles/stateful.html">Stateful optimization</a></li>
     <li><a class="dropdown-item" href="../articles/mmds.html">Metric MDS</a></li>
     <li><h6 class="dropdown-header" data-toc-skip>Background notes</h6></li>
@@ -211,6 +212,13 @@ iterations, while <code>max_fn</code>, <code>max_gr</code>, and
 <code>max_fg</code> do not impose finite run-wide limits unless you set
 them. Those run-wide callback limits are separate from the controls
 applied within an individual line search.</p>
+<p>If you supply <code>parscale</code> or <code>fnscale</code> to
+<code><a href="../reference/mize.html">mize()</a></code>, the tolerances apply to the scaled problem. For
+example, if you divide the objective by 100, divide <code>abs_tol</code>
+by 100 to keep the same absolute threshold and set <code>rel_tol</code>
+explicitly to keep its previous value. The reported objective stays in
+the original units. See the Scaling section of <code><a href="../reference/mize.html">?mize</a></code> for
+gradient and step units.</p>
 <p>For a general smooth problem, enable a gradient criterion when its
 scale is meaningful, retain callback or iteration limits as safety
 bounds, and treat objective-change or step tolerances as evidence of

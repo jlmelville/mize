@@ -4,15 +4,27 @@
 
 - [Getting
   started](https://jlmelville.github.io/mize/dev/articles/mize.md):
+
 - [Choosing methods and
   tuning](https://jlmelville.github.io/mize/dev/articles/methods.md):
+
 - [Spectral
   steps](https://jlmelville.github.io/mize/dev/articles/spectral.md):
+
 - [Preconditioning CG and truncated
   Newton](https://jlmelville.github.io/mize/dev/articles/preconditioning.md):
+
 - [Convergence](https://jlmelville.github.io/mize/dev/articles/convergence.md):
+
+- [What to try when a fit looks
+  wrong](https://jlmelville.github.io/mize/dev/articles/troubleshooting.md):
+
+  Diagnose a nearly flat Poisson fit, choose parameter and objective
+  scales from the data, and check the predictions returned by mize.
+
 - [Stateful
   optimization](https://jlmelville.github.io/mize/dev/articles/stateful.md):
+
 - [Metric MDS](https://jlmelville.github.io/mize/dev/articles/mmds.md):
 
 ### Background notes
