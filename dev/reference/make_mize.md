@@ -217,8 +217,8 @@ make_mize(
 - ls_safe_cubic:
 
   (Optional). If `TRUE`, check that cubic interpolation in the Wolfe
-  line search does not produce too small a value. Only applies for
-  `line_search = "more-thuente"`.
+  line search does not produce too small a value, using method of Xie
+  and Schlick (2002). Only applies for `line_search = "more-thuente"`.
 
 - strong_curvature:
 

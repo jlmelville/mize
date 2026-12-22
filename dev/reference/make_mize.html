@@ -131,9 +131,9 @@
 
 
 <dt id="arg-norm-direction">norm_direction<a class="anchor" aria-label="anchor" href="#arg-norm-direction"></a></dt>
-<dd><p>If <code>TRUE</code>, then the steepest descent direction is
-normalized to unit length. Useful for adaptive step size methods where the
-previous step size is used to initialize the next iteration.</p></dd>
+<dd><p>If <code>TRUE</code>, then the steepest descent direction
+is normalized to unit length. Useful for adaptive step size methods where
+the previous step size is used to initialize the next iteration.</p></dd>
 
 
 <dt id="arg-scale-hess">scale_hess<a class="anchor" aria-label="anchor" href="#arg-scale-hess"></a></dt>
@@ -249,13 +249,13 @@ See the line search defaults in <code><a href="mize.html">mize()</a></code>.</p>
 
 
 <dt id="arg-ls-max-fn">ls_max_fn<a class="anchor" aria-label="anchor" href="#arg-ls-max-fn"></a></dt>
-<dd><p>Maximum number of function evaluations allowed during a line
-search.</p></dd>
+<dd><p>Maximum number of function evaluations allowed during a
+line search.</p></dd>
 
 
 <dt id="arg-ls-max-gr">ls_max_gr<a class="anchor" aria-label="anchor" href="#arg-ls-max-gr"></a></dt>
-<dd><p>Maximum number of gradient evaluations allowed during a line
-search.</p></dd>
+<dd><p>Maximum number of gradient evaluations allowed during a
+line search.</p></dd>
 
 
 <dt id="arg-ls-max-fg">ls_max_fg<a class="anchor" aria-label="anchor" href="#arg-ls-max-fg"></a></dt>
@@ -276,8 +276,9 @@ applies for <code>line_search = "more-thuente"</code>.</p></dd>
 
 <dt id="arg-ls-safe-cubic">ls_safe_cubic<a class="anchor" aria-label="anchor" href="#arg-ls-safe-cubic"></a></dt>
 <dd><p>(Optional). If <code>TRUE</code>, check that cubic
-interpolation in the Wolfe line search does not produce too small a value.
-Only applies for <code>line_search = "more-thuente"</code>.</p></dd>
+interpolation in the Wolfe line search does not produce too small a value,
+using method of Xie and Schlick (2002). Only applies for
+<code>line_search = "more-thuente"</code>.</p></dd>
 
 
 <dt id="arg-strong-curvature">strong_curvature<a class="anchor" aria-label="anchor" href="#arg-strong-curvature"></a></dt>
@@ -333,8 +334,8 @@ determines its own starting coefficient.</p></dd>
 
 
 <dt id="arg-restart-wait">restart_wait<a class="anchor" aria-label="anchor" href="#arg-restart-wait"></a></dt>
-<dd><p>Number of iterations to wait between restarts. Ignored if
-<code>restart</code> is <code>NULL</code>.</p></dd>
+<dd><p>Number of iterations to wait between restarts. Ignored
+if <code>restart</code> is <code>NULL</code>.</p></dd>
 
 
 <dt id="arg-par">par<a class="anchor" aria-label="anchor" href="#arg-par"></a></dt>
