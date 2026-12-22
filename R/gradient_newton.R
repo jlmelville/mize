@@ -226,8 +226,7 @@ tn_direction <- function(
       pm <- inner_res$zm
 
       descent <- dot(gm, pm)
-      if (descent >= 0) {
-        # message("TN: Not a descent direction")
+      if (!is.finite(descent) || descent >= 0) {
         pm <- -gm
       }
       sub_stage$value <- pm
@@ -246,7 +245,7 @@ tn_direction <- function(
 #  arithmetic, we would expect the loop to terminate in N steps at most,
 #  but rounding errors can prevent that and we want to stop way before that
 #  anyway. Default is from TNPACK (Xie and Schlick 1999).
-# exit_criterion: either "curvature" (check negative curvature) or "descent",
+# exit_criterion: either "curvature" (check negative curvature) or "strong",
 #  a comparison of descent direction used in TNPACK (Xie and Schlick 1999)
 tn_inner_cg <- function(
   opt,
@@ -270,7 +269,12 @@ tn_inner_cg <- function(
 
   if (length(zm) == 1 && zm == 0) {
     rm <- gm
+    slope <- 0
   } else {
+    slope <- dot(gm, zm)
+    if (!is.finite(slope)) {
+      return(list(opt = opt, zm = -gm))
+    }
     initial <- tn_product(opt, fg, par, zm, gm)
     opt <- initial$opt
     if (is.null(initial$value)) {
@@ -302,41 +306,31 @@ tn_inner_cg <- function(
     product <- tn_product(opt, fg, par, dm, gm)
     opt <- product$opt
     if (is.null(product$value)) {
-      return(list(opt = opt, zm = if (j == 0) -gm else zm))
+      break
     }
     Bd <- product$value
     dBd <- dot(dm, Bd)
     if (!is.finite(dBd) || dBd <= 0) {
-      # -ve or unusable curvature, bail out
-      if (j == 0) {
-        # Use steepest descent if the initial Bd estimate is unusable
-        zm <- -gm
-      }
       break
     }
 
     alpha <- dot_rm_ym / dBd
     if (!is.finite(alpha)) {
-      if (j == 0) {
-        zm <- -gm
-      }
       break
     }
-    # only used in the strong curvature criterion
-    zm_old <- zm
-    zm <- zm + alpha * dm
-    if (exit_criterion == "strong") {
-      # alternative exit criterion used in TNPACK
-      if (dot(gm, zm) >= dot(gm, zm_old) + 1e-15) {
-        if (j == 0) {
-          zm <- -gm
-        } else {
-          zm <- zm_old
-        }
-
-        break
-      }
+    # A finite alpha can still overflow the iterate or its slope. Any
+    # non-finite component also makes the dot product non-finite.
+    candidate <- zm + alpha * dm
+    candidate_slope <- dot(gm, candidate)
+    if (
+      !is.finite(candidate_slope) ||
+        (exit_criterion == "strong" && candidate_slope >= slope + 1e-15)
+    ) {
+      break
     }
+    zm <- candidate
+    slope <- candidate_slope
+    j <- j + 1
 
     rm <- rm + alpha * Bd
     rm_norm <- norm2(rm)
@@ -354,14 +348,14 @@ tn_inner_cg <- function(
     beta <- dot_rm_ym_new / dot_rm_ym
 
     dm <- beta * dm - ym
+    if (any(!is.finite(dm))) {
+      break
+    }
     dot_rm_ym <- dot_rm_ym_new
-    j <- j + 1
   }
 
-  list(
-    opt = opt,
-    zm = zm
-  )
+  # Keep the partial solve, or use steepest descent if no step was usable.
+  list(opt = opt, zm = if (j == 0) -gm else zm)
 }
 
 # Both the initial residual and CG iterations need H(par) v. Only a
