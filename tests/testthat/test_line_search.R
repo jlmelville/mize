@@ -442,6 +442,61 @@ test_that("the Wolfe wrapper scales sub-epsilon nonzero directions", {
   expect_identical(result$sub_stage$value, expected_alpha)
 })
 
+test_that("previous reuses the selected Wolfe multiplier without a probe", {
+  x <- c(2, 1)
+  fg <- list(
+    fn = function(x) {
+      trials <<- c(trials, list(x))
+      sum(x^2) / 2
+    },
+    gr = identity
+  )
+  for (search in c("More-Thuente", "Hager-Zhang", "Rasmussen", "Schmidt")) {
+    trials <- list()
+    opt <- make_mize(
+      "SD",
+      line_search = search,
+      step0 = 2,
+      step_next_init = "previous",
+      par = x,
+      fg = fg
+    )
+    # Both lines have their minimum at alpha = 1/2. Any accepted multiplier
+    # on the first line also works on the second, where it moves half as far.
+    first <- mize_step(opt, x, fg, direction = c(-4, 0))
+    alpha <- first$opt$last_step$alpha
+    expect_gt(alpha, 0)
+    expect_lt(alpha, 2)
+    saved <- unserialize(serialize(first, NULL))
+    trials <- list()
+    direction <- c(0, -2)
+    second <- mize_step(saved$opt, saved$par, fg, direction = direction)
+    expect_equal(trials, list(first$par + alpha * direction), info = search)
+    expect_equal(second$opt$last_step$alpha_init, alpha)
+    expect_equal(c(second$nf - first$nf, second$ng - first$ng), c(1, 1))
+  }
+})
+
+test_that("previous respects the multiplier limit and Armijo callback budget", {
+  fit <- mize(
+    1,
+    list(fn = function(x) x^2 / 2, gr = identity),
+    method = "SD",
+    line_search = "Armijo",
+    step0 = 3,
+    step_down = 0.5,
+    step_next_init = "previous",
+    ls_max_alpha_mult = 0.5,
+    max_fn = 4,
+    store_progress = TRUE
+  )
+  # Backtrack from 3 to 1.5, then cap the next proposal at half of 1.5.
+  expect_equal(fit$progress$alpha_init[-1], c(3, 0.75))
+  expect_equal(fit$progress$alpha[-1], c(1.5, 0.75))
+  expect_equal(fit$last_par, -0.125)
+  expect_identical(fit$terminate$what, "max_fn")
+})
+
 test_that("named line-search initializers ignore a zero selected step", {
   fg <- list(
     fn = function(parameters) sum(parameters^2),
@@ -462,7 +517,7 @@ test_that("named line-search initializers ignore a zero selected step", {
   stage <- opt$stages$gradient_descent
   stage$direction$value <- -2
 
-  for (initializer in c("slope ratio", "quadratic", "hz")) {
+  for (initializer in c("slope ratio", "quadratic", "hz", "previous")) {
     for (max_alpha_mult in c(Inf, 2)) {
       observed_alpha <- NULL
       search <- line_search(

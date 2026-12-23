@@ -196,6 +196,10 @@
 #'   * `"slope ratio"`: Slope ratio method.
 #'   * `"quadratic"`: Quadratic interpolation. The first search after a
 #'     momentum restart reuses the `step0` rule.
+#'   * `"previous"` reuses the multiplier `alpha` accepted on the preceding
+#'     iteration, subject to `ls_max_alpha_mult`. It applies that multiplier
+#'     to the new direction without an extra function evaluation. After a
+#'     zero step or a momentum restart, it uses the `step0` rule again.
 #'   * `"hz"`: The QuadStep method of Hager and Zhang (2006) for
 #'      the CG_DESCENT software.
 #'   * A positive number such as `1` starts each search at that length.
@@ -617,6 +621,7 @@
 #' @param step0 Starting step length or initializer. AdGD requires a positive
 #'   finite number. See [mize()] for the available search initializers.
 #' @param step_next_init Initial step for later Wolfe or backtracking searches.
+#'   Use `"previous"` to start with the last accepted step multiplier.
 #'   Plain SD with backtracking also accepts `"BB1"`, `"BB2"` and `"BB-alt"`.
 #' @param try_newton_step Adjust calculated initial steps toward a unit step.
 #'   See the line search defaults in [mize()].

@@ -80,6 +80,29 @@ test_that("quadratic initialization reuses step0 after a momentum rollback", {
   expect_equal(third$par, c(0, 0))
 })
 
+test_that("previous discards the multiplier from a rolled-back move", {
+  fg <- restart_quadratic()
+  opt <- make_mize(
+    "Momentum",
+    mom_schedule = 0.9,
+    restart = "fn",
+    line_search = "Armijo",
+    step0 = 1.5,
+    step_down = 0.5,
+    step_next_init = "previous",
+    par = 1,
+    fg = fg
+  )
+  first <- mize_step(opt, 1, fg)
+  second <- mize_step(first$opt, first$par, fg)
+  expect_equal(second$opt$last_step$alpha, 0.75)
+  expect_identical(second$opt$last_step$state, "restarted")
+  expect_equal(second$par, first$par)
+
+  third <- mize_step(second$opt, second$par, fg)
+  expect_equal(third$opt$last_step$alpha_init, 1.5)
+})
+
 test_that("function restart safely rejects a non-finite candidate objective", {
   function_calls <- 0L
   fg <- list(

@@ -39,7 +39,7 @@ line_search <- function(
     initializer <- mize_match_choice(
       initializer,
       "step_next_init",
-      c("slope ratio", "quadratic", "hz", "hager-zhang")
+      c("slope ratio", "quadratic", "hz", "hager-zhang", "previous")
     )
     if (initializer == "hager-zhang") {
       initializer <- "hz"
@@ -171,7 +171,9 @@ propose_search_start <- function(search, origin, evaluate_line, budget) {
   } else if (is.numeric(rule)) {
     if (!is.null(previous)) alpha <- rule
   } else if (has_step) {
-    if (rule == "slope ratio" && !is.null(search$previous_slope)) {
+    if (rule == "previous" && is.finite(previous) && previous > 0) {
+      alpha <- previous
+    } else if (rule == "slope ratio" && !is.null(search$previous_slope)) {
       alpha <- propose_slope_ratio_alpha(
         previous,
         search$previous_slope,
@@ -258,10 +260,13 @@ calculate_search <- function(opt, stage, sub_stage, par, fg, iter) {
     calc_gradient_default = TRUE
   )
   budget <- search_allowance(opt, search$limits)
-  # A rollback leaves the same objective at both ends of the quadratic
-  # estimate. Use the first-step rule until we have a new pair of points.
-  if (search$initializer == "quadratic" && is_restart_iter(opt, iter - 1)) {
-    search$previous_value <- NULL
+  # A rollback leaves no accepted multiplier or change in objective.
+  if (is_restart_iter(opt, iter - 1)) {
+    if (search$initializer == "previous") {
+      search$value <- NULL
+    } else if (search$initializer == "quadratic") {
+      search$previous_value <- NULL
+    }
   }
   start <- propose_search_start(search, origin, evaluate, budget)
   if (!is.null(search$bb_rule)) {

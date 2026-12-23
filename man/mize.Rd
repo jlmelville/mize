@@ -159,6 +159,7 @@ for sufficient decrease, with \verb{0 < c1 < 1}. Only Wolfe searches use
 finite number. See \code{\link[=mize]{mize()}} for the available search initializers.}
 
 \item{step_next_init}{Initial step for later Wolfe or backtracking searches.
+Use \code{"previous"} to start with the last accepted step multiplier.
 Plain SD with backtracking also accepts \code{"BB1"}, \code{"BB2"} and \code{"BB-alt"}.}
 
 \item{try_newton_step}{Adjust calculated initial steps toward a unit step.
@@ -550,6 +551,10 @@ These arguments can be abbreviated.
 \item \code{"slope ratio"}: Slope ratio method.
 \item \code{"quadratic"}: Quadratic interpolation. The first search after a
 momentum restart reuses the \code{step0} rule.
+\item \code{"previous"} reuses the multiplier \code{alpha} accepted on the preceding
+iteration, subject to \code{ls_max_alpha_mult}. It applies that multiplier
+to the new direction without an extra function evaluation. After a
+zero step or a momentum restart, it uses the \code{step0} rule again.
 \item \code{"hz"}: The QuadStep method of Hager and Zhang (2006) for
 the CG_DESCENT software.
 \item A positive number such as \code{1} starts each search at that length.
