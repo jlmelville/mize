@@ -181,7 +181,11 @@ make_mize(
 
 - step_next_init:
 
-  Initial step for later Wolfe or backtracking searches. Plain SD with
+  Initial step for later Wolfe or backtracking searches. `"previous"`
+  reuses the last accepted step multiplier. When `c2` is close to 1, a
+  Wolfe search can accept the same small multiplier on many successive
+  iterations. Avoid `"previous"` with Armijo backtracking, which can
+  shorten the proposed step but cannot lengthen it. Plain SD with
   backtracking also accepts `"BB1"`, `"BB2"` and `"BB-alt"`.
 
 - try_newton_step:

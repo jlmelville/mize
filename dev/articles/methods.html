@@ -774,13 +774,30 @@ infinity norms of the parameters and gradient, then on the objective and
 squared gradient norm, with a safeguarded fallback.</li>
 </ul></details><p>After the first iteration, <code>step_next_init</code> can use a
 slope ratio, quadratic interpolation, the Hager-Zhang <code>"hz"</code>
-rule, or a fixed positive number. If the previous search returned a zero
-step, the named rules use <code>step0</code> again. This matters for
-momentum methods, which can move the parameters even when the gradient
-search fails and so continue to another iteration. After a momentum
-restart, quadratic interpolation also reuses <code>step0</code>. Rolling
-back the proposed move leaves no change in the objective from which to
-estimate a step length.</p>
+rule, a fixed positive number or the previous step multiplier. For CG
+with a Wolfe search, try <code>step_next_init = "previous"</code> if
+successive directions have similar scaling and the accepted values of
+<code>alpha</code> in <code>res$progress</code> are fairly steady. For
+example, if the search shortened a trial from 1 to 0.25, the next search
+starts at 0.25. Doubling the length of the direction would double the
+distance moved at that same multiplier.</p>
+<p>What if a full step would now take you straight to the minimum? For
+Newton’s method on <span class="math inline">f(x) = x^2/2</span>, a
+multiplier of 0.25 takes you a quarter of the way there. The magnitude
+of the slope drops by 25%, well above the 10% needed to pass the
+curvature test with <code>c2 = 0.9</code>. With <code>"previous"</code>,
+the search can keep accepting 0.25 at every iteration. With
+<code>step_next_init = 1</code>, the next search tries the full Newton
+step first.</p>
+<p>Avoid <code>"previous"</code> with Armijo backtracking. Once the
+search has shortened a step, it has no way to increase the multiplier on
+subsequent iterations until the step history is reset.</p>
+<p>If the previous search returned a zero step, the named rules use
+<code>step0</code> again. This matters for momentum methods, which can
+move the parameters even when the gradient search fails. After a
+momentum restart, both <code>"previous"</code> and
+<code>"quadratic"</code> reuse <code>step0</code>. Rolling back the move
+leaves neither an accepted multiplier nor a change in the objective.</p>
 <p>With unnormalized SD and no momentum, backtracking also accepts
 <code>"BB1"</code>, <code>"BB2"</code>, or <code>"BB-alt"</code>. These
 estimate a step from the last change in gradient. To allow uphill steps,

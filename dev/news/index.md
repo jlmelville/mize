@@ -2,6 +2,9 @@
 
 ## mize 0.3.0.9000
 
+- Wolfe and Armijo searches now accept `step_next_init = "previous"` to
+  start each later search with the last accepted step multiplier.
+
 - New package-level help, available through
   [`help("mize-package")`](https://jlmelville.github.io/mize/dev/reference/mize-package.md),
   introduces the optimization interfaces and links to the main guides.

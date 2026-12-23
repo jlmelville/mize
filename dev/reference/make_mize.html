@@ -240,6 +240,10 @@ finite number. See <code><a href="mize.html">mize()</a></code> for the available
 
 <dt id="arg-step-next-init">step_next_init<a class="anchor" aria-label="anchor" href="#arg-step-next-init"></a></dt>
 <dd><p>Initial step for later Wolfe or backtracking searches.
+<code>"previous"</code> reuses the last accepted step multiplier. When <code>c2</code> is
+close to 1, a Wolfe search can accept the same small multiplier on
+many successive iterations. Avoid <code>"previous"</code> with Armijo backtracking,
+which can shorten the proposed step but cannot lengthen it.
 Plain SD with backtracking also accepts <code>"BB1"</code>, <code>"BB2"</code> and <code>"BB-alt"</code>.</p></dd>
 
 

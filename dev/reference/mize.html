@@ -268,6 +268,10 @@ finite number. See <code>mize()</code> for the available search initializers.</p
 
 <dt id="arg-step-next-init">step_next_init<a class="anchor" aria-label="anchor" href="#arg-step-next-init"></a></dt>
 <dd><p>Initial step for later Wolfe or backtracking searches.
+<code>"previous"</code> reuses the last accepted step multiplier. When <code>c2</code> is
+close to 1, a Wolfe search can accept the same small multiplier on
+many successive iterations. Avoid <code>"previous"</code> with Armijo backtracking,
+which can shorten the proposed step but cannot lengthen it.
 Plain SD with backtracking also accepts <code>"BB1"</code>, <code>"BB2"</code> and <code>"BB-alt"</code>.</p></dd>
 
 
@@ -702,6 +706,10 @@ the CG_DESCENT software.</p></li>
 <li><p><code>step_next_init</code> selects the first trial length for later searches.</p><ul><li><p><code>"slope ratio"</code>: Slope ratio method.</p></li>
 <li><p><code>"quadratic"</code>: Quadratic interpolation. The first search after a
 momentum restart reuses the <code>step0</code> rule.</p></li>
+<li><p><code>"previous"</code> reuses the multiplier <code>alpha</code> accepted on the preceding
+iteration, subject to <code>ls_max_alpha_mult</code>. It applies that multiplier
+to the new direction without an extra function evaluation. After a
+zero step or a momentum restart, it uses the <code>step0</code> rule again.</p></li>
 <li><p><code>"hz"</code>: The QuadStep method of Hager and Zhang (2006) for
 the CG_DESCENT software.</p></li>
 <li><p>A positive number such as <code>1</code> starts each search at that length.</p></li>

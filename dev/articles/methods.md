@@ -420,13 +420,31 @@ gradient g and direction p. Write the directional derivative as \phi'(0)
   gradient norm, with a safeguarded fallback.
 
 After the first iteration, `step_next_init` can use a slope ratio,
-quadratic interpolation, the Hager-Zhang `"hz"` rule, or a fixed
-positive number. If the previous search returned a zero step, the named
-rules use `step0` again. This matters for momentum methods, which can
-move the parameters even when the gradient search fails and so continue
-to another iteration. After a momentum restart, quadratic interpolation
-also reuses `step0`. Rolling back the proposed move leaves no change in
-the objective from which to estimate a step length.
+quadratic interpolation, the Hager-Zhang `"hz"` rule, a fixed positive
+number or the previous step multiplier. For CG with a Wolfe search, try
+`step_next_init = "previous"` if successive directions have similar
+scaling and the accepted values of `alpha` in `res$progress` are fairly
+steady. For example, if the search shortened a trial from 1 to 0.25, the
+next search starts at 0.25. Doubling the length of the direction would
+double the distance moved at that same multiplier.
+
+What if a full step would now take you straight to the minimum? For
+Newton’s method on f(x) = x^2/2, a multiplier of 0.25 takes you a
+quarter of the way there. The magnitude of the slope drops by 25%, well
+above the 10% needed to pass the curvature test with `c2 = 0.9`. With
+`"previous"`, the search can keep accepting 0.25 at every iteration.
+With `step_next_init = 1`, the next search tries the full Newton step
+first.
+
+Avoid `"previous"` with Armijo backtracking. Once the search has
+shortened a step, it has no way to increase the multiplier on subsequent
+iterations until the step history is reset.
+
+If the previous search returned a zero step, the named rules use `step0`
+again. This matters for momentum methods, which can move the parameters
+even when the gradient search fails. After a momentum restart, both
+`"previous"` and `"quadratic"` reuse `step0`. Rolling back the move
+leaves neither an accepted multiplier nor a change in the objective.
 
 With unnormalized SD and no momentum, backtracking also accepts `"BB1"`,
 `"BB2"`, or `"BB-alt"`. These estimate a step from the last change in
