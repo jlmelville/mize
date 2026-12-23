@@ -427,12 +427,13 @@ may get an earlier point.
 
 The first usable observation determines how `mize` compares points. It
 prefers the objective. Even if the initial check only requested a
-gradient, a single-stage line search can supply both the starting
-objective and the objective after the first step. If the starting
-observation still has only a gradient, `mize` compares gradient infinity
-norms. The latest tied minimum wins. An iteration without the selected
-measurement cannot win. If no usable observations are available, the
-last iteration supplies the result.
+gradient, a single-stage line search or an objective restart check
+(`restart = "fn"`) can supply both the starting objective and the
+objective after the first complete step. If the starting observation
+still has only a gradient, `mize` compares gradient infinity norms. The
+latest tied minimum wins. An iteration without the selected measurement
+cannot win. If no usable observations are available, the last iteration
+supplies the result.
 
 For example, setting `abs_tol = NULL` also disables the default relative
 tolerance. With a constant step and no gradient tolerance, the starting
