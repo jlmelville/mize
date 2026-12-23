@@ -136,7 +136,10 @@ for sufficient decrease, with \verb{0 < c1 < 1}. Only Wolfe searches use
 finite number. See \code{\link[=mize]{mize()}} for the available search initializers.}
 
 \item{step_next_init}{Initial step for later Wolfe or backtracking searches.
-Use \code{"previous"} to start with the last accepted step multiplier.
+\code{"previous"} reuses the last accepted step multiplier. When \code{c2} is
+close to 1, a Wolfe search can accept the same small multiplier on
+many successive iterations. Avoid \code{"previous"} with Armijo backtracking,
+which can shorten the proposed step but cannot lengthen it.
 Plain SD with backtracking also accepts \code{"BB1"}, \code{"BB2"} and \code{"BB-alt"}.}
 
 \item{try_newton_step}{Adjust calculated initial steps toward a unit step.

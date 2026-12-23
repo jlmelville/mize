@@ -621,7 +621,10 @@
 #' @param step0 Starting step length or initializer. AdGD requires a positive
 #'   finite number. See [mize()] for the available search initializers.
 #' @param step_next_init Initial step for later Wolfe or backtracking searches.
-#'   Use `"previous"` to start with the last accepted step multiplier.
+#'   `"previous"` reuses the last accepted step multiplier. When `c2` is
+#'   close to 1, a Wolfe search can accept the same small multiplier on
+#'   many successive iterations. Avoid `"previous"` with Armijo backtracking,
+#'   which can shorten the proposed step but cannot lengthen it.
 #'   Plain SD with backtracking also accepts `"BB1"`, `"BB2"` and `"BB-alt"`.
 #' @param try_newton_step Adjust calculated initial steps toward a unit step.
 #'   See the line search defaults in [mize()].
