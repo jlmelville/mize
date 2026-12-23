@@ -250,7 +250,7 @@ update_best <- function(best, opt, par, iter, info, final) {
   if ((!is.null(f) && !is.finite(f)) || any(!is.finite(g))) {
     return(best)
   }
-  # A search can complete the starting observation after the initial check.
+  # A search or restart check can complete the starting observation.
   # Switch before comparing the first pair, never partway through a history.
   if (
     iter == 1 &&
@@ -632,9 +632,14 @@ observe_point <- function(opt, par, fg, kind) {
 
 # Store val as fn_new for the specified iteration
 set_fn_new <- function(opt, val, iter, origin = NULL) {
-  # Only a single-stage search starts and ends at complete iterates.
-  if (iter == 1 && is_single_stage(opt)) {
-    opt$cache$fn_start <- origin
+  if (iter == 1) {
+    # A restart checks the complete move against the cached starting point.
+    # A search's own origin is safe only when it spans the whole move.
+    if (is_single_stage(opt)) {
+      opt$cache$fn_start <- origin
+    } else if (has_fn_curr(opt, iter)) {
+      opt$cache$fn_start <- opt$cache$fn_curr
+    }
   }
   opt$cache$fn_new <- val
   opt$cache$fn_new_iter <- iter

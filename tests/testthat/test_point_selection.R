@@ -166,17 +166,18 @@ test_that("a known invalid objective outranks a stationary gradient", {
   expect_identical(check_mize_convergence(info)$terminate$what, "fn_inf")
 })
 
+point_bowl <- list(
+  fn = function(z) (z[1]^2 + 100 * z[2]^2) / 2,
+  gr = function(z) c(z[1], 100 * z[2])
+)
+
 test_that("a search can supply the initial objective after the first check", {
   x <- c(1, 0.001)
-  fg <- list(
-    fn = function(z) (z[1]^2 + 100 * z[2]^2) / 2,
-    gr = function(z) c(z[1], 100 * z[2])
-  )
   # The exact line minimum more than halves f but increases ||g||_inf.
   for (search in c("MT", "Armijo", "bold", "constant")) {
     fit <- mize(
       x,
-      fg,
+      point_bowl,
       method = "SD",
       line_search = search,
       step0 = 0.505,
@@ -197,10 +198,83 @@ test_that("a search can supply the initial objective after the first check", {
       expect_identical(fit$best_criterion, "fn")
       expect_equal(fit$best_iter, 1)
       expect_identical(fit$par, fit$last_par)
-      expect_lt(fit$f, fg$fn(x) / 2)
+      expect_lt(fit$f, point_bowl$fn(x) / 2)
       expect_equal(fit$ginfn, 4.95)
     }
   }
+})
+
+test_that("objective restart ranks complete momentum moves within budget", {
+  x <- c(1, 0.001)
+  run <- function(limit, restart = "fn") {
+    mize(
+      x,
+      point_bowl,
+      method = "Momentum",
+      mom_lambda = 1,
+      mom_schedule = 0.9,
+      use_init_mom = TRUE,
+      restart = restart,
+      line_search = "MT",
+      step0 = 0.505,
+      abs_tol = NULL,
+      step_tol = NULL,
+      ginf_tol = 0,
+      max_iter = 1,
+      max_fg = limit
+    )
+  }
+  # Four calls cover the origin and the gradient substep only.
+  blocked <- run(4)
+  expect_identical(blocked$par, x)
+  expect_equal(blocked$f, point_bowl$fn(x))
+  expect_equal(c(blocked$nf, blocked$ng), c(2, 2))
+
+  # The complete move has lower loss but a larger gradient than the start.
+  for (limit in 5:6) {
+    fit <- run(limit)
+    expect_identical(fit$terminate$what, "max_fg")
+    expect_equal(c(fit$nf, fit$ng), c(3, limit - 3))
+    expect_identical(fit$best_criterion, "fn")
+    expect_equal(fit$par, c(0.0405, -0.09495))
+    expect_equal(fit$f, point_bowl$fn(fit$par))
+    if (limit == 5) expect_null(fit$ginfn) else expect_equal(fit$ginfn, 9.495)
+  }
+  expect_identical(run(Inf, restart = "none")$best_criterion, "gr")
+})
+
+test_that("a restart keeps the origin eligible and honors a sole gradient target", {
+  # The first uphill move is vetoed. The retry during the wait reaches x = 1.
+  run <- function(tol) {
+    mize(
+      0,
+      list(
+        fn = function(x) -2.75 * x^3 + 4.75 * x^2 - x,
+        gr = function(x) -8.25 * x^2 + 9.5 * x - 1
+      ),
+      method = "Momentum",
+      line_search = "constant",
+      step0 = 1,
+      restart = "fn",
+      restart_wait = 1,
+      abs_tol = NULL,
+      step_tol = NULL,
+      ginf_tol = tol,
+      max_iter = 2,
+      check_conv_every = 2,
+      log_every = 2
+    )
+  }
+  missed <- run(0)
+  expect_identical(missed$best_criterion, "fn")
+  expect_equal(missed$last_par, 1)
+  expect_equal(missed$par, 0)
+  expect_equal(missed$best_iter, 1)
+
+  met <- run(0.25)
+  expect_identical(met$terminate$what, "ginf_tol")
+  expect_equal(met$par, 1)
+  expect_equal(met$f, 1)
 })
 
 test_that("a gradient stop distinguishes the stopping and returned iterates", {

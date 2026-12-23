@@ -33,8 +33,9 @@
   restart. The default of zero and the approximate schedule are unchanged.
 
 * `mize()` uses the starting objective observed by a single-stage line
-  search when comparing iterates, even if the initial check only requested
-  a gradient. If the only enabled tolerances are gradient tolerances and
+  search or a momentum restart check (`restart = "fn"`) when comparing
+  iterates, even if the initial check only requested a gradient.
+  If the only enabled tolerances are gradient tolerances and
   one is met, `par` is the point that met it.
 
 * `mize_step_summary()` and convergence checks in `mize()` use `fg$fg` when

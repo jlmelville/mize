@@ -444,8 +444,9 @@
 #' enabled and one is met, return the point that met it.
 #'
 #' Otherwise, compare objectives if available at the first observation.
-#' A single-stage line search can supply the starting objective and the
-#' first iterate's objective even if the initial check used only the gradient.
+#' A single-stage line search or an objective restart check
+#' (`restart = "fn"`) can supply the starting objective and the first
+#' iterate's objective even if the initial check used only the gradient.
 #' In that case compare objectives from the start. If only gradients are
 #' available initially, compare their infinity norms instead.
 #' Compare only iterations with the selected measurement.
