@@ -233,7 +233,17 @@ tn_inner_cg <- function(
       return(list(opt = opt, zm = -gm))
     }
     rm <- initial$value + gm
-    # A zero residual means the previous direction already solves Bp = -g.
+    # A large Bz can round away g in the initial residual.
+    # If that loss exceeds the solve tolerance, choose the multiple
+    # of the previous direction that minimizes ||g + t Bz||.
+    if (norm2((rm - initial$value) - gm) > eps) {
+      product_norm <- norm2(initial$value)
+      weight <- -dot(initial$value / product_norm, gm) / product_norm
+      zm <- weight * zm
+      slope <- dot(gm, zm)
+      rm <- weight * initial$value + gm
+    }
+    # A zero residual means the initial direction already solves Bp = -g.
     if (all(rm == 0)) {
       return(list(opt = opt, zm = zm))
     }

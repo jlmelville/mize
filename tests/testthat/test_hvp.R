@@ -239,3 +239,28 @@ test_that("TN skips a previous direction whose new slope overflows", {
   expect_equal(second$nhvp, products)
   expect_equal(second$ng, 2)
 })
+
+test_that("a large previous TN direction does not hide a new gradient", {
+  # The first move takes y to zero. At the next solve, adding either
+  # +1 or -1 to the previous product of -2^55 loses the new gradient.
+  # Reusing the line can require reversing the previous direction.
+  weights <- c(0.5, 1)
+  for (y in c(-1, 1)) {
+    target <- c(2^-12, y)
+    fg <- list(
+      fn = function(x) sum(weights * (x - target)^2) / 2,
+      gr = function(x) weights * (x - target),
+      hvp = function(x, v) weights * v
+    )
+    fit <- mize(
+      c(0, 2^55),
+      fg,
+      method = "TN",
+      tn_init = "previous",
+      step0 = 1
+    )
+
+    expect_equal(fit$par, target, tolerance = 1e-12)
+    expect_equal(fit$nhvp, 3)
+  }
+})
