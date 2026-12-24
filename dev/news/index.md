@@ -2,6 +2,11 @@
 
 ## mize 0.3.0.9000
 
+- With `tn_init = "previous"`, truncated Newton rescales the previous
+  direction if rounding loses too much of the current gradient when
+  forming the initial residual. This can prevent an early stop at an
+  inaccurate point.
+
 - Wolfe and Armijo searches now accept `step_next_init = "previous"` to
   start each later search with the last accepted step multiplier.
 
