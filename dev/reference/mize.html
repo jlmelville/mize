@@ -570,6 +570,8 @@ function can save time if there is a lot of shared work.</p>
     <h2 id="optimization-methods">Optimization Methods<a class="anchor" aria-label="anchor" href="#optimization-methods"></a></h2>
 
 
+<p>Optimizer choices are case insensitive. For example, <code>cg_update = "HZ"</code>
+and <code>cg_update = "hz"</code> select the same update.</p>
 <p>The <code>method</code> specifies the optimization method:</p><ul><li><p><code>"SD"</code> is steepest descent. The negative gradient can be combined
 with a Barzilai-Borwein step, adaptive gradient descent or momentum.</p></li>
 <li><p><code>"BFGS"</code> is the Broyden-Fletcher-Goldfarb-Shanno quasi-Newton
@@ -598,7 +600,7 @@ steepest descent if conjugacy is lost. The default.</p></li>
 <li><p><code>"HS+"</code> Hestenes and Stiefel with a nonnegative coefficient.</p></li>
 <li><p><code>"LS"</code> The method of Liu and Storey.</p></li>
 <li><p><code>"DY"</code> The method of Dai and Yuan.</p></li>
-<li><p><code>"HZ"</code> The Hager-Zhang update with theta = 2.</p></li>
+<li><p><code>"HZ"</code> The Hager-Zhang (2005) update with theta = 2.</p></li>
 <li><p><code>"HZ+"</code> The same update with the original CG_DESCENT lower bound.</p></li>
 <li><p><code>"HZ2013"</code> The full-space update of Hager and Zhang (2013),
 equations (2.8) and (2.10), with theta = 1 and eta = 0.4. The
@@ -700,8 +702,7 @@ For \(p = -g\), this becomes
 \(1 / \Vert g \Vert_2\).</p></li>
 <li><p><code>"schmidt"</code> uses \(1 / \Vert g \Vert_1\),
 as in Schmidt's <code>minFunc.m</code>.</p></li>
-<li><p><code>"hz"</code>: The method suggested by Hager and Zhang (2006) for
-the CG_DESCENT software.</p></li>
+<li><p><code>"HZ"</code> uses the initial estimate in Hager and Zhang (2006), step I0.</p></li>
 </ul><p>These arguments can be abbreviated.</p></li>
 <li><p><code>step_next_init</code> selects the first trial length for later searches.</p><ul><li><p><code>"slope ratio"</code>: Slope ratio method.</p></li>
 <li><p><code>"quadratic"</code>: Quadratic interpolation. The first search after a
@@ -710,8 +711,8 @@ momentum restart reuses the <code>step0</code> rule.</p></li>
 iteration, subject to <code>ls_max_alpha_mult</code>. It applies that multiplier
 to the new direction without an extra function evaluation. After a
 zero step or a momentum restart, it uses the <code>step0</code> rule again.</p></li>
-<li><p><code>"hz"</code>: The QuadStep method of Hager and Zhang (2006) for
-the CG_DESCENT software.</p></li>
+<li><p><code>"HZ"</code> uses the QuadStep estimate and fallback in Hager and
+Zhang (2006), steps I1 and I2.</p></li>
 <li><p>A positive number such as <code>1</code> starts each search at that length.</p></li>
 <li><p><code>"BB1"</code> and <code>"BB2"</code> use the last displacement and change in gradient
 to estimate a step length. <code>"BB-alt"</code> alternates them, starting with
@@ -747,7 +748,9 @@ interpolation for subsequent iterations.</p>
 <p>The <code>"Hager-Zhang"</code> Wolfe line search method defaults to the standard
 curvature condition and the approximate Armijo condition (i.e. approximate
 Wolfe conditions). The default step size initialization methods are those
-used by Hager and Zhang (2006) in the description of CG_DESCENT.</p>
+used by Hager and Zhang (2006) in the description of CG_DESCENT.
+See <code><a href="../articles/methods.html">vignette("methods", package = "mize")</a></code> for help choosing a line
+search and an initial step estimate.</p>
 <p>With <code>method = "DBD"</code>, <code>line_search</code> is ignored because DBD controls both the search direction
 and the step size. The following parameters control its coordinatewise step sizes:</p><ul><li><p><code>step_up</code>: The amount by which to increase the step size in a
 direction where the current step size is deemed to be too short. This
@@ -1005,7 +1008,7 @@ tolerances request a gradient. Cached values are reused and new calls
 count toward the hard budgets. Increasing the interval can save calls
 for methods that would otherwise omit these evaluations, at the cost
 of later detection. With both objective tolerances disabled, DBD uses
-the gradient-only fallback for <code>step0 = "hz"</code> at the origin unless the
+the gradient-only fallback for <code>step0 = "HZ"</code> at the origin unless the
 objective is already available.</p>
 <p>Other ways for the optimization to terminate are if an iteration generates
 a non-finite (i.e. <code>Inf</code>, <code>NaN</code>, or <code>NA</code>) candidate parameter vector,
@@ -1029,10 +1032,12 @@ comparison criterion there. Those points cannot win the comparison.</p>
 <em>SIAM Journal on optimization</em>, <em>2</em>(1), 21-42.</p>
 <p>Hager, W. W., &amp; Zhang, H. (2005).
 A new conjugate gradient method with guaranteed descent and an efficient line search.
-<em>SIAM Journal on Optimization</em>, <em>16</em>(1), 170-192.</p>
+<em>SIAM Journal on Optimization</em>, <em>16</em>(1), 170-192.
+<a href="https://doi.org/10.1137/030601880" class="external-link">doi:10.1137/030601880</a></p>
 <p>Hager, W. W., &amp; Zhang, H. (2006).
 Algorithm 851: CG_DESCENT, a conjugate gradient method with guaranteed descent.
-<em>ACM Transactions on Mathematical Software (TOMS)</em>, <em>32</em>(1), 113-137.</p>
+<em>ACM Transactions on Mathematical Software (TOMS)</em>, <em>32</em>(1), 113-137.
+<a href="https://doi.org/10.1145/1132973.1132979" class="external-link">doi:10.1145/1132973.1132979</a></p>
 <p>Hager, W. W., &amp; Zhang, H. (2013).
 The limited memory conjugate gradient method.
 <em>SIAM Journal on Optimization</em>, <em>23</em>(4), 2150-2168.

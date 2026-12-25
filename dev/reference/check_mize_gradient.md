@@ -29,7 +29,8 @@ check_mize_gradient(
 
 - method:
 
-  Finite-difference method: either `"central"` or `"forward"`.
+  Finite-difference method, either `"central"` or `"forward"`. Matching
+  ignores case.
 
 - rel_eps:
 

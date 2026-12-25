@@ -2,6 +2,9 @@
 
 ## mize 0.3.0.9000
 
+- [`check_mize_gradient()`](https://jlmelville.github.io/mize/dev/reference/check_mize_gradient.md)
+  now ignores case when matching `method`.
+
 - With `tn_init = "previous"`, truncated Newton rescales the previous
   direction if rounding loses too much of the current gradient when
   forming the initial residual. This can prevent an early stop at an

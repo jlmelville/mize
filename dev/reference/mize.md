@@ -535,6 +535,9 @@ same function can save time if there is a lot of shared work.
 
 ## Optimization Methods
 
+Optimizer choices are case insensitive. For example, `cg_update = "HZ"`
+and `cg_update = "hz"` select the same update.
+
 The `method` specifies the optimization method:
 
 - `"SD"` is steepest descent. The negative gradient can be combined with
@@ -581,7 +584,7 @@ The `method` specifies the optimization method:
 
   - `"DY"` The method of Dai and Yuan.
 
-  - `"HZ"` The Hager-Zhang update with theta = 2.
+  - `"HZ"` The Hager-Zhang (2005) update with theta = 2.
 
   - `"HZ+"` The same update with the original CG_DESCENT lower bound.
 
@@ -710,8 +713,7 @@ used to control the line search:
   - `"schmidt"` uses \\1 / \Vert g \Vert_1\\, as in Schmidt's
     `minFunc.m`.
 
-  - `"hz"`: The method suggested by Hager and Zhang (2006) for the
-    CG_DESCENT software.
+  - `"HZ"` uses the initial estimate in Hager and Zhang (2006), step I0.
 
   These arguments can be abbreviated.
 
@@ -728,8 +730,8 @@ used to control the line search:
     evaluation. After a zero step or a momentum restart, it uses the
     `step0` rule again.
 
-  - `"hz"`: The QuadStep method of Hager and Zhang (2006) for the
-    CG_DESCENT software.
+  - `"HZ"` uses the QuadStep estimate and fallback in Hager and Zhang
+    (2006), steps I1 and I2.
 
   - A positive number such as `1` starts each search at that length.
 
@@ -776,7 +778,9 @@ The `"Hager-Zhang"` Wolfe line search method defaults to the standard
 curvature condition and the approximate Armijo condition (i.e.
 approximate Wolfe conditions). The default step size initialization
 methods are those used by Hager and Zhang (2006) in the description of
-CG_DESCENT.
+CG_DESCENT. See
+[`vignette("methods", package = "mize")`](https://jlmelville.github.io/mize/dev/articles/methods.md)
+for help choosing a line search and an initial step estimate.
 
 With `method = "DBD"`, `line_search` is ignored because DBD controls
 both the search direction and the step size. The following parameters
@@ -1091,7 +1095,7 @@ tolerances request a gradient. Cached values are reused and new calls
 count toward the hard budgets. Increasing the interval can save calls
 for methods that would otherwise omit these evaluations, at the cost of
 later detection. With both objective tolerances disabled, DBD uses the
-gradient-only fallback for `step0 = "hz"` at the origin unless the
+gradient-only fallback for `step0 = "HZ"` at the origin unless the
 objective is already available.
 
 Other ways for the optimization to terminate are if an iteration
@@ -1120,10 +1124,12 @@ optimization*, *2*(1), 21-42.
 Hager, W. W., & Zhang, H. (2005). A new conjugate gradient method with
 guaranteed descent and an efficient line search. *SIAM Journal on
 Optimization*, *16*(1), 170-192.
+[doi:10.1137/030601880](https://doi.org/10.1137/030601880)
 
 Hager, W. W., & Zhang, H. (2006). Algorithm 851: CG_DESCENT, a conjugate
 gradient method with guaranteed descent. *ACM Transactions on
 Mathematical Software (TOMS)*, *32*(1), 113-137.
+[doi:10.1145/1132973.1132979](https://doi.org/10.1145/1132973.1132979)
 
 Hager, W. W., & Zhang, H. (2013). The limited memory conjugate gradient
 method. *SIAM Journal on Optimization*, *23*(4), 2150-2168.

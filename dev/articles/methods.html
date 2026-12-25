@@ -98,6 +98,7 @@ Melville</h4>
     
     
 <style>
+code { hyphens: none; }
 @media (max-width: 760px) {
   body > .section img { max-width: 95%; height: auto; }
   body > .section table { display: block; overflow-x: auto; }
@@ -111,11 +112,10 @@ run a controlled experiment with a specialized update.</p>
 <h2 id="start-here">Start here<a class="anchor" aria-label="anchor" href="#start-here"></a>
 </h2>
 <p>For a smooth objective with an analytic gradient, begin with the
-default <code>"L-BFGS"</code> method and line search. It builds a
-limited-memory curvature model, so it is a useful baseline across a wide
-range of problem sizes. Record the metric that matters for your
-application—such as callback count, elapsed time, or objective value at
-a fixed budget—before comparing alternatives.</p>
+default <code>"L-BFGS"</code> method and <code>"More-Thuente"</code>
+line search. Record the metric that matters for your application, such
+as callback count, elapsed time or objective value at a fixed budget,
+before comparing alternatives.</p>
 </div>
 <div class="section level2">
 <h2 id="before-changing-the-method">Before changing the method<a class="anchor" aria-label="anchor" href="#before-changing-the-method"></a>
@@ -123,7 +123,10 @@ a fixed budget—before comparing alternatives.</p>
 <p>Check the problem setup and the evidence first:</p>
 <ul>
 <li>Validate the analytic gradient at representative points.</li>
-<li>Examine parameter and objective scaling.</li>
+<li>Check parameter and objective scaling. <a href="https://jlmelville.github.io/mize/dev/articles/troubleshooting.html">What
+to try when a fit looks wrong</a> shows how to choose
+<code>parscale</code> and <code>fnscale</code> for a Poisson regression
+and how they affect the stopping tests.</li>
 <li>Distinguish an expensive line search from a failed search by
 inspecting its diagnostic fields.</li>
 <li>Confirm that memory or derivative availability is the actual
@@ -332,12 +335,9 @@ argument list.</p>
 <div class="section level2">
 <h2 id="tune-the-line-search-when">Tune the line search when<a class="anchor" aria-label="anchor" href="#tune-the-line-search-when"></a>
 </h2>
-<p>Most methods choose a direction and then use <code>line_search</code>
-to choose how far to move. With <code>store_progress = TRUE</code>,
-inspect the diagnostics produced by the search in
-<code>res$progress</code>. In a stateful loop, the corresponding
-diagnostics are returned by <code><a href="../reference/mize_step_summary.html">mize_step_summary()</a></code>. Start with
-the field associated with the symptom before changing a control.</p>
+<p>With <code>store_progress = TRUE</code>, inspect
+<code>res$progress</code>. In a stateful loop,
+<code><a href="../reference/mize_step_summary.html">mize_step_summary()</a></code> returns the same diagnostics.</p>
 <table class="table">
 <colgroup>
 <col width="33%">
@@ -353,11 +353,12 @@ the field associated with the symptom before changing a control.</p>
 <tr class="odd">
 <td>Many evaluations inside each search</td>
 <td>
-<code>ls_nf</code>, <code>ls_ng</code>, <code>alpha_init</code>, and
-<code>ls_reason</code>
+<code>ls_nf</code>, <code>ls_ng</code>, <code>alpha_init</code> and
+<code>alpha</code>
 </td>
-<td>Revisit scaling, the initial-step rule, or the curvature
-tolerance</td>
+<td>Check scaling, <a href="#initial-step-estimates">initial step
+estimates</a> and <code>c2</code>
+</td>
 </tr>
 <tr class="even">
 <td>Repeated searches find no usable step</td>
@@ -388,9 +389,10 @@ totals</td>
 </tr>
 </tbody>
 </table>
-<p>Once the diagnostics indicate that the search policy itself is worth
-changing, the available choices differ in the acceptance conditions and
-adaptation they provide:</p>
+<p>For CG, compare the default <code>"More-Thuente"</code> with
+<code>line_search = "Hager-Zhang"</code>, keeping <code>cg_update</code>
+fixed. Hager-Zhang uses different initial step estimates and can accept
+a steeper uphill slope or a small increase in the objective.</p>
 <table class="table">
 <colgroup>
 <col width="33%">
@@ -446,16 +448,62 @@ expensive</td>
 </tr>
 </tbody>
 </table>
-<p><code>c2</code>, <code>strong_curvature</code>, and
-<code>approx_armijo</code> apply only to Wolfe searches. <code>c1</code>
-also applies to Armijo backtracking. Bold driver, AdGD and constant
-steps ignore those controls, and <code>ls_max_alpha</code> and
-<code>ls_safe_cubic</code> are More-Thuente-specific. The default
-<code>c2</code> is 0.9 for NEWTON, PHESS, BFGS, L-BFGS and TN, and 0.1
-for other methods, including SR1. If SR1 spends many evaluations in the
-line search, try <code>c2 = 0.9</code>. This relaxes the curvature test.
-Compare the stopping reason and the gradient at the returned point as
-well as the evaluation counts.</p>
+<p><code>strong_curvature</code> and <code>approx_armijo</code> override
+the default Wolfe conditions in the table. Like <code>c2</code>, they
+apply only to Wolfe searches. <code>c1</code> also applies to Armijo
+backtracking. Bold driver, AdGD and constant steps ignore those
+controls, and <code>ls_max_alpha</code> and <code>ls_safe_cubic</code>
+are More-Thuente-specific. The default <code>c2</code> is 0.9 for
+NEWTON, PHESS, BFGS, L-BFGS and TN, and 0.1 for other methods, including
+SR1. If SR1 spends many evaluations in the line search, try
+<code>c2 = 0.9</code>. This relaxes the curvature test. Compare the
+stopping reason and the gradient at the returned point as well as the
+evaluation counts.</p>
+<div class="section level3">
+<h3 id="hager-zhang-options">Hager-Zhang options<a class="anchor" aria-label="anchor" href="#hager-zhang-options"></a>
+</h3>
+<p>Option values are case insensitive. <code>"HZ"</code> and
+<code>"hz"</code> are equivalent.</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Option</th>
+<th>What it selects</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td><code>cg_update = "HZ"</code></td>
+<td>The <a href="https://doi.org/10.1137/030601880" class="external-link">2005 CG update</a>.
+<code>"HZ+"</code> adds the lower bound in equation (1.6).</td>
+</tr>
+<tr class="even">
+<td><code>cg_update = "HZ2013"</code></td>
+<td>The <a href="https://doi.org/10.1137/120898097" class="external-link">2013 full-space
+update</a> for unpreconditioned CG</td>
+</tr>
+<tr class="odd">
+<td><code>line_search = "HZ"</code></td>
+<td>The <a href="https://doi.org/10.1137/030601880" class="external-link">2005 line
+search</a>, with both estimates below by default</td>
+</tr>
+<tr class="even">
+<td><code>step0 = "HZ"</code></td>
+<td>First search estimate from <a href="https://doi.org/10.1145/1132973.1132979" class="external-link">Algorithm 851 (2006),
+step I0</a>
+</td>
+</tr>
+<tr class="odd">
+<td><code>step_next_init = "HZ"</code></td>
+<td>Quadratic estimate and fallback for later searches from <a href="https://doi.org/10.1145/1132973.1132979" class="external-link">Algorithm 851 (2006),
+steps I1 and I2</a>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
 <div class="section level3">
 <h3 id="wolfe-conditions-and-c2">Wolfe conditions and <code>c2</code><a class="anchor" aria-label="anchor" href="#wolfe-conditions-and-c2"></a>
 </h3>
@@ -486,7 +534,7 @@ gradient callbacks owned by that outer search.</p>
 <span>    cg_update <span class="op">=</span> <span class="st">"HZ+"</span>,</span>
 <span>    line_search <span class="op">=</span> <span class="st">"More-Thuente"</span>,</span>
 <span>    c2 <span class="op">=</span> <span class="va">c2_value</span>,</span>
-<span>    step_next_init <span class="op">=</span> <span class="st">"hz"</span>,</span>
+<span>    step_next_init <span class="op">=</span> <span class="st">"HZ"</span>,</span>
 <span>    max_iter <span class="op">=</span> <span class="fl">4</span>,</span>
 <span>    abs_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>    rel_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
@@ -624,12 +672,6 @@ stopped, while <code>ls_outcome</code> classifies the point it selected;
 the two fields answer different diagnostic questions. The callback
 counts exclude the cached starting point and belong only to the current
 outer line search.</p>
-<p>More-Thuente, Rasmussen, and Schmidt use strong curvature with the
-exact Armijo condition by default. Hager-Zhang uses the standard
-curvature condition with the approximate Armijo condition by default.
-<code>strong_curvature</code> and <code>approx_armijo</code> can
-override those choices. Such an override changes the conditions whose
-theory applies, so make it an explicit part of the experiment.</p>
 </div>
 <div class="section level3">
 <h3 id="can-a-line-search-accept-a-local-maximum">Can a line search accept a local maximum?<a class="anchor" aria-label="anchor" href="#can-a-line-search-accept-a-local-maximum"></a>
@@ -739,19 +781,62 @@ gradient at <code>res$last_par</code> between runs.</p>
 <div class="section level3">
 <h3 id="initial-step-estimates">Initial step estimates<a class="anchor" aria-label="anchor" href="#initial-step-estimates"></a>
 </h3>
-<p>Leave the initializer defaults in place unless diagnostics show
-repeated poor proposals or you need to reproduce another implementation.
-Hager-Zhang uses its own first-step estimator by default; the other
-gradient searches default to Rasmussen. A positive finite numeric
-<code>step0</code> bypasses the named formulas.</p>
-<p>For L-BFGS with a tight evaluation budget, try
-<code>step_next_init = 1</code>. This starts each search after the first
-at the full quasi-Newton step. The search can still shorten it. If a
-gradient costs much more than an objective value, try
-<code>step0 = "hz", step_next_init = "hz"</code> with the default
-More-Thuente search. The extra objective probe can save gradient
-evaluations. If <code>fg</code> computes both together, measure the cost
-of a joint call before choosing.</p>
+<p><code>step0</code> sets the initial estimate for the first search.
+<code>step_next_init</code> sets it for later searches. The defaults are
+<code>"rasmussen"</code> and <code>"quadratic"</code> for More-Thuente,
+Rasmussen, Schmidt and Armijo backtracking. Hager-Zhang defaults to
+<code>"HZ"</code> for both. To compare estimates, keep
+<code>line_search</code> fixed.</p>
+<p>With <code>store_progress = TRUE</code>, compare the initial and
+accepted multipliers (<code>alpha_init</code> and <code>alpha</code>) in
+<code>res$progress</code>. <code>step</code> gives the distance moved in
+scaled parameter units. <code>ls_nf</code> and <code>ls_ng</code> count
+function and gradient evaluations per search.</p>
+<table class="table">
+<colgroup>
+<col width="50%">
+<col width="50%">
+</colgroup>
+<thead><tr class="header">
+<th>Observation</th>
+<th>Setting to try</th>
+</tr></thead>
+<tbody>
+<tr class="odd">
+<td>The first search repeatedly lengthens a tiny step</td>
+<td>Check scaling first. Along the negative gradient,
+<code>step0 = "scipy"</code> proposes a move of one unit before any
+<code>try_newton_step</code> adjustment.</td>
+</tr>
+<tr class="even">
+<td>L-BFGS or TN often increases <code>alpha</code> to about 1</td>
+<td>
+<code>step_next_init = 1</code> tries the full step first. The
+search can still shorten it.</td>
+</tr>
+<tr class="odd">
+<td>CG takes several trials to recover a similar <code>alpha</code> each
+time</td>
+<td>With a Wolfe search and directions of similar lengths, try
+<code>step_next_init = "previous"</code>.</td>
+</tr>
+<tr class="even">
+<td>The length of the direction varies widely</td>
+<td>
+<code>"quadratic"</code> uses the last actual decrease and
+<code>"slope ratio"</code> the predicted decrease. Both adjust for the
+new initial slope.</td>
+</tr>
+<tr class="odd">
+<td>A gradient costs much more than a function value</td>
+<td>With More-Thuente, <code>step_next_init = "HZ"</code> can save
+gradient evaluations while retaining the strong Wolfe conditions.</td>
+</tr>
+</tbody>
+</table>
+<p>Compare the final objective, gradient and stopping reason as well as
+the evaluation counts. If <code>fg</code> computes both values together,
+check how much work a function-only call saves.</p>
 <details><summary>
 Exact initial-step formulas
 </summary><p>On the first outer iteration, the named <code>step0</code> choices
@@ -769,18 +854,14 @@ derivative as <span class="math inline">\phi'(0) = g^T p</span>.</p>
 <code>"schmidt"</code>: <span class="math inline">1 / \lVert g
 \rVert_1</span>; there is no added 1 in the denominator.</li>
 <li>
-<code>"hz"</code>: Hager-Zhang scaling based first on the relative
+<code>"HZ"</code>: Hager-Zhang scaling based first on the relative
 infinity norms of the parameters and gradient, then on the objective and
 squared gradient norm, with a safeguarded fallback.</li>
-</ul></details><p>After the first iteration, <code>step_next_init</code> can use a
-slope ratio, quadratic interpolation, the Hager-Zhang <code>"hz"</code>
-rule, a fixed positive number or the previous step multiplier. For CG
-with a Wolfe search, try <code>step_next_init = "previous"</code> if
-successive directions have similar scaling and the accepted values of
-<code>alpha</code> in <code>res$progress</code> are fairly steady. For
-example, if the search shortened a trial from 1 to 0.25, the next search
-starts at 0.25. Doubling the length of the direction would double the
-distance moved at that same multiplier.</p>
+</ul></details><p>A positive finite number for <code>step0</code> or
+<code>step_next_init</code> bypasses the named estimates. With
+<code>"previous"</code>, if the search shortened a trial from 1 to 0.25,
+the next search starts at 0.25. Doubling the length of the direction
+doubles the distance moved at that multiplier.</p>
 <p>What if a full step would now take you straight to the minimum? For
 Newton’s method on <span class="math inline">f(x) = x^2/2</span>, a
 multiplier of 0.25 takes you a quarter of the way there. The magnitude
@@ -807,18 +888,17 @@ relies on a decrease and falls back to <code>step0</code> after an
 uphill step. See <a href="spectral.html">Spectral steps</a> for a
 comparison with ordinary Armijo and with <code>"AdGD"</code>, which
 skips the search altogether.</p>
-<p>With a previous nonzero step, the Hager-Zhang rule may make one
-objective-only probe to fit a quadratic. It does so only when both the
-local line-search budgets and the remaining hard budgets leave room for
-the probe and a subsequent search. Otherwise it falls back to an
-enlarged, safeguarded version of the previous step. A probe is included
-in <code>ls_nf</code>.</p>
-<p><code>try_newton_step</code> adjusts a calculated proposal upward, at
-most to the natural unit step of 1. Its current default is
-<code>TRUE</code> for <code>"NEWTON"</code>, <code>"PHESS"</code>,
-<code>"BFGS"</code>, <code>"SR1"</code>, <code>"L-BFGS"</code>, and
-<code>"TN"</code>, and <code>FALSE</code> otherwise. Set it explicitly
-when comparing initialization policies.</p>
+<p>After a nonzero step, <code>step_next_init = "HZ"</code> can use one
+function evaluation to fit a quadratic. Both the search and overall
+budgets must allow for the probe and a subsequent trial. Otherwise the
+estimate is an enlarged, safeguarded multiple of the previous step.
+<code>ls_nf</code> includes the probe.</p>
+<p><code>try_newton_step</code> multiplies a named first-step estimate
+or a later <code>"quadratic"</code> estimate by 1.01 and caps it at 1.
+It defaults to <code>TRUE</code> for <code>"NEWTON"</code>,
+<code>"PHESS"</code>, <code>"BFGS"</code>, <code>"SR1"</code>,
+<code>"L-BFGS"</code> and <code>"TN"</code>, and <code>FALSE</code>
+otherwise.</p>
 </div>
 <div class="section level3">
 <h3 id="backtracking-constant-and-bold-driver-steps">Backtracking, constant, and bold-driver steps<a class="anchor" aria-label="anchor" href="#backtracking-constant-and-bold-driver-steps"></a>
@@ -1175,7 +1255,7 @@ momentum schedule is used.</li>
 </ul>
 <p><code>step0</code> must be a positive finite numeric scalar or one of
 the named first-step initializers described above. Named estimates are
-safeguarded before DBD uses them, and the <code>"hz"</code> estimate
+safeguarded before DBD uses them, and the <code>"HZ"</code> estimate
 uses the current parameter scale.</p>
 <p>The following configuration uses the additive update associated with
 the t-SNE-style variant. It demonstrates control semantics; adopting it

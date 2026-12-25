@@ -10,18 +10,19 @@ specialized update.
 ## Start here
 
 For a smooth objective with an analytic gradient, begin with the default
-`"L-BFGS"` method and line search. It builds a limited-memory curvature
-model, so it is a useful baseline across a wide range of problem sizes.
-Record the metric that matters for your application—such as callback
-count, elapsed time, or objective value at a fixed budget—before
-comparing alternatives.
+`"L-BFGS"` method and `"More-Thuente"` line search. Record the metric
+that matters for your application, such as callback count, elapsed time
+or objective value at a fixed budget, before comparing alternatives.
 
 ## Before changing the method
 
 Check the problem setup and the evidence first:
 
 - Validate the analytic gradient at representative points.
-- Examine parameter and objective scaling.
+- Check parameter and objective scaling. [What to try when a fit looks
+  wrong](https://jlmelville.github.io/mize/dev/articles/troubleshooting.html)
+  shows how to choose `parscale` and `fnscale` for a Poisson regression
+  and how they affect the stopping tests.
 - Distinguish an expensive line search from a failed search by
   inspecting its diagnostic fields.
 - Confirm that memory or derivative availability is the actual
@@ -127,25 +128,23 @@ the complete argument list.
 
 ## Tune the line search when
 
-Most methods choose a direction and then use `line_search` to choose how
-far to move. With `store_progress = TRUE`, inspect the diagnostics
-produced by the search in `res$progress`. In a stateful loop, the
-corresponding diagnostics are returned by
-[`mize_step_summary()`](https://jlmelville.github.io/mize/dev/reference/mize_step_summary.md).
-Start with the field associated with the symptom before changing a
-control.
+With `store_progress = TRUE`, inspect `res$progress`. In a stateful
+loop,
+[`mize_step_summary()`](https://jlmelville.github.io/mize/dev/reference/mize_step_summary.md)
+returns the same diagnostics.
 
 | Symptom | First evidence to inspect | Possible next action |
 |----|----|----|
-| Many evaluations inside each search | `ls_nf`, `ls_ng`, `alpha_init`, and `ls_reason` | Revisit scaling, the initial-step rule, or the curvature tolerance |
+| Many evaluations inside each search | `ls_nf`, `ls_ng`, `alpha_init` and `alpha` | Check scaling, [initial step estimates](#initial-step-estimates) and `c2` |
 | Repeated searches find no usable step | Gradient accuracy, `ls_outcome`, and `direction_reason` | Correct the gradient or scaling; then reconsider method/search compatibility |
 | Quasi-Newton steps are repeatedly shortened | Accepted `alpha`, local model quality, and parameter scaling | Compare `try_newton_step` policies or rescale the problem |
 | A stable learning rate is already known | Whether a search supplies useful adaptation | Use a constant step in a controlled run |
 | Callback cost must be capped per search | `ls_nf`, `ls_ng`, and the global callback totals | Set local search budgets while retaining global hard budgets |
 
-Once the diagnostics indicate that the search policy itself is worth
-changing, the available choices differ in the acceptance conditions and
-adaptation they provide:
+For CG, compare the default `"More-Thuente"` with
+`line_search = "Hager-Zhang"`, keeping `cg_update` fixed. Hager-Zhang
+uses different initial step estimates and can accept a steeper uphill
+slope or a small increase in the objective.
 
 | Choice | What it accepts | Useful starting context |
 |----|----|----|
@@ -157,14 +156,27 @@ adaptation they provide:
 | `"AdGD"` | No search. Supply a positive numeric `step0`, then adapt to gradient changes | Unnormalized SD without momentum when objective trials are expensive |
 | `"Constant"` | No search; always uses numeric `step0` | Known learning rate or a controlled experiment |
 
-`c2`, `strong_curvature`, and `approx_armijo` apply only to Wolfe
-searches. `c1` also applies to Armijo backtracking. Bold driver, AdGD
-and constant steps ignore those controls, and `ls_max_alpha` and
-`ls_safe_cubic` are More-Thuente-specific. The default `c2` is 0.9 for
-NEWTON, PHESS, BFGS, L-BFGS and TN, and 0.1 for other methods, including
-SR1. If SR1 spends many evaluations in the line search, try `c2 = 0.9`.
-This relaxes the curvature test. Compare the stopping reason and the
-gradient at the returned point as well as the evaluation counts.
+`strong_curvature` and `approx_armijo` override the default Wolfe
+conditions in the table. Like `c2`, they apply only to Wolfe searches.
+`c1` also applies to Armijo backtracking. Bold driver, AdGD and constant
+steps ignore those controls, and `ls_max_alpha` and `ls_safe_cubic` are
+More-Thuente-specific. The default `c2` is 0.9 for NEWTON, PHESS, BFGS,
+L-BFGS and TN, and 0.1 for other methods, including SR1. If SR1 spends
+many evaluations in the line search, try `c2 = 0.9`. This relaxes the
+curvature test. Compare the stopping reason and the gradient at the
+returned point as well as the evaluation counts.
+
+### Hager-Zhang options
+
+Option values are case insensitive. `"HZ"` and `"hz"` are equivalent.
+
+| Option | What it selects |
+|----|----|
+| `cg_update = "HZ"` | The [2005 CG update](https://doi.org/10.1137/030601880). `"HZ+"` adds the lower bound in equation (1.6). |
+| `cg_update = "HZ2013"` | The [2013 full-space update](https://doi.org/10.1137/120898097) for unpreconditioned CG |
+| `line_search = "HZ"` | The [2005 line search](https://doi.org/10.1137/030601880), with both estimates below by default |
+| `step0 = "HZ"` | First search estimate from [Algorithm 851 (2006), step I0](https://doi.org/10.1145/1132973.1132979) |
+| `step_next_init = "HZ"` | Quadratic estimate and fallback for later searches from [Algorithm 851 (2006), steps I1 and I2](https://doi.org/10.1145/1132973.1132979) |
 
 ### Wolfe conditions and `c2`
 
@@ -196,7 +208,7 @@ c2_runs <- lapply(c(`0.1` = 0.1, `0.5` = 0.5), function(c2_value) {
     cg_update = "HZ+",
     line_search = "More-Thuente",
     c2 = c2_value,
-    step_next_init = "hz",
+    step_next_init = "HZ",
     max_iter = 4,
     abs_tol = NULL,
     rel_tol = NULL,
@@ -262,13 +274,6 @@ lengths and callback work. `ls_reason` records why a search stopped,
 while `ls_outcome` classifies the point it selected; the two fields
 answer different diagnostic questions. The callback counts exclude the
 cached starting point and belong only to the current outer line search.
-
-More-Thuente, Rasmussen, and Schmidt use strong curvature with the exact
-Armijo condition by default. Hager-Zhang uses the standard curvature
-condition with the approximate Armijo condition by default.
-`strong_curvature` and `approx_armijo` can override those choices. Such
-an override changes the conditions whose theory applies, so make it an
-explicit part of the experiment.
 
 ### Can a line search accept a local maximum?
 
@@ -389,19 +394,28 @@ objective values tie. It can also allow a small increase. Compare both
 
 ### Initial step estimates
 
-Leave the initializer defaults in place unless diagnostics show repeated
-poor proposals or you need to reproduce another implementation.
-Hager-Zhang uses its own first-step estimator by default; the other
-gradient searches default to Rasmussen. A positive finite numeric
-`step0` bypasses the named formulas.
+`step0` sets the initial estimate for the first search. `step_next_init`
+sets it for later searches. The defaults are `"rasmussen"` and
+`"quadratic"` for More-Thuente, Rasmussen, Schmidt and Armijo
+backtracking. Hager-Zhang defaults to `"HZ"` for both. To compare
+estimates, keep `line_search` fixed.
 
-For L-BFGS with a tight evaluation budget, try `step_next_init = 1`.
-This starts each search after the first at the full quasi-Newton step.
-The search can still shorten it. If a gradient costs much more than an
-objective value, try `step0 = "hz", step_next_init = "hz"` with the
-default More-Thuente search. The extra objective probe can save gradient
-evaluations. If `fg` computes both together, measure the cost of a joint
-call before choosing.
+With `store_progress = TRUE`, compare the initial and accepted
+multipliers (`alpha_init` and `alpha`) in `res$progress`. `step` gives
+the distance moved in scaled parameter units. `ls_nf` and `ls_ng` count
+function and gradient evaluations per search.
+
+| Observation | Setting to try |
+|----|----|
+| The first search repeatedly lengthens a tiny step | Check scaling first. Along the negative gradient, `step0 = "scipy"` proposes a move of one unit before any `try_newton_step` adjustment. |
+| L-BFGS or TN often increases `alpha` to about 1 | `step_next_init = 1` tries the full step first. The search can still shorten it. |
+| CG takes several trials to recover a similar `alpha` each time | With a Wolfe search and directions of similar lengths, try `step_next_init = "previous"`. |
+| The length of the direction varies widely | `"quadratic"` uses the last actual decrease and `"slope ratio"` the predicted decrease. Both adjust for the new initial slope. |
+| A gradient costs much more than a function value | With More-Thuente, `step_next_init = "HZ"` can save gradient evaluations while retaining the strong Wolfe conditions. |
+
+Compare the final objective, gradient and stopping reason as well as the
+evaluation counts. If `fg` computes both values together, check how much
+work a function-only call saves.
 
 Exact initial-step formulas
 
@@ -415,18 +429,14 @@ gradient g and direction p. Write the directional derivative as \phi'(0)
   p = -g, this reduces to 1 / \lVert g \rVert_2.
 - `"schmidt"`: 1 / \lVert g \rVert_1; there is no added 1 in the
   denominator.
-- `"hz"`: Hager-Zhang scaling based first on the relative infinity norms
+- `"HZ"`: Hager-Zhang scaling based first on the relative infinity norms
   of the parameters and gradient, then on the objective and squared
   gradient norm, with a safeguarded fallback.
 
-After the first iteration, `step_next_init` can use a slope ratio,
-quadratic interpolation, the Hager-Zhang `"hz"` rule, a fixed positive
-number or the previous step multiplier. For CG with a Wolfe search, try
-`step_next_init = "previous"` if successive directions have similar
-scaling and the accepted values of `alpha` in `res$progress` are fairly
-steady. For example, if the search shortened a trial from 1 to 0.25, the
-next search starts at 0.25. Doubling the length of the direction would
-double the distance moved at that same multiplier.
+A positive finite number for `step0` or `step_next_init` bypasses the
+named estimates. With `"previous"`, if the search shortened a trial from
+1 to 0.25, the next search starts at 0.25. Doubling the length of the
+direction doubles the distance moved at that multiplier.
 
 What if a full step would now take you straight to the minimum? For
 Newton’s method on f(x) = x^2/2, a multiplier of 0.25 takes you a
@@ -455,17 +465,16 @@ steps](https://jlmelville.github.io/mize/dev/articles/spectral.md) for a
 comparison with ordinary Armijo and with `"AdGD"`, which skips the
 search altogether.
 
-With a previous nonzero step, the Hager-Zhang rule may make one
-objective-only probe to fit a quadratic. It does so only when both the
-local line-search budgets and the remaining hard budgets leave room for
-the probe and a subsequent search. Otherwise it falls back to an
-enlarged, safeguarded version of the previous step. A probe is included
-in `ls_nf`.
+After a nonzero step, `step_next_init = "HZ"` can use one function
+evaluation to fit a quadratic. Both the search and overall budgets must
+allow for the probe and a subsequent trial. Otherwise the estimate is an
+enlarged, safeguarded multiple of the previous step. `ls_nf` includes
+the probe.
 
-`try_newton_step` adjusts a calculated proposal upward, at most to the
-natural unit step of 1. Its current default is `TRUE` for `"NEWTON"`,
-`"PHESS"`, `"BFGS"`, `"SR1"`, `"L-BFGS"`, and `"TN"`, and `FALSE`
-otherwise. Set it explicitly when comparing initialization policies.
+`try_newton_step` multiplies a named first-step estimate or a later
+`"quadratic"` estimate by 1.01 and caps it at 1. It defaults to `TRUE`
+for `"NEWTON"`, `"PHESS"`, `"BFGS"`, `"SR1"`, `"L-BFGS"` and `"TN"`, and
+`FALSE` otherwise.
 
 ### Backtracking, constant, and bold-driver steps
 
@@ -722,7 +731,7 @@ The main controls are:
 
 `step0` must be a positive finite numeric scalar or one of the named
 first-step initializers described above. Named estimates are safeguarded
-before DBD uses them, and the `"hz"` estimate uses the current parameter
+before DBD uses them, and the `"HZ"` estimate uses the current parameter
 scale.
 
 The following configuration uses the additive update associated with the

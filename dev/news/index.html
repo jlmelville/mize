@@ -62,7 +62,8 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.0.9000" id="mize-0309000">mize 0.3.0.9000<a class="anchor" aria-label="anchor" href="#mize-0309000"></a></h2>
-<ul><li><p>With <code>tn_init = "previous"</code>, truncated Newton rescales the previous direction if rounding loses too much of the current gradient when forming the initial residual. This can prevent an early stop at an inaccurate point.</p></li>
+<ul><li><p><code><a href="../reference/check_mize_gradient.html">check_mize_gradient()</a></code> now ignores case when matching <code>method</code>.</p></li>
+<li><p>With <code>tn_init = "previous"</code>, truncated Newton rescales the previous direction if rounding loses too much of the current gradient when forming the initial residual. This can prevent an early stop at an inaccurate point.</p></li>
 <li><p>Wolfe and Armijo searches now accept <code>step_next_init = "previous"</code> to start each later search with the last accepted step multiplier.</p></li>
 <li><p>New package-level help, available through <code><a href="../reference/mize-package.html">help("mize-package")</a></code>, introduces the optimization interfaces and links to the main guides.</p></li>
 <li><p>When a line search needs both a function value and a gradient but <code>max_fg</code> allows only one more evaluation, <code><a href="../reference/mize.html">mize()</a></code> reports an exhausted budget. A single-stage search can skip computing an unusable direction.</p></li>
