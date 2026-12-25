@@ -530,20 +530,20 @@ default value of 1e-4.
 \item \code{c2}: Curvature constant for Wolfe searches. Defaults to 0.9 for
 \code{"NEWTON"}, \code{"PHESS"}, \code{"BFGS"}, \code{"L-BFGS"} and \code{"TN"}, and to 0.1 for
 other methods, including \code{"SR1"}. It must satisfy \verb{c1 < c2 < 1}.
-\item \code{step0}: Initial value for the line search on the first step.
-If a positive finite numeric value is passed as an argument, that value is
-used as-is. Otherwise, by passing a string as an argument, a guess is made
-based on values of the gradient, function or parameters, at the starting
-point:
+\item \code{step0} sets the first trial multiplier for the initial line search.
+A positive finite number is used as supplied. The named rules below
+give estimates before any \code{try_newton_step} adjustment. For gradient
+\eqn{g} and search direction \eqn{p}, the initial slope is
+\eqn{d = g^T p}{d = sum(g * p)}.
 \itemize{
-\item \code{"rasmussen"}: As used by Rasmussen in \code{minimize.m}:
-\deqn{\frac{1}{1+\left|g\right|^2}}{1 / 1 + (|g|^2)}
-\item \code{"scipy"}: As used in \code{optimize.py} in the python
-library Scipy.
-\deqn{\frac{1}{\left|g\right|}}{1 / |g|}
-\item \code{"schmidt"}: As used by Schmidt in \code{minFunc.m}
-(the reciprocal of the l1 norm of g)
-\deqn{\frac{1}{\left|g\right|_1}}{1 / |g|1}
+\item \code{"rasmussen"} uses \eqn{1 / (1 - d)}, as in Rasmussen's
+\code{minimize.m}. For steepest descent (\eqn{p = -g}), this becomes
+\eqn{1 / (1 + \Vert g \Vert_2^2)}{1 / (1 + sum(g^2))}.
+\item \code{"scipy"} uses \eqn{-\Vert g \Vert_2 / d}{-sqrt(sum(g^2)) / d}.
+For \eqn{p = -g}, this becomes
+\eqn{1 / \Vert g \Vert_2}{1 / sqrt(sum(g^2))}.
+\item \code{"schmidt"} uses \eqn{1 / \Vert g \Vert_1}{1 / sum(abs(g))},
+as in Schmidt's \code{minFunc.m}.
 \item \code{"hz"}: The method suggested by Hager and Zhang (2006) for
 the CG_DESCENT software.
 }

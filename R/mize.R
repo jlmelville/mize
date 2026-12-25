@@ -175,19 +175,19 @@
 #' * `c2`: Curvature constant for Wolfe searches. Defaults to 0.9 for
 #'   `"NEWTON"`, `"PHESS"`, `"BFGS"`, `"L-BFGS"` and `"TN"`, and to 0.1 for
 #'   other methods, including `"SR1"`. It must satisfy `c1 < c2 < 1`.
-#' * `step0`: Initial value for the line search on the first step.
-#'    If a positive finite numeric value is passed as an argument, that value is
-#'    used as-is. Otherwise, by passing a string as an argument, a guess is made
-#'    based on values of the gradient, function or parameters, at the starting
-#'    point:
-#'   * `"rasmussen"`: As used by Rasmussen in `minimize.m`:
-#'      \deqn{\frac{1}{1+\left|g\right|^2}}{1 / 1 + (|g|^2)}
-#'   * `"scipy"`: As used in `optimize.py` in the python
-#'      library Scipy.
-#'      \deqn{\frac{1}{\left|g\right|}}{1 / |g|}
-#'   * `"schmidt"`: As used by Schmidt in `minFunc.m`
-#'      (the reciprocal of the l1 norm of g)
-#'      \deqn{\frac{1}{\left|g\right|_1}}{1 / |g|1}
+#' * `step0` sets the first trial multiplier for the initial line search.
+#'   A positive finite number is used as supplied. The named rules below
+#'   give estimates before any `try_newton_step` adjustment. For gradient
+#'   \eqn{g} and search direction \eqn{p}, the initial slope is
+#'   \eqn{d = g^T p}{d = sum(g * p)}.
+#'   * `"rasmussen"` uses \eqn{1 / (1 - d)}, as in Rasmussen's
+#'     `minimize.m`. For steepest descent (\eqn{p = -g}), this becomes
+#'     \eqn{1 / (1 + \Vert g \Vert_2^2)}{1 / (1 + sum(g^2))}.
+#'   * `"scipy"` uses \eqn{-\Vert g \Vert_2 / d}{-sqrt(sum(g^2)) / d}.
+#'     For \eqn{p = -g}, this becomes
+#'     \eqn{1 / \Vert g \Vert_2}{1 / sqrt(sum(g^2))}.
+#'   * `"schmidt"` uses \eqn{1 / \Vert g \Vert_1}{1 / sum(abs(g))},
+#'     as in Schmidt's `minFunc.m`.
 #'   * `"hz"`: The method suggested by Hager and Zhang (2006) for
 #'      the CG_DESCENT software.
 #'
