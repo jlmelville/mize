@@ -695,20 +695,20 @@ used to control the line search:
   `"NEWTON"`, `"PHESS"`, `"BFGS"`, `"L-BFGS"` and `"TN"`, and to 0.1 for
   other methods, including `"SR1"`. It must satisfy `c1 < c2 < 1`.
 
-- `step0`: Initial value for the line search on the first step. If a
-  positive finite numeric value is passed as an argument, that value is
-  used as-is. Otherwise, by passing a string as an argument, a guess is
-  made based on values of the gradient, function or parameters, at the
-  starting point:
+- `step0` sets the first trial multiplier for the initial line search. A
+  positive finite number is used as supplied. The named rules below give
+  estimates before any `try_newton_step` adjustment. For gradient \\g\\
+  and search direction \\p\\, the initial slope is \\d = g^T p\\.
 
-  - `"rasmussen"`: As used by Rasmussen in `minimize.m`:
-    \$\$\frac{1}{1+\left\|g\right\|^2}\$\$
+  - `"rasmussen"` uses \\1 / (1 - d)\\, as in Rasmussen's `minimize.m`.
+    For steepest descent (\\p = -g\\), this becomes \\1 / (1 + \Vert g
+    \Vert_2^2)\\.
 
-  - `"scipy"`: As used in `optimize.py` in the python library Scipy.
-    \$\$\frac{1}{\left\|g\right\|}\$\$
+  - `"scipy"` uses \\-\Vert g \Vert_2 / d\\. For \\p = -g\\, this
+    becomes \\1 / \Vert g \Vert_2\\.
 
-  - `"schmidt"`: As used by Schmidt in `minFunc.m` (the reciprocal of
-    the l1 norm of g) \$\$\frac{1}{\left\|g\right\|\_1}\$\$
+  - `"schmidt"` uses \\1 / \Vert g \Vert_1\\, as in Schmidt's
+    `minFunc.m`.
 
   - `"hz"`: The method suggested by Hager and Zhang (2006) for the
     CG_DESCENT software.
