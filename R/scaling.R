@@ -84,31 +84,50 @@ scale_mize_problem <- function(par, fg, parscale, fnscale, preconditioner) {
     rescale(z, d, "parameters")
   }
   z <- rescale(par, d, "initial parameters", divide = TRUE)
-  objective <- function(f) {
+  objective <- function(f, trial) {
+    if (trial) {
+      return(f / s)
+    }
     value <- rescale(f, s, "objective", divide = TRUE)
     if (is.finite(f) && !is.finite(value * s)) {
       range_error("objective")
     }
     value
   }
-  derivative <- function(g, product = FALSE) {
+  derivative <- function(g, product = FALSE, trial = FALSE) {
     label <- if (product) "Hessian product" else "gradient"
     # Dividing by s < 1 could amplify a lost intermediate component.
     u <- rescale(g, d, label, componentwise = product || s < 1)
+    if (trial) {
+      return(u / s)
+    }
     rescale(u, s, label, divide = TRUE, componentwise = product)
   }
 
   # Validate in the caller's units before multiplication can recycle a short
   # vector. Retain separate and joint paths so the solver owns all counts.
-  scaled <- list(
-    fn = function(z) objective(evaluate_fn(fg, original(z))),
-    gr = function(z) derivative(evaluate_gr(fg, original(z)))
-  )
-  if (!is.null(fg[["fg"]])) {
-    scaled$fg <- function(z) {
-      value <- evaluate_fg(fg, original(z))
-      list(fn = objective(value[["fn"]]), gr = derivative(value[["gr"]]))
+  callbacks <- function(trial) {
+    scaled <- list(
+      fn = function(z) objective(evaluate_fn(fg, original(z)), trial),
+      gr = function(z) derivative(evaluate_gr(fg, original(z)), trial = trial)
+    )
+    if (!is.null(fg[["fg"]])) {
+      scaled$fg <- function(z) {
+        value <- evaluate_fg(fg, original(z))
+        list(
+          fn = objective(value[["fn"]], trial),
+          gr = derivative(value[["gr"]], trial = trial)
+        )
+      }
     }
+    scaled
+  }
+  scaled <- callbacks(FALSE)
+  # Only s < 1 can overflow on division, and it cannot cause underflow.
+  # Let searches reject and count infinite trials. Keep strict checks at
+  # the origin and when reporting accepted points.
+  if (s < 1) {
+    attr(scaled, "mize_trial_callbacks") <- callbacks(TRUE)
   }
   if (!is.null(fg[["hvp"]])) {
     scaled$hvp <- function(z, v) {
@@ -193,6 +212,11 @@ scale_mize_problem <- function(par, fg, parscale, fnscale, preconditioner) {
       )
     )
   )
+}
+
+trial_callbacks <- function(fg) {
+  trial <- attr(fg, "mize_trial_callbacks", exact = TRUE)
+  if (is.null(trial)) fg else trial
 }
 
 restore_scaled_fit <- function(fit, problem) {

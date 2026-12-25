@@ -330,6 +330,7 @@ make_line_function <- function(
   search_direction,
   calc_gradient_default = FALSE
 ) {
+  fg <- trial_callbacks(fg)
   # LS functions are responsible for updating fn and gr count
   function(alpha, calc_gradient = calc_gradient_default) {
     trial_parameters <- project_line_parameters(

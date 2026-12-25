@@ -104,6 +104,7 @@ bold_driver <- function(
       }
 
       alpha <- sub_stage$value
+      trials <- trial_callbacks(fg)
       accepted <- FALSE
       previous_parameters <- NULL
       termination_reason <- "budget_exhausted"
@@ -126,7 +127,7 @@ bold_driver <- function(
           is.null(previous_parameters) ||
             !line_parameters_have_same_values(para, previous_parameters)
         ) {
-          obs <- observe_point(opt, para, fg, "fn")
+          obs <- observe_point(opt, para, trials, "fn")
           opt <- obs$opt
           if (!is.null(opt$terminate)) {
             sub_stage$value <- 0

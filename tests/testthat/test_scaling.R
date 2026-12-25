@@ -72,6 +72,60 @@ test_that("scaling agrees with a manual change of variables through a joint sear
   expect_equal(a$scaling$fnscale, s)
 })
 
+test_that("fnscale overflow rejects a trial and spends its evaluation", {
+  # From zero, the first trial at 8 has a finite penalty of 6.4e307.
+  # Only the scaled objective overflows. Halving the step reaches the minimum.
+  penalty <- 4e306
+  trials <- numeric()
+  fn <- function(x) {
+    trials <<- c(trials, x)
+    (x - 4)^2 / 2 + penalty * max(0, x - 4)^2
+  }
+  gr <- function(x) x - 4 + 2 * penalty * max(0, x - 4)
+  fg <- list(fn = fn, gr = gr)
+  fit <- function(search, limit = 2) {
+    trials <<- numeric()
+    mize(
+      0,
+      fg,
+      method = "SD",
+      line_search = search,
+      step0 = 0.5,
+      fnscale = 0.25,
+      ls_max_fn = limit,
+      max_iter = 1,
+      store_progress = TRUE
+    )
+  }
+
+  for (search in c("More-Thuente", "bold driver")) {
+    result <- fit(search)
+    expect_equal(trials, c(0, 8, 4))
+    expect_equal(result$par, 4)
+    expect_equal(result$nf, 3)
+  }
+
+  # With twice the penalty both outputs of the joint trial overflow on scaling.
+  penalty <- 8e306
+  joint <- numeric()
+  fg$fg <- function(x) {
+    joint <<- c(joint, x)
+    list(fn = fn(x), gr = gr(x))
+  }
+  result <- fit("More-Thuente")
+  expect_equal(trials, c(0, 8, 4))
+  expect_equal(joint, c(8, 4))
+  expect_equal(c(result$nf, result$ng), c(3, 3))
+  expect_identical(result$progress$ls_outcome[2], "wolfe")
+
+  limited <- fit("More-Thuente", 1)
+  expect_equal(trials, c(0, 8))
+  expect_equal(limited$par, 0)
+  expect_equal(c(limited$nf, limited$ng), c(2, 2))
+  expect_identical(limited$progress$ls_outcome[2], "no_step")
+  expect_error(mize(8, fg, fnscale = 0.25), "scaling objective")
+})
+
 test_that("a zero budget does not acquire a loss during rescaling", {
   fail <- function(x) stop("unexpected evaluation")
   a <- mize(

@@ -182,6 +182,8 @@ bfgs_update <- function(hm, sm, ym, scale_inverse = FALSE) {
   hym <- as.vector(hm %*% ym)
   yhy <- dot(ym, hym)
 
+  # Combining the three terms into one rank-two product saved allocations
+  # but changed rounding enough to lose convergence on jenn_samp and linfun_r1z.
   updated <- hm -
     rho * (outer(hym, sm) + outer(sm, hym)) +
     rho * (1 + rho * yhy) * outer(sm, sm)

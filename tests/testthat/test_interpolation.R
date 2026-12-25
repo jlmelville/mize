@@ -95,6 +95,32 @@ test_that("the Hermite model selects positive curvature in either direction", {
   }
 })
 
+test_that("CG reaches the gradient target on the active direction of linfun_r1z", {
+  # The MGH rank-one problem (45 variables, 100 residuals) depends only on
+  # t = sum(j * x[j]) / ||j||. Complete the square in the residual sum
+  # 2 + sum((i * ||j|| * t - 1)^2) to avoid cancellation in the gradient.
+  i <- 1:98
+  j <- 2:44
+  curvature <- 2 * sum(i^2) * sum(j^2)
+  target <- sum(i) / (sum(i^2) * sqrt(sum(j^2)))
+  minimum <- 100 - sum(i)^2 / sum(i^2)
+  fg <- list(
+    fn = function(t) minimum + curvature / 2 * (t - target)^2,
+    gr = function(t) curvature * (t - target)
+  )
+  # From the all-ones start, uncompensated interpolation leaves a gradient
+  # above 2e-6 even though the objective rounds to the minimum.
+  fit <- mize(
+    sum(j) / sqrt(sum(j^2)),
+    fg,
+    method = "CG",
+    line_search = "Rasmussen",
+    ginf_tol = 1e-6
+  )
+  expect_identical(fit$terminate$what, "ginf_tol")
+  expect_lte(abs(fg$gr(fit$par)), 1e-6)
+})
+
 test_that("Schmidt uses the expansion midpoint on a linear model", {
   point <- list(alpha = 0, value = 0, slope = -1)
   trial <- list(alpha = 0.1, value = -0.1, slope = -1)
