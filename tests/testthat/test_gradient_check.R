@@ -73,6 +73,10 @@ test_that("check_mize_gradient supports forward differences", {
 
   expect_equal(res$method, "forward")
   expect_lt(res$max_abs_error, 1e-4)
+  expect_identical(
+    check_mize_gradient(fg, par, method = "FoR", rel_eps = 1e-6),
+    res
+  )
 })
 
 test_that("check_mize_gradient reports combined fg inconsistencies", {

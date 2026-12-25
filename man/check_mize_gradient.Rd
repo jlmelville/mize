@@ -18,7 +18,8 @@ check_mize_gradient(
 
 \item{par}{Parameter vector where the gradient should be checked.}
 
-\item{method}{Finite-difference method: either \code{"central"} or \code{"forward"}.}
+\item{method}{Finite-difference method, either \code{"central"} or \code{"forward"}.
+Matching ignores case.}
 
 \item{rel_eps}{Relative finite-difference step. If \code{NULL}, a method-specific
 default is used.}

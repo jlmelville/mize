@@ -57,6 +57,26 @@ test_that("partial choices and ignored controls keep their meaning", {
   )
 })
 
+test_that("HZ is case insensitive for CG, the search and both estimates", {
+  fit <- function(cg_update, line_search, step0, step_next_init) {
+    mize(
+      rb0,
+      rosenbrock_fg,
+      method = "CG",
+      cg_update = cg_update,
+      line_search = line_search,
+      step0 = step0,
+      step_next_init = step_next_init,
+      max_iter = 4,
+      store_progress = TRUE
+    )
+  }
+  expect_identical(
+    fit("hz", "hZ", "Hz", "HZ"),
+    fit("HZ", "Hager-Zhang", "hz", "hz")
+  )
+})
+
 test_that("range errors distinguish strict and inclusive bounds", {
   expect_control_error("0 < c1 < 1", c1 = 0)
   expect_control_error("c1 < c2 < 1 .*c1 = 0[.]25", c1 = 0.25, c2 = 0.25)

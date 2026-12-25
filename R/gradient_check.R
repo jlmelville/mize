@@ -21,7 +21,8 @@
 #'
 #' @param fg Function and gradient list. See the documentation of [mize()].
 #' @param par Parameter vector where the gradient should be checked.
-#' @param method Finite-difference method: either `"central"` or `"forward"`.
+#' @param method Finite-difference method, either `"central"` or `"forward"`.
+#'   Matching ignores case.
 #' @param rel_eps Relative finite-difference step. If `NULL`, a method-specific
 #'   default is used.
 #' @param abs_eps Non-negative scalar added to each finite-difference step.
@@ -74,6 +75,9 @@ check_mize_gradient <- function(
   abs_eps = 0,
   ...
 ) {
+  if (is.character(method)) {
+    method <- tolower(method)
+  }
   method <- match.arg(method)
   mize_check_gradient_inputs(fg, par)
 

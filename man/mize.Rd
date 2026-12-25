@@ -399,6 +399,9 @@ function can save time if there is a lot of shared work.
 }
 \section{Optimization Methods}{
 
+Optimizer choices are case insensitive. For example, \code{cg_update = "HZ"}
+and \code{cg_update = "hz"} select the same update.
+
 The \code{method} specifies the optimization method:
 \itemize{
 \item \code{"SD"} is steepest descent. The negative gradient can be combined
@@ -431,7 +434,7 @@ steepest descent if conjugacy is lost. The default.
 \item \code{"HS+"} Hestenes and Stiefel with a nonnegative coefficient.
 \item \code{"LS"} The method of Liu and Storey.
 \item \code{"DY"} The method of Dai and Yuan.
-\item \code{"HZ"} The Hager-Zhang update with theta = 2.
+\item \code{"HZ"} The Hager-Zhang (2005) update with theta = 2.
 \item \code{"HZ+"} The same update with the original CG_DESCENT lower bound.
 \item \code{"HZ2013"} The full-space update of Hager and Zhang (2013),
 equations (2.8) and (2.10), with theta = 1 and eta = 0.4. The
@@ -544,8 +547,7 @@ For \eqn{p = -g}, this becomes
 \eqn{1 / \Vert g \Vert_2}{1 / sqrt(sum(g^2))}.
 \item \code{"schmidt"} uses \eqn{1 / \Vert g \Vert_1}{1 / sum(abs(g))},
 as in Schmidt's \code{minFunc.m}.
-\item \code{"hz"}: The method suggested by Hager and Zhang (2006) for
-the CG_DESCENT software.
+\item \code{"HZ"} uses the initial estimate in Hager and Zhang (2006), step I0.
 }
 
 These arguments can be abbreviated.
@@ -558,8 +560,8 @@ momentum restart reuses the \code{step0} rule.
 iteration, subject to \code{ls_max_alpha_mult}. It applies that multiplier
 to the new direction without an extra function evaluation. After a
 zero step or a momentum restart, it uses the \code{step0} rule again.
-\item \code{"hz"}: The QuadStep method of Hager and Zhang (2006) for
-the CG_DESCENT software.
+\item \code{"HZ"} uses the QuadStep estimate and fallback in Hager and
+Zhang (2006), steps I1 and I2.
 \item A positive number such as \code{1} starts each search at that length.
 \item \code{"BB1"} and \code{"BB2"} use the last displacement and change in gradient
 to estimate a step length. \code{"BB-alt"} alternates them, starting with
@@ -601,6 +603,8 @@ The \code{"Hager-Zhang"} Wolfe line search method defaults to the standard
 curvature condition and the approximate Armijo condition (i.e. approximate
 Wolfe conditions). The default step size initialization methods are those
 used by Hager and Zhang (2006) in the description of CG_DESCENT.
+See \code{vignette("methods", package = "mize")} for help choosing a line
+search and an initial step estimate.
 
 With \code{method = "DBD"}, \code{line_search} is ignored because DBD controls both the search direction
 and the step size. The following parameters control its coordinatewise step sizes:
@@ -898,7 +902,7 @@ tolerances request a gradient. Cached values are reused and new calls
 count toward the hard budgets. Increasing the interval can save calls
 for methods that would otherwise omit these evaluations, at the cost
 of later detection. With both objective tolerances disabled, DBD uses
-the gradient-only fallback for \code{step0 = "hz"} at the origin unless the
+the gradient-only fallback for \code{step0 = "HZ"} at the origin unless the
 objective is already available.
 
 Other ways for the optimization to terminate are if an iteration generates
@@ -969,10 +973,12 @@ Gilbert, J. C., & Nocedal, J. (1992). Global convergence properties of conjugate
 Hager, W. W., & Zhang, H. (2005).
 A new conjugate gradient method with guaranteed descent and an efficient line search.
 \emph{SIAM Journal on Optimization}, \emph{16}(1), 170-192.
+\doi{10.1137/030601880}
 
 Hager, W. W., & Zhang, H. (2006).
 Algorithm 851: CG_DESCENT, a conjugate gradient method with guaranteed descent.
 \emph{ACM Transactions on Mathematical Software (TOMS)}, \emph{32}(1), 113-137.
+\doi{10.1145/1132973.1132979}
 
 Hager, W. W., & Zhang, H. (2013).
 The limited memory conjugate gradient method.
