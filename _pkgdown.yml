@@ -38,6 +38,8 @@ navbar:
           href: articles/mize.html
         - text: Choosing methods and tuning
           href: articles/methods.html
+        - text: Gauss-Newton for nonlinear least squares
+          href: articles/gauss-newton.html
         - text: Spectral steps
           href: articles/spectral.html
         - text: Preconditioning CG and truncated Newton
@@ -90,6 +92,7 @@ articles:
     contents:
       - mize
       - methods
+      - articles/gauss-newton
       - spectral
       - preconditioning
       - convergence

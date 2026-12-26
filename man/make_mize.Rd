@@ -72,8 +72,12 @@ scaling before the first quasi-Newton update if it has positive curvature;
 L-BFGS applies it at every iteration with stored curvature history. Ignored
 otherwise.}
 
-\item{memory}{Number of curvature pairs to store for L-BFGS or its use as a
-CG or TN preconditioner. Must be a positive integer.}
+\item{memory}{Maximum number of curvature pairs to keep for L-BFGS or its
+use as a CG or TN preconditioner. Must be a positive integer. For
+\code{method = "L-BFGS"}, try \code{memory = 20} in place of the default 5 when
+evaluations are expensive or a tight gradient tolerance takes many
+iterations to reach. With many parameters and cheap gradients, the
+extra vector operations can make the fit slower.}
 
 \item{cg_update}{Type of update to use for the \code{"CG"} method. See
 "Optimization Methods" in \code{\link[=mize]{mize()}}. \code{"HZ2013"} requires unpreconditioned CG.

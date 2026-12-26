@@ -67,7 +67,7 @@
 #' * `ls_reason`: Reason the line search stopped.
 #' * `ls_outcome`: Kind of point selected by the line search.
 #' * `ls_nf`, `ls_ng`: Function and gradient callbacks owned by the line search.
-#' * `direction_reason`: Exact-Newton direction provenance.
+#' * `direction_reason`: How `"NEWTON"` computed its direction.
 #'
 #' See the 'Progress' section of [mize()] for diagnostic value meanings.
 #' @export

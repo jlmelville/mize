@@ -1,0 +1,609 @@
+---
+title: "Gauss-Newton for nonlinear least squares"
+description: >
+  Use the Jacobian of the residuals to supply curvature to mize.
+  See how diagonal damping can improve a growth curve fit and
+  make tomorrow's forecast worse.
+output: rmarkdown::html_document
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+options(width = 42)
+```
+
+All sixteen observations in our first example are positive. If we took
+the full step suggested by Gauss-Newton at the usual starting point,
+all sixteen fitted values would be negative. Fortunately, `mize()`
+only takes about a tenth of the step.
+
+You can try Gauss-Newton with `method = "NEWTON"`. If you're already
+calculating the derivatives of the residuals to get the gradient of
+the sum of squares, you've done most of the work.
+
+## Meyer's problem
+
+Let's fit the curve
+
+$$
+y(t) = a \exp\left(\frac{b}{t+c}\right)
+$$
+
+to the data from problem 10 of
+[Moré, Garbow and Hillstrom](https://doi.org/10.1145/355934.355936).
+We'll use their starting values for $a$, $b$ and $c$, in that order.
+
+```{r meyer}
+library(mize)
+
+t <- seq(50, 125, by = 5)
+y <- c(
+  34780,
+  28610,
+  23650,
+  19630,
+  16370,
+  13720,
+  11540,
+  9744,
+  8261,
+  7030,
+  6005,
+  5147,
+  4427,
+  3820,
+  3307,
+  2872
+)
+start <- c(0.02, 4000, 250)
+
+residual <- function(p) {
+  p[1] * exp(p[2] / (t + p[3])) - y
+}
+```
+
+Here a residual is the fitted value minus the observation. We want
+to minimize the sum of the squares of these residuals. What happens
+to residual $i$ if we increase $a$ slightly? Its derivative
+with respect to $a$ is just the exponential part of the curve. For
+$b$ we get the fitted value divided by $t_i + c$. Multiply that last
+derivative by $-b/(t_i + c)$ and we have the derivative with respect
+to $c$ as well.
+
+Putting these three columns together gives us the *Jacobian* $J$.
+There's one row per observation and one column per parameter.
+
+```{r jacobian}
+jacobian <- function(p) {
+  d <- t + p[3]
+  da <- exp(p[2] / d)
+  db <- p[1] * da / d
+  dc <- -p[2] * db / d
+  cbind(a = da, b = db, c = dc)
+}
+head(jacobian(start), 3)
+```
+
+## What goes in `hs`?
+
+Write $r$ for the vector of residuals. Differentiating $f = \sum_i r_i^2$
+gives us the gradient $2J^\mathsf{T}r$. Differentiate again and we get
+two terms, depending on whether we differentiate $r$ or $J$.
+
+$$
+\nabla^2 f = 2J^\mathsf{T}J + 2\sum_i r_i \nabla^2 r_i
+$$
+
+The second term involves the second derivatives of every residual.
+Gauss-Newton leaves it out. If we can fit the data exactly, all the
+$r_i$ are zero at the solution and we haven't lost anything there.
+Even when the fit isn't perfect, it's tempting to see what we can
+get away with for the price of one more call to `crossprod()`.
+
+```{r callbacks}
+fg <- list(
+  fn = function(p) sum(residual(p)^2),
+  gr = function(p) {
+    r <- residual(p)
+    J <- jacobian(p)
+    drop(2 * crossprod(J, r))
+  },
+  hs = function(p) {
+    2 * crossprod(jacobian(p))
+  }
+)
+check <- check_mize_gradient(fg, start)
+check$max_rel_error
+```
+
+`drop()` turns the single column returned by `crossprod(J, r)` into
+the vector `mize()` expects for the gradient. The gradient check compares
+`gr` with numerical derivatives of `fn`. It doesn't check `hs`.
+
+If you prefer to minimize *half* the sum of squares, leave out the
+factor of two in both `gr` and `hs`. For the mean squared error,
+divide each of the three results in the example above by the number
+of observations.
+
+```{r fit}
+gn <- mize(
+  start,
+  fg,
+  method = "NEWTON",
+  store_progress = TRUE
+)
+print(gn$par, digits = 5)
+fg$fn(gn$par)
+```
+
+That's the value of about 87.95 reported by Moré and colleagues.
+How much difference did supplying the extra information make?
+
+```{r compare}
+lb <- mize(start, fg)
+lb20 <- mize(start, fg, memory = 20)
+
+result <- function(fit) {
+  c(
+    RSS = round(fg$fn(fit$par), 3),
+    nf = fit$nf,
+    ng = fit$ng,
+    nh = fit$nh
+  )
+}
+rbind(
+  "L-BFGS" = result(lb),
+  "L-BFGS (20)" = result(lb20),
+  "Gauss-Newton" = result(gn)
+)
+lb$terminate$what
+```
+
+L-BFGS ignores `hs`, so we can pass exactly the same `fg` to all
+three fits. Giving it room to remember twenty pairs of vectors instead
+of five made very little difference here. Both fits stopped with a
+residual sum of squares of about 112,000. In fact, the default fit
+satisfied the relative change tolerance.
+
+```{r residuals, echo = FALSE, fig.width = 5.8, fig.height = 3.65, dpi = 160, out.width = "100%", fig.alt = "Residuals against t. The dashed L-BFGS curve falls from 145 to about minus 100 and then rises to 118. The solid Gauss-Newton curve stays within six units of zero.", fig.cap = "The default L-BFGS fit overshoots the first observation, falls below the next seven and overshoots the last eight. With Gauss-Newton every residual is less than six in absolute value."}
+plot_residuals <- function() {
+  old <- par(
+    bg = "white",
+    mar = c(3.4, 4.6, 0.5, 0.6),
+    mgp = c(2.7, 0.7, 0),
+    las = 1
+  )
+  on.exit(par(old))
+  ink <- "#203646"
+  cols <- c("L-BFGS" = "#B54B19", "Gauss-Newton" = "#00776A")
+  ticks <- seq(-100, 150, 50)
+  plot(
+    t,
+    residual(lb$par),
+    xlab = "t",
+    ylab = "Fitted minus observed",
+    ylim = c(-115, 160),
+    type = "n",
+    axes = FALSE,
+    col.lab = ink
+  )
+  abline(h = ticks, col = "#DEE6EB")
+  axis(1, at = seq(50, 125, 15), col = NA, col.axis = ink)
+  axis(2, at = ticks, col = NA, col.axis = ink)
+  lines(
+    t,
+    residual(lb$par),
+    type = "o",
+    pch = 17,
+    lty = 2,
+    lwd = 2,
+    col = cols[1]
+  )
+  lines(t, residual(gn$par), type = "o", pch = 16, lwd = 2, col = cols[2])
+  legend(
+    "top",
+    names(cols),
+    bty = "n",
+    text.col = ink,
+    col = cols,
+    pch = c(17, 16),
+    lty = c(2, 1),
+    lwd = 2
+  )
+}
+plot_residuals()
+```
+
+Gauss-Newton used fewer function and gradient evaluations (`nf` and
+`ng`). It also made `r gn$nh` calls to `hs`. Every one of those
+calls involves calculating the Jacobian again, and `mize()` has to
+factor the resulting matrix. With three parameters the matrix is
+only three by three.
+
+## Why leave out the second derivatives?
+
+Suppose we move the parameters by $s$. If we only keep the linear
+part of the change in each residual, the new residuals are
+approximately $r + Js$. We can now find the best $s$ by ordinary
+linear least squares. The normal equations are
+
+$$
+J^\mathsf{T}J s = -J^\mathsf{T}r.
+$$
+
+Multiply both sides by two and this is exactly the system `"NEWTON"`
+solves with our `hs` and `gr`. Let's try it ourselves for the first
+step. We can use `qr.solve()` on the rectangular Jacobian directly.
+
+```{r full-step}
+J <- jacobian(start)
+r <- residual(start)
+s <- qr.solve(J, -r)
+print(start + s, digits = 5)
+```
+
+There's the problem. The new value of $a$ would be negative. No matter
+what the other two parameters do, multiplying an exponential by a
+negative number is going to give us a negative fitted value.
+
+How well did we think we were going to do?
+
+```{r prediction}
+signif(
+  c(
+    start = sum(r^2),
+    predicted = sum((r + J %*% s)^2),
+    actual = fg$fn(start + s)
+  ),
+  4
+)
+```
+
+We were expecting to reduce the sum of squares from about 1.7 billion
+to 545. Instead we'd have increased it to nearly 40 billion.
+
+The line search evaluates the original sum of squares at points
+$p + \alpha s$. We can see how much of each step it took by looking
+at `alpha`. The first row of `progress` is the starting point, so
+we'll leave that out.
+
+```{r steps}
+steps <- gn$progress[-1, ]
+round(steps$alpha, 3)
+steps$f[1]
+table(steps$direction_reason)
+```
+
+On the first iteration the multiplier is about 0.107. That's enough
+to bring the sum of squares down to about 1.4 billion. By the fifth
+iteration we're taking the full step. `"hessian_solve"` tells us that
+`mize()` used the matrix we supplied to get the direction. We'd see
+the same label if we supplied the exact Hessian.
+
+## A better starting point?
+
+Seeing as L-BFGS got the sum of squares down from over a billion to
+112,000, we could save Gauss-Newton some work by starting it there.
+
+```{r restart}
+retry <- mize(
+  lb$par,
+  fg,
+  method = "NEWTON",
+  store_progress = TRUE
+)
+result(retry)
+retry$terminate$what
+round(retry$progress$alpha[2:6], 4)
+```
+
+So much for saving work. From the original starting point we needed
+`r gn$iter` iterations. From the L-BFGS fit we've used `r retry$iter`
+and still have a long way to go. The first few multipliers are tiny.
+What would the first full step have done this time?
+
+```{r second-step}
+p <- lb$par
+s2 <- qr.solve(jacobian(p), -residual(p))
+fg$fn(p + s2)
+```
+
+Over 400 billion! If you have a choice of starting values it's worth
+trying more than one, even if the choice looks fairly obvious from
+the initial sum of squares.
+
+```{r checks, include = FALSE}
+stopifnot(
+  check$max_rel_error < 1e-5,
+  abs(fg$fn(gn$par) - 87.945855) < 0.001,
+  max(abs(residual(gn$par))) < 6,
+  abs(fg$fn(lb$par) - 112123) < 100,
+  abs(fg$fn(lb20$par) - 112123) < 100,
+  lb$terminate$what == "rel_tol",
+  gn$nf < lb$nf,
+  gn$ng < lb$ng,
+  all(steps$direction_reason == "hessian_solve"),
+  (start + s)[1] < 0,
+  abs(sum((r + J %*% s)^2) - 545) < 1,
+  fg$fn(start + s) > 3.9e10,
+  abs(steps$alpha[1] - 0.107) < 0.001,
+  abs(steps$f[1] / fg$fn(start + steps$alpha[1] * s) - 1) < 1e-5,
+  abs(steps$alpha[5] - 1) < 1e-6,
+  retry$terminate$what == "max_iter",
+  fg$fn(retry$par) > 1e4,
+  fg$fn(lb$par + s2) > 4e11
+)
+```
+
+There's also a numerical disadvantage to forming `crossprod(J)`.
+If two columns of $J$ are nearly proportional, it's already difficult
+to distinguish the effects of the two parameters. Forming
+$J^\mathsf{T}J$ squares the condition number in the 2-norm. If the Cholesky
+factorization fails, `"NEWTON"` falls back to steepest descent and
+you'll see `"cholesky_fallback"` in `direction_reason`. Check the
+Jacobian and the [parameter scales](troubleshooting.html) if this
+keeps happening.
+
+For more on the relationship between Gauss-Newton, Newton's method
+and linear least squares, see Chapter 10 of
+[Nocedal and Wright](https://doi.org/10.1007/978-0-387-40065-5).
+
+## A better fit and a worse forecast
+
+How much will a chick weigh tomorrow? R's `ChickWeight` data set
+contains weights in grams at two-day intervals up to day 20, with
+one more weighing on day 21. Let's fit a logistic growth curve to
+the first eleven weights of chick 38 and save the last one to see
+how we did.
+
+$$
+w(t) = \frac{A}{1 + \exp(-(t - m)/s)}
+$$
+
+According to this model the chick's weight approaches $A$ kg.
+On day $m$ it's halfway there. The larger $s$ is, the longer it
+takes to get from, say, a quarter to three quarters of the way
+there. Our three parameters are $A$, $m$ and $\log s$, in that
+order. Taking logs lets us keep $s$ positive.
+
+```{r growth-curve}
+chick <- function(id) {
+  subset(ChickWeight, Chick == id)
+}
+
+growth <- function(p, day) {
+  z <- (day - p[2]) * exp(-p[3])
+  p[1] * plogis(z)
+}
+```
+
+### Diagonal damping
+
+What if we can make a large change to $A$ and compensate for it
+almost exactly by changing $m$? Gauss-Newton can suggest a very long
+step that way. The line search can shorten it, but that shortens
+the step in *every* parameter. Let's try increasing each diagonal
+entry of the matrix returned by `hs` by a small fraction, say 0.1%.
+
+Why should that help? Each diagonal entry of $J^\mathsf{T}J$ is the
+sum of squares of one column of $J$. Increasing it makes a large
+step in the corresponding parameter more expensive in the linear
+least squares problem, even when the effects of two such steps
+cancel out. This is called *diagonal damping*. It can change the
+direction of the step. The line search still uses the original
+objective and gradient.
+
+We'll work in kilograms and minimize the mean squared error.
+
+In R, `dlogis(z)` gives us the derivative of `plogis(z)`. Multiply it by $A$
+and the derivative of $z$ with respect to $m$ or $\log s$ to get
+the second or third column of the Jacobian.
+
+```{r fit-chick}
+fit_chick <- function(id, damping = 0) {
+  d <- subset(chick(id), Time <= 20)
+  kg <- d$weight / 1000
+  n <- nrow(d)
+  r <- function(p) growth(p, d$Time) - kg
+  J <- function(p) {
+    rate <- exp(-p[3])
+    z <- (d$Time - p[2]) * rate
+    b <- p[1] * dlogis(z)
+    cbind(plogis(z), -b * rate, -b * z)
+  }
+  fg <- list(
+    fn = function(p) mean(r(p)^2),
+    gr = function(p) {
+      drop(2 * crossprod(J(p), r(p)) / n)
+    },
+    hs = function(p) {
+      B <- 2 * crossprod(J(p)) / n
+      diag(B) <- (1 + damping) * diag(B)
+      B
+    }
+  )
+  start <- c(1.2 * max(kg), 10, log(5))
+  mize(start, fg, method = "NEWTON")
+}
+```
+
+We'll start both fits with a final weight 20% above the largest
+weight we've seen so far, $m = 10$ days and $s = 5$ days. The
+damping fraction is fixed for the whole run. There's nothing
+particularly special about 0.001.
+
+```{r chick-38}
+plain38 <- fit_chick(38)
+damped38 <- fit_chick(38, damping = 0.001)
+plain38$terminate$what
+damped38$terminate$what
+```
+
+Both runs used up all 100 iterations. Let's see what we got for
+our trouble. We'll convert the root mean squared error (RMSE) and
+the weights on days 20 and 21 back to grams. We'll leave $A$ in kg.
+
+```{r chick-weights}
+weigh <- function(fit) {
+  w <- 1000 * growth(fit$par, 20:21)
+  estimates <- c(
+    RMSE = 1000 * sqrt(fit$f),
+    day20 = w[1],
+    day21 = w[2],
+    A = fit$par[1]
+  )
+  round(estimates, 2)
+}
+rbind(
+  Plain = weigh(plain38),
+  Damped = weigh(damped38)
+)
+```
+
+Damping more than halved the RMSE. But a ten-kilogram chicken?
+And without damping we're up to fifteen.
+
+The fitted midpoints are around day `r round(plain38$par[2])`
+without damping and day `r round(damped38$par[2])` with it. We've
+only seen the first 20 days. When $t$ is this far below $m$, the
+exponential in the denominator is much larger than one, so
+
+$$
+w(t) \approx A e^{(t-m)/s} = (A e^{-m/s}) e^{t/s}.
+$$
+
+Now we can see how to increase $A$ and get away with it. Double
+$A$ and add $s \log 2$ to $m$ and we get exactly the same
+exponential curve. That's why the first two columns of the
+Jacobian are nearly proportional. We can fit this part of the
+growth curve quite well and still know very little about the
+eventual weight.
+
+### What happened on day 21?
+
+```{r chick-38-observed}
+tail(chick(38), 2)
+```
+
+The undamped forecast was only 0.08 g out! How did we manage
+that? On day 20 the fitted weight was about 15 g too low. The
+curve then gained 25 g in a day when the chick gained only 10 g.
+The two errors almost exactly cancelled. With damping we got
+day 20 about right, but the curve still gained another 27 g.
+That left us more than 16 g too high on day 21.
+
+Chick 29 weighed just one gram less on day 20. Let's try the
+same thing again.
+
+```{r chick-29}
+plain29 <- fit_chick(29)
+damped29 <- fit_chick(29, damping = 0.001)
+rbind(
+  Plain = weigh(plain29),
+  Damped = weigh(damped29)
+)
+tail(chick(29), 2)
+```
+
+```{r growth-forecasts, echo = FALSE, fig.width = 5.6, fig.height = 3.5, dpi = 160, out.width = "100%", fig.alt = "Both chicks weigh about 280 g on day 20. The plain curves reach about 290 g on day 21 and the damped curves about 306 g. Chick 38 weighs 290 g and chick 29 weighs 309 g.", fig.cap = "The dots show the last three weights used in each fit. The open diamond is the weight we kept back for the forecast."}
+plot_forecasts <- function() {
+  old <- par(
+    mfrow = c(1, 2),
+    bg = "white",
+    mar = c(2.1, 2.8, 2, 0.6),
+    oma = c(1.7, 1.5, 0, 0),
+    mgp = c(1.8, 0.5, 0),
+    las = 1
+  )
+  on.exit(par(old))
+  ink <- "#203646"
+  cols <- c(Plain = "#00776A", Damped = "#944577")
+  days <- seq(16, 21, length.out = 101)
+  panel <- function(id, plain, damped) {
+    d <- subset(chick(id), Time >= 16)
+    plot(
+      days,
+      1000 * growth(plain$par, days),
+      type = "n",
+      axes = FALSE,
+      xlab = "",
+      ylab = "",
+      ylim = c(175, 320),
+      main = paste("Chick", id),
+      col.main = ink
+    )
+    ticks <- seq(180, 300, 40)
+    abline(h = ticks, col = "#DEE6EB")
+    axis(1, at = c(16, 18, 20, 21), col = NA, col.axis = ink)
+    axis(2, at = ticks, col = NA, col.axis = ink)
+    lines(days, 1000 * growth(plain$par, days), col = cols["Plain"], lwd = 2)
+    lines(
+      days,
+      1000 * growth(damped$par, days),
+      col = cols["Damped"],
+      lwd = 2,
+      lty = 2
+    )
+    points(
+      d$Time,
+      d$weight,
+      pch = ifelse(d$Time == 21, 23, 16),
+      col = ink,
+      bg = "white",
+      lwd = 2,
+      cex = 1.2
+    )
+  }
+  panel(38, plain38, damped38)
+  legend(
+    "topleft",
+    names(cols),
+    col = cols,
+    text.col = ink,
+    lwd = 2,
+    lty = c(1, 2),
+    bg = "white",
+    box.col = NA
+  )
+  panel(29, plain29, damped29)
+  mtext("Day", 1, outer = TRUE, col = ink)
+  mtext("Weight (g)", 2, outer = TRUE, las = 0, col = ink)
+}
+plot_forecasts()
+```
+
+This time the chick gained 30 g and the damped forecast was
+within 4 g of the observed weight. Damping reduced the RMSE for
+both chicks. We picked these two because they give opposite
+answers to the forecasting question. To find out how well the
+curves predict tomorrow's weight, we'd have to repeat the exercise
+with more chicks, keeping the last weight out of each fit.
+
+```{r growth-checks, include = FALSE}
+check_chick <- function(id, plain, damped) {
+  d <- chick(id)
+  train <- subset(d, Time <= 20)
+  observed <- d$weight[d$Time == 21]
+  stopifnot(nrow(train) == 11, length(observed) == 1)
+  for (fit in list(plain, damped)) {
+    error <- 1000 * growth(fit$par, train$Time) - train$weight
+    stopifnot(
+      fit$terminate$what == "max_iter",
+      isTRUE(all.equal(mean(error^2), 1e6 * fit$f)),
+      fit$par[2] > 20
+    )
+  }
+  stopifnot(damped$f < plain$f)
+  forecast <- 1000 * c(growth(plain$par, 21), growth(damped$par, 21))
+  abs(forecast - observed)
+}
+err38 <- check_chick(38, plain38, damped38)
+err29 <- check_chick(29, plain29, damped29)
+stopifnot(
+  err38[1] < 1,
+  err38[2] > 15,
+  err29[1] > 15,
+  err29[2] < 4,
+  damped38$f < plain38$f / 4
+)
+```

@@ -58,7 +58,7 @@ initialized step length, if available.
 \item \code{ls_reason}: Reason the line search stopped.
 \item \code{ls_outcome}: Kind of point selected by the line search.
 \item \code{ls_nf}, \code{ls_ng}: Function and gradient callbacks owned by the line search.
-\item \code{direction_reason}: Exact-Newton direction provenance.
+\item \code{direction_reason}: How \code{"NEWTON"} computed its direction.
 }
 
 See the 'Progress' section of \code{\link[=mize]{mize()}} for diagnostic value meanings.

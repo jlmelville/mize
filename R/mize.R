@@ -13,11 +13,12 @@
 #' * `fg`. (Optional) function which calculates the function and gradient in the
 #'   same routine. Takes a vector of parameters and returns a list containing
 #'   the function result as `fn` and the gradient result as `gr`.
-#' * `hs`. (Optional) Hessian of the function. Takes a vector of parameters and
-#'   returns a square matrix with dimensions the same as the length of the input
-#'   vector, containing the second derivatives. For `"NEWTON"`, it may also
-#'   return a vector, which is treated as the diagonal of the Hessian. Required
-#'   by `"PHESS"` and by `"NEWTON"` when no `hi` function is provided.
+#' * `hs`. (Optional) Hessian or an approximation. Given `par`, return a
+#'   finite symmetric numeric matrix with `length(par)` rows and columns.
+#'   For a block diagonal Hessian with identical blocks, you can return
+#'   one block. For `"NEWTON"`, a finite numeric vector of length
+#'   `length(par)` supplies the diagonal instead. `"PHESS"` requires `hs`,
+#'   as does `"NEWTON"` when no `hi` function is provided.
 #' * `hi`. (Optional) inverse Hessian or an approximation. Given `par`, return
 #'   a finite numeric vector of length `length(par)` for a diagonal
 #'   approximation to the inverse Hessian, or a finite symmetric numeric
@@ -99,9 +100,9 @@
 #' step uses at most 40 iterations of linear conjugate gradient. Starting
 #' from the previous direction can require one extra Hessian-vector product
 #' before the inner iterations begin.
-#' * `"NEWTON"` is Newton's method using a Hessian or inverse Hessian
-#' supplied in `fg`. It is supported, but is less commonly used than the
-#' quasi-Newton and truncated Newton methods.
+#' * `"NEWTON"` uses the Hessian or inverse Hessian supplied in `fg`.
+#' For a sum of squared residuals with residual Jacobian `J`, returning
+#' `2 * crossprod(J)` from `fg$hs` gives the Gauss-Newton approximation.
 #' * `"PHESS"` factors the positive-definite Hessian returned by `fg$hs`
 #' at the starting point and reuses that factorization for every step.
 #' This experimental method may change without the same compatibility
@@ -419,7 +420,7 @@
 #'   line search, excluding its cached starting point. An objective-only
 #'   Hager-Zhang initializer probe is included in `ls_nf`.
 #'
-#' Exact Newton (`method = "NEWTON"`) may add `direction_reason`, which records
+#' Newton's method (`method = "NEWTON"`) may add `direction_reason`, which records
 #' how its direction was produced: `"hessian_solve"`, `"hessian_diagonal"`,
 #' `"inverse_hessian_multiply"`, `"inverse_hessian_diagonal"`,
 #' `"cholesky_fallback"`, or `"direction_check_fallback"`. The two fallback
@@ -577,8 +578,12 @@
 #' scaling before the first quasi-Newton update if it has positive curvature;
 #' L-BFGS applies it at every iteration with stored curvature history. Ignored
 #' otherwise.
-#' @param memory Number of curvature pairs to store for L-BFGS or its use as a
-#'   CG or TN preconditioner. Must be a positive integer.
+#' @param memory Maximum number of curvature pairs to keep for L-BFGS or its
+#'   use as a CG or TN preconditioner. Must be a positive integer. For
+#'   `method = "L-BFGS"`, try `memory = 20` in place of the default 5 when
+#'   evaluations are expensive or a tight gradient tolerance takes many
+#'   iterations to reach. With many parameters and cheap gradients, the
+#'   extra vector operations can make the fit slower.
 #' @param cg_update Type of update to use for the `"CG"` method. For
 #' details see the "CG" subsection of the "Optimization Methods" section.
 #' Ignored if `method` is not `"CG"`.

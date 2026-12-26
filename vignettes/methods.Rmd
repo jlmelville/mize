@@ -80,17 +80,37 @@ stopping rules and budgets affect the result being compared.
 | `"L-BFGS"` | You need a general smooth-problem baseline | `memory` trades curvature history for storage |
 | `"BFGS"` | Dense state is affordable | Inverse-Hessian storage is quadratic in the parameter count |
 | `"SR1"` | You want a dense alternative to BFGS | Safeguards may fall back to BFGS or steepest descent |
-| `"NEWTON"` | A reliable Hessian or inverse Hessian is available | Construction and factorization can dominate; inspect `direction_reason` after a fallback |
+| `"NEWTON"` | You can supply a Hessian, its inverse or a useful approximation | Building and factoring the matrix can be expensive. Check `direction_reason` for fallbacks. |
 | `"TN"` | The problem is large and Hessian-free inner work is acceptable | Supply `fg$hvp` or allow extra gradients for difference estimates |
 | `"CG"` | Low storage matters and you can tune a nonlinear-CG configuration | Update choice, scaling, and line-search behavior all matter |
 | `"SD"` | You need a baseline or know a suitable learning rate | Progress depends strongly on the step-size strategy |
 | `"NAG"` or `"Momentum"` | Momentum behavior is the subject of the experiment | Define a schedule and compare nonmonotone trajectories explicitly |
 | `"DBD"` | You want a per-coordinate adaptive learning-rate experiment | Its update controls both direction scaling and step size |
 
+For nonlinear least squares you may already have all the derivatives you
+need for `"NEWTON"`. [Gauss-Newton for nonlinear least
+squares](https://jlmelville.github.io/mize/dev/articles/gauss-newton.html)
+shows how to use the derivatives of the residuals to approximate the
+Hessian.
+
 The experimental `"PHESS"` method requires a positive-definite Hessian
 from `fg$hs` at the starting point. It reuses the Cholesky factorization
 on later steps. For background on the direction methods, see
 [Nocedal and Wright](https://doi.org/10.1007/978-0-387-40065-5).
+
+### How much should L-BFGS remember?
+
+By default L-BFGS keeps up to five pairs of vectors. Each pair records a
+change in the parameters and the corresponding change in the gradient.
+If function or gradient evaluations are expensive, or it takes a lot of
+iterations to get the gradient as small as you want, try `memory = 20`.
+
+With a full history that's four times as many vectors to store and use
+each time you calculate a direction. If you have a lot of parameters
+and a cheap gradient, five pairs can be faster even if you need more
+evaluations. Compare the two fits from the same starting point with the
+same stopping rules. Check the loss and gradient at the returned `par`
+before comparing elapsed times.
 
 ### Hessian-vector products for truncated Newton
 
