@@ -160,6 +160,9 @@ for sufficient decrease, with \verb{0 < c1 < 1}. Only Wolfe searches use
 finite number. See \code{\link[=mize]{mize()}} for the available search initializers.}
 
 \item{step_next_init}{Initial step for later Wolfe or backtracking searches.
+With the default L-BFGS and More-Thuente settings, disabling both
+objective tolerances makes the next search try 1 after a tie.
+See the 'Line Search' section of \code{\link[=mize]{mize()}}.
 \code{"previous"} reuses the last accepted step multiplier. When \code{c2} is
 close to 1, a Wolfe search can accept the same small multiplier on
 many successive iterations. Avoid \code{"previous"} with Armijo backtracking,
@@ -604,6 +607,14 @@ curvature condition and the exact Armijo condition to terminate the line
 search (i.e. Strong Wolfe conditions). The default step size initialization
 methods use the Rasmussen method for the first iteration and quadratic
 interpolation for subsequent iterations.
+
+With L-BFGS and More-Thuente, the default later estimate has one
+exception when both \code{abs_tol} and \code{rel_tol} are \code{NULL}. If a positive
+step leaves the objective exactly equal to its value at the start of
+that search, the next search tries a multiplier of 1. The usual step
+limits and acceptance tests still apply. A visible decrease restores
+quadratic interpolation. Set \code{step_next_init = "quadratic"} explicitly
+to use interpolation even after a tie.
 
 The \code{"Hager-Zhang"} Wolfe line search method defaults to the standard
 curvature condition and the approximate Armijo condition (i.e. approximate

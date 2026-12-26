@@ -238,6 +238,14 @@
 #' methods use the Rasmussen method for the first iteration and quadratic
 #' interpolation for subsequent iterations.
 #'
+#' With L-BFGS and More-Thuente, the default later estimate has one
+#' exception when both `abs_tol` and `rel_tol` are `NULL`. If a positive
+#' step leaves the objective exactly equal to its value at the start of
+#' that search, the next search tries a multiplier of 1. The usual step
+#' limits and acceptance tests still apply. A visible decrease restores
+#' quadratic interpolation. Set `step_next_init = "quadratic"` explicitly
+#' to use interpolation even after a tie.
+#'
 #' The `"Hager-Zhang"` Wolfe line search method defaults to the standard
 #' curvature condition and the approximate Armijo condition (i.e. approximate
 #' Wolfe conditions). The default step size initialization methods are those
@@ -636,6 +644,9 @@
 #' @param step0 Starting step length or initializer. AdGD requires a positive
 #'   finite number. See [mize()] for the available search initializers.
 #' @param step_next_init Initial step for later Wolfe or backtracking searches.
+#'   With the default L-BFGS and More-Thuente settings, disabling both
+#'   objective tolerances makes the next search try 1 after a tie.
+#'   See the 'Line Search' section of [mize()].
 #'   `"previous"` reuses the last accepted step multiplier. When `c2` is
 #'   close to 1, a Wolfe search can accept the same small multiplier on
 #'   many successive iterations. Avoid `"previous"` with Armijo backtracking,

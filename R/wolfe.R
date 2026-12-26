@@ -30,7 +30,8 @@ line_search <- function(
   local_combined_evaluation_limit = Inf,
   max_alpha_mult = Inf,
   eps = .Machine$double.eps,
-  window = 1
+  window = 1,
+  unit_on_tie = FALSE
 ) {
   bb <- is_bb_rule(initializer)
   if (bb) {
@@ -63,6 +64,7 @@ line_search <- function(
     search_line = search_line,
     first = first_alpha_initializer,
     initializer = initializer,
+    unit_on_tie = unit_on_tie,
     try_newton_step = try_newton_step,
     max_alpha_mult = max_alpha_mult,
     trial_gr = as.integer(trial_needs_gradient),
@@ -158,7 +160,13 @@ check_search_start <- function(opt, par, fg) {
   set_mize_termination(opt, terminate)
 }
 
-propose_search_start <- function(search, origin, evaluate_line, budget) {
+propose_search_start <- function(
+  search,
+  origin,
+  evaluate_line,
+  budget,
+  convergence
+) {
   rule <- search$initializer
   previous <- search$value
   alpha <- 0
@@ -181,9 +189,19 @@ propose_search_start <- function(search, origin, evaluate_line, budget) {
         search$eps
       )
     } else if (rule == "quadratic" && !is.null(search$previous_value)) {
-      # A window can accept an increase. The quadratic estimate needs
-      # a decrease, otherwise use the first-step rule below.
-      if (search$window == 1 || isTRUE(origin$value < search$previous_value)) {
+      # A rounded tie would give a quadratic estimate of zero. Use the
+      # current tolerances because mize_init() can override the factory.
+      if (
+        isTRUE(search$unit_on_tie) &&
+          previous > 0 &&
+          origin$value == search$previous_value &&
+          !has_objective_tolerance(convergence)
+      ) {
+        alpha <- 1
+      } else if (
+        search$window == 1 || isTRUE(origin$value < search$previous_value)
+      ) {
+        # Windowed backtracking reuses step0 without a strict decrease.
         alpha <- propose_quadratic_initial_alpha(
           search$previous_value,
           origin,
@@ -268,7 +286,13 @@ calculate_search <- function(opt, stage, sub_stage, par, fg, iter) {
       search$previous_value <- NULL
     }
   }
-  start <- propose_search_start(search, origin, evaluate, budget)
+  start <- propose_search_start(
+    search,
+    origin,
+    evaluate,
+    budget,
+    opt$convergence
+  )
   if (!is.null(search$bb_rule)) {
     search$used_pair <- start$used_pair
   }

@@ -1,5 +1,11 @@
 # mize 0.3.0.9000
 
+* When both `abs_tol` and `rel_tol` are `NULL`, L-BFGS with More-Thuente
+  now tries a unit step after a positive step leaves the objective
+  unchanged. This can prevent a failed search when rounding hides a
+  decrease. Ordinary `mize()` stopping and explicit `step_next_init`
+  settings are unchanged.
+
 * By default, stopping on `abs_tol` or `rel_tol` now requires the last
   objective change to be small compared with the net decrease since the
   first checked value. This helps when the objective is tiny or contains

@@ -204,7 +204,10 @@ mize_validate_initial_par <- function(par) {
 #' Additionally, optional convergence parameters may also be passed here, for
 #' use with [check_mize_convergence()]. They are optional here if you
 #' plan to call [mize_init()] later, or if you want to do your own
-#' convergence checking.
+#' convergence checking. Both objective tolerances default to `NULL` here.
+#' With L-BFGS and More-Thuente, the default `step_next_init` therefore
+#' tries 1 after a tie unless you enable either tolerance here or
+#' in [mize_init()].
 #'
 #' @param method Optimization method. See 'Details' of [mize()].
 #' @param cg_update Type of update to use for the `"CG"` method. See
@@ -719,6 +722,8 @@ resolve_line_search <- function(
   if (is.null(step0)) {
     step0 <- if (hz) "hz" else "rasmussen"
   }
+  # An explicit initializer (including "quadratic") takes precedence.
+  unit_on_tie <- method == "l-bfgs" && rule == "mt" && is.null(step_next_init)
   if (is.null(step_next_init)) {
     step_next_init <- if (hz) "hz" else "quad"
   }
@@ -775,6 +780,7 @@ resolve_line_search <- function(
       rule
     ),
     initializer = step_next_init,
+    unit_on_tie = unit_on_tie,
     initial_step_length = step0,
     try_newton_step = try_newton_step,
     local_function_evaluation_limit = ls_max_fn,

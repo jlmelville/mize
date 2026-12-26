@@ -137,6 +137,9 @@ for sufficient decrease, with \verb{0 < c1 < 1}. Only Wolfe searches use
 finite number. See \code{\link[=mize]{mize()}} for the available search initializers.}
 
 \item{step_next_init}{Initial step for later Wolfe or backtracking searches.
+With the default L-BFGS and More-Thuente settings, disabling both
+objective tolerances makes the next search try 1 after a tie.
+See the 'Line Search' section of \code{\link[=mize]{mize()}}.
 \code{"previous"} reuses the last accepted step multiplier. When \code{c2} is
 close to 1, a Wolfe search can accept the same small multiplier on
 many successive iterations. Avoid \code{"previous"} with Armijo backtracking,
@@ -272,7 +275,10 @@ must be called before optimization begins.
 Additionally, optional convergence parameters may also be passed here, for
 use with \code{\link[=check_mize_convergence]{check_mize_convergence()}}. They are optional here if you
 plan to call \code{\link[=mize_init]{mize_init()}} later, or if you want to do your own
-convergence checking.
+convergence checking. Both objective tolerances default to \code{NULL} here.
+With L-BFGS and More-Thuente, the default \code{step_next_init} therefore
+tries 1 after a tie unless you enable either tolerance here or
+in \code{\link[=mize_init]{mize_init()}}.
 }
 \examples{
 # Function to optimize and starting point

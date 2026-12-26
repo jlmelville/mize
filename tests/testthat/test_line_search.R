@@ -442,6 +442,85 @@ test_that("the Wolfe wrapper scales sub-epsilon nonzero directions", {
   expect_identical(result$sub_stage$value, expected_alpha)
 })
 
+test_that("L-BFGS tries one after a tie only without objective tolerances", {
+  # Both 1 and 1/2 have the same rounded loss. A unit step from 1/2
+  # reaches zero, the minimizer of the underlying quadratic.
+  fit <- function(..., offset = 2^53, step0 = 0.5) {
+    mize(
+      1,
+      list(fn = function(x) offset + x^2 / 2, gr = identity),
+      step0 = step0,
+      max_iter = 2,
+      store_progress = TRUE,
+      ...
+    )
+  }
+  hit <- fit(abs_tol = NULL, ginf_tol = 0, max_fg = 6)
+  expect_identical(hit$terminate$what, "ginf_tol")
+  expect_equal(hit$par, 0)
+  expect_equal(hit$progress$alpha_init[-1], c(0.5, 1))
+  expect_equal(hit$progress$alpha[-1], c(0.5, 1))
+  expect_equal(c(hit$nf, hit$ng), c(3, 3))
+  short <- fit(abs_tol = NULL, max_fg = 5)
+  expect_identical(short$terminate$what, "max_fg")
+  expect_equal(c(short$nf, short$ng), c(2, 2))
+
+  next_trial <- function(...) fit(...)$progress$alpha_init[3]
+  eps <- .Machine$double.eps
+  expect_identical(next_trial(), eps)
+  expect_identical(next_trial(rel_tol = NULL), eps)
+  expect_identical(next_trial(abs_tol = NULL, rel_tol = 0), eps)
+  expect_identical(next_trial(abs_tol = NULL, step_next_init = "quad"), eps)
+  expect_identical(next_trial(abs_tol = NULL, step_next_init = "previous"), 0.5)
+  expect_identical(next_trial(abs_tol = NULL, step_next_init = 0.75), 0.75)
+  expect_identical(next_trial(abs_tol = NULL, method = "BFGS"), eps)
+  expect_identical(next_trial(abs_tol = NULL, line_search = "Schmidt"), eps)
+  expect_identical(next_trial(abs_tol = NULL, ls_max_alpha_mult = 0.5), 0.25)
+  capped <- fit(abs_tol = NULL, ls_max_alpha = 0.75)
+  expect_identical(capped$progress$alpha_init[3], 1)
+  expect_identical(capped$progress$alpha[3], 0.75)
+
+  # A decrease of one representable increment still gives the usual
+  # quadratic estimate from a drop of 1/4 and a slope of -9/16.
+  near <- next_trial(abs_tol = NULL, offset = 2^50, step0 = 0.25)
+  expect_equal(near, 1.01 * 8 / 9)
+})
+
+test_that("L-BFGS resumes quadratic interpolation after a visible decrease", {
+  fg <- list(fn = function(x) 2^50 + x^4 / 2, gr = function(x) 2 * x^3)
+  fit <- mize(
+    1,
+    fg,
+    step0 = 0.03,
+    abs_tol = NULL,
+    try_newton_step = FALSE,
+    max_iter = 3,
+    store_progress = TRUE
+  )
+  p <- fit$progress
+  expect_identical(p$f[2], fg$fn(1))
+  expect_identical(p$alpha_init[3], 1)
+  expect_lt(p$f[3], p$f[2])
+  expect_equal(p$alpha_init[4], 2 * (p$f[3] - p$f[2]) / p$slope_init[4])
+})
+
+test_that("a saved L-BFGS search uses the tolerances set at initialization", {
+  fg <- list(fn = function(x) 2^53 + x^2 / 2, gr = identity)
+  opt <- make_mize(step0 = 0.5, abs_tol = 1e-8)
+  opt <- mize_init(opt, 1, fg, abs_tol = NULL)
+  first <- mize_step(opt, 1, fg)
+  saved <- unserialize(serialize(first, NULL))
+  second <- mize_step(saved$opt, saved$par, fg)
+  expect_identical(second$opt$last_step$alpha_init, 1)
+  expect_equal(second$par, 0)
+
+  opt <- mize_init(second$opt, 1, fg, rel_tol = 1e-8)
+  first <- mize_step(opt, 1, fg)
+  second <- mize_step(first$opt, first$par, fg)
+  expect_identical(first$opt$last_step$alpha_init, 0.5)
+  expect_identical(second$opt$last_step$alpha_init, .Machine$double.eps)
+})
+
 test_that("previous reuses the selected Wolfe multiplier without a probe", {
   x <- c(2, 1)
   fg <- list(

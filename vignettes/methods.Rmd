@@ -522,6 +522,48 @@ sets it for later searches. The defaults are `"rasmussen"` and `"quadratic"` for
 More-Thuente, Rasmussen, Schmidt and Armijo backtracking. Hager-Zhang
 defaults to `"HZ"` for both. To compare estimates, keep `line_search` fixed.
 
+What happens if a step moves the parameters but the objective values
+are exactly equal? A quadratic estimate based on the observed decrease
+would start the next search at machine epsilon. When both `abs_tol` and
+`rel_tol` are `NULL`, L-BFGS with More-Thuente tries 1 instead after a
+positive step ends in a tie. The usual step limits and Wolfe tests still
+apply. After a decrease, the next estimate is quadratic again.
+
+For example, adding a large constant to $x^2/2$ hides the decrease from
+$x = 1$ to $x = 0.5$. The gradient still tells us which way to move.
+
+```{r lbfgs-tie}
+tied <- mize(
+  1,
+  list(
+    fn = function(x) 2^53 + x^2 / 2,
+    gr = identity
+  ),
+  step0 = 0.5,
+  abs_tol = NULL,
+  rel_tol = NULL,
+  ginf_tol = 1e-6,
+  store_progress = TRUE
+)
+tied$progress[c("alpha_init", "alpha")]
+tied$par
+```
+
+```{r lbfgs-tie-check, include = FALSE}
+stopifnot(
+  tied$progress$f[2] == 2^53,
+  tied$progress$alpha_init[3] == 1,
+  tied$par == 0,
+  tied$terminate$what == "ginf_tol"
+)
+```
+
+Here the full step takes us to the minimum. Rounding can also hide an
+increase, so remove large constants from the objective when you can.
+An explicit `step_next_init` takes precedence. Choose `"quadratic"` to
+keep the quadratic estimate even after a tie, or `1` to try a full step
+on every later search.
+
 With `store_progress = TRUE`, compare the initial and accepted multipliers
 (`alpha_init` and `alpha`) in `res$progress`. `step` gives the distance moved
 in scaled parameter units. `ls_nf` and `ls_ng` count function and gradient
