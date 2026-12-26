@@ -1168,6 +1168,7 @@ test_that("convergence tolerances are null or finite nonnegative scalars", {
   for (argument in c(
     "abs_tol",
     "rel_tol",
+    "progress_tol",
     "grad_tol",
     "ginf_tol",
     "step_tol"

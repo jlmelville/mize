@@ -16,7 +16,8 @@ mize_init(
   rel_tol = abs_tol,
   grad_tol = NULL,
   ginf_tol = NULL,
-  step_tol = NULL
+  step_tol = NULL,
+  progress_tol = sqrt(.Machine$double.eps)
 )
 }
 \arguments{
@@ -41,13 +42,11 @@ to remove it.}
 \item{max_fg}{(Optional). Maximum number of function or gradient evaluations.
 See the 'Convergence' section of \code{\link[=mize]{mize()}} for details.}
 
-\item{abs_tol}{(Optional). Absolute tolerance for comparing two function
-evaluations. See the 'Convergence' section of \code{\link[=mize]{mize()}} for
-details.}
+\item{abs_tol}{Absolute tolerance for a change in objective value.
+Disabled by default. When enabled, \code{progress_tol} also applies.}
 
-\item{rel_tol}{(Optional). Relative tolerance for comparing two function
-evaluations. See the 'Convergence' section of \code{\link[=mize]{mize()}} for
-details.}
+\item{rel_tol}{Relative tolerance for a change in objective value.
+Defaults to \code{abs_tol}. When enabled, \code{progress_tol} also applies.}
 
 \item{grad_tol}{(Optional). Absolute tolerance for the length (l2-norm) of
 the gradient vector. See the 'Convergence' section of \code{\link[=mize]{mize()}}
@@ -59,6 +58,11 @@ of \code{\link[=mize]{mize()}} for details.}
 
 \item{step_tol}{(Optional). Absolute tolerance for the size of the parameter
 update. See the 'Convergence' section of \code{\link[=mize]{mize()}} for details.}
+
+\item{progress_tol}{Upper bound on the last absolute objective change as
+a fraction of the net decrease since the first checked objective.
+Applies to both \code{abs_tol} and \code{rel_tol}. Use \code{NULL} to omit this
+requirement. See the 'Convergence' section of \code{\link[=mize]{mize()}}.}
 }
 \value{
 Initialized optimizer.
@@ -85,7 +89,9 @@ callback still honors the configured hard budgets.
 
 Optional convergence parameters may also be passed here, for use with
 \code{\link[=check_mize_convergence]{check_mize_convergence()}}. They are optional if you do your own
-convergence checking.
+convergence checking. Omit \code{progress_tol} to keep the optimizer's
+current setting. Reinitialization clears the checked objective values
+used to measure progress.
 
 Details of the \code{fg} list can be found in the 'Details' section of
 \code{\link[=mize]{mize()}}.

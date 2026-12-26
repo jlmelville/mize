@@ -107,8 +107,10 @@ first$nf + first$ng
 ```
 
 The line search spent both trials and kept an improvement. The objective
-dropped by about 5 on a magnitude of 13 billion. That's a small enough
-relative change to stop the entire optimization on the first iteration.
+dropped by about 5 on a magnitude of 13 billion. That's a tiny relative
+change, but it accounts for all the progress so far, so `progress_tol`
+rules out an objective stop. What stopped us was `step_tol`. The
+parameters moved by less than a billionth.
 Increasing `max_fg` won't help here. We had `r 40 - first$nf - first$ng`
 evaluations left.
 
@@ -271,7 +273,7 @@ fit improved but spent the whole budget. Going straight from the
 original fit to the retry with both scales costs
 `r first$nf + first$ng` + `r scaled$nf + scaled$ng` =
 `r first$nf + first$ng + scaled$nf + scaled$ng` evaluations.
-Both stopped on relative objective change. The scaled fit has the lower
+The scaled fit stopped on absolute objective change. It has the lower
 objective and closely reproduces the predictions from `glm()`.
 
 What if we just let `mize()` use its defaults?
@@ -295,12 +297,13 @@ I'd look at the model.
 
 ```{r check-example, include = FALSE}
 stopifnot(
-  first$terminate$what == "rel_tol",
+  first$terminate$what == "step_tol",
+  first$progress$step[2] < 1e-9,
   first$iter == 1,
   tail(first$progress$ls_outcome, 1) == "improving_fallback",
   diff(range(mu(first$par))) < 2,
   tail(bigger$progress$ls_outcome, 1) == "no_step",
-  scaled$terminate$what == "rel_tol",
+  scaled$terminate$what == "abs_tol",
   scaled$f < first$f,
   isTRUE(all.equal(scaled$f, fg$fn(scaled$par))),
   abs(weighted.mean(year, y) - weighted.mean(year, mu(scaled$par))) < 0.0005,

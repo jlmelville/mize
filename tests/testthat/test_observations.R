@@ -92,6 +92,17 @@ test_that("a cached nonfinite gradient cannot generate a direction", {
   }
 })
 
+test_that("either objective tolerance requests a value, even at zero", {
+  fg <- list(fn = function(x) x^2 / 2, gr = identity)
+  calls <- function(...) {
+    opt <- make_mize(par = 1, fg = fg, ...)
+    mize_step_summary(opt, 1, fg)$nf
+  }
+  expect_equal(calls(progress_tol = 0.1), 0)
+  expect_equal(calls(abs_tol = 0, rel_tol = NULL), 1)
+  expect_equal(calls(abs_tol = NULL, rel_tol = 0), 1)
+})
+
 test_that("change tests compare distinct checked iterations, including zero", {
   fg <- list(fn = function(x) x^2 / 2, gr = identity)
   args <- list(
@@ -102,6 +113,7 @@ test_that("change tests compare distinct checked iterations, including zero", {
     step0 = .1,
     abs_tol = .1,
     rel_tol = NULL,
+    progress_tol = NULL,
     step_tol = NULL,
     max_iter = 1
   )

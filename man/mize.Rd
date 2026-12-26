@@ -61,7 +61,8 @@ mize(
   nonmonotone_window = 1,
   mom_lambda = NULL,
   parscale = 1,
-  fnscale = 1
+  fnscale = 1,
+  progress_tol = sqrt(.Machine$double.eps)
 )
 }
 \arguments{
@@ -287,6 +288,11 @@ than one must match the names and order of \code{par}. See 'Scaling'.}
 
 \item{fnscale}{Positive finite scalar divisor for the objective. See
 'Scaling' for the units used by the stopping tests and diagnostics.}
+
+\item{progress_tol}{Upper bound on the last absolute objective change as
+a fraction of the net decrease since the first checked objective.
+Applies to both \code{abs_tol} and \code{rel_tol}. Use \code{NULL} to omit this
+requirement. See the 'Convergence' section of \code{\link[=mize]{mize()}}.}
 }
 \value{
 A list with components:
@@ -736,9 +742,9 @@ in the original units, evaluate \code{fg$gr(fit$par)} and take its norm.
 \item \code{step_tol} and \code{progress$step} use the Euclidean distance in \code{z}.
 \item To retain an absolute objective change threshold \code{A} in the original
 units, set \code{abs_tol = A / s}. Set \code{rel_tol} explicitly as it defaults
-to \code{abs_tol}. Dividing by \code{s} leaves the relative change between two
-given points unchanged, although the optimizer may visit different
-points.
+to \code{abs_tol}. For a given sequence of points, dividing by \code{s} leaves
+both the relative change and the fraction of total progress unchanged.
+The optimizer may visit different points.
 }
 }
 
@@ -831,10 +837,21 @@ Compare only iterations with the selected measurement.
 The most recent minimum wins a tie. If no usable measurement is available,
 return the last point. Returned \code{f}, \code{g2n}, and \code{ginfn} refer to \code{par}.
 
-Objective change compares distinct checked iterations. A checked starting
-value supplies the first reference, so the first update can satisfy
-\code{abs_tol} or \code{rel_tol}. With sparse checks, intervening steps do not
-replace the reference.
+An objective stop requires a small absolute \strong{or} relative change.
+By default, the same change must also be small compared with the net
+decrease since the start. Let \code{change = abs(fn_old - fn_new)} for two
+successive checks and \code{decrease = fn_start - fn_new}. The extra condition
+requires a positive decrease and \code{change / decrease < progress_tol}.
+If the first step lowers the objective, it accounts for all progress so
+far and cannot trigger an objective stop at the default tolerance.
+A tie passes this condition only if the objective is below its
+starting value.
+
+Only distinct checked iterations with objective values count. In
+\code{\link[=mize]{mize()}}, the initial check supplies \code{fn_start}. Intervening steps between
+sparse checks do not replace either reference. Set \code{progress_tol = NULL}
+to use absolute or relative change alone. Gradient and step tolerances
+can stop a run independently.
 
 The following controls and runtime conditions determine stopping:
 \itemize{
@@ -849,15 +866,15 @@ evaluations allowed. A trial requiring both costs two, even with a
 combined callback. If only one evaluation remains and the search
 needs both, \code{terminate$what} can be \code{"max_fg"} with \code{terminate$val}
 one below the limit.
-\item \code{abs_tol}: Absolute tolerance for the change in consecutive function
-values. It is reached when \code{abs(fn_old - fn_new) < abs_tol}, and is
-indicated by \code{terminate$what} being \code{"abs_tol"}.
-\item \code{rel_tol}: Relative tolerance for the change in consecutive function
-values. It is reached when
-\code{abs(fn_old - fn_new) / min(abs(fn_old), abs(fn_new)) < rel_tol}.
+\item \code{abs_tol}: Tests \code{change < abs_tol}. An absolute stop reports
+\code{"abs_tol"} and \code{change}. This takes precedence if both tests pass.
+\item \code{rel_tol}: Tests
+\code{change / min(abs(fn_old), abs(fn_new)) < rel_tol}.
 If the denominator is zero, the relative change is zero when the function
-values are equal and \code{Inf} otherwise. It is indicated by \code{terminate$what}
-being \code{"rel_tol"}.
+values are equal and \code{Inf} otherwise. A relative stop reports
+\code{"rel_tol"} and the relative change.
+\item \code{progress_tol}: Applies to both objective tests. It cannot stop a run
+on its own. It uses the objective values already available at each check.
 \item \code{grad_tol}: Absolute tolerance of the l2 (Euclidean) norm of
 the gradient. Indicated by \code{terminate$what} being \code{"grad_tol"}.
 Note that the gradient norm is not a very reliable stopping criterion

@@ -80,6 +80,7 @@ test_that("mize_init explicit convergence arguments override factory values", {
     max_fg = 103,
     abs_tol = 0.9,
     rel_tol = 0.8,
+    progress_tol = 0.75,
     grad_tol = 0.7,
     ginf_tol = 0.6,
     step_tol = 0.5
@@ -95,6 +96,7 @@ test_that("mize_init explicit convergence arguments override factory values", {
     max_fg = 13,
     abs_tol = 0.4,
     rel_tol = 0.3,
+    progress_tol = 0.25,
     grad_tol = 0.2,
     ginf_tol = 0.1,
     step_tol = 0.05
@@ -109,6 +111,7 @@ test_that("mize_init explicit convergence arguments override factory values", {
       max_fg = 13,
       abs_tol = 0.4,
       rel_tol = 0.3,
+      progress_tol = 0.25,
       grad_tol = 0.2,
       ginf_tol = 0.1,
       step_tol = 0.05
@@ -128,12 +131,14 @@ test_that("mize_init distinguishes omitted, infinite, and null arguments", {
     rosenbrock_fg,
     max_iter = Inf,
     abs_tol = NULL,
-    rel_tol = NULL
+    rel_tol = NULL,
+    progress_tol = NULL
   )
 
   expect_equal(initialized$convergence$max_iter, Inf)
   expect_null(initialized$convergence$abs_tol)
   expect_null(initialized$convergence$rel_tol)
+  expect_null(initialized$convergence$progress_tol)
 
   initialized <- mize_init(
     make_mize(abs_tol = 0.2, rel_tol = 0.3),

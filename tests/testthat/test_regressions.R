@@ -583,14 +583,24 @@ test_that("CG supplies the current preconditioned gradient to compound updates",
 })
 
 test_that("relative function convergence handles zero baselines", {
-  opt <- list()
+  fit <- function(step, offset) {
+    mize(
+      1,
+      list(fn = function(x) x^2 / 2 - offset, gr = identity),
+      method = "SD",
+      line_search = "constant",
+      step0 = step,
+      abs_tol = NULL,
+      rel_tol = 2,
+      progress_tol = NULL,
+      max_iter = 1
+    )$terminate
+  }
 
-  expect_equal(
-    check_fn_conv(opt, 1, 0, 0, abs_tol = NULL, rel_tol = 1e-8),
-    list(what = "rel_tol", val = 0)
-  )
-  expect_null(check_fn_conv(opt, 1, 0, 1e-8, abs_tol = NULL, rel_tol = 1e-8))
-  expect_null(check_fn_conv(opt, 1, 1e-8, 0, abs_tol = NULL, rel_tol = 1e-8))
+  # The step to -1 ties at zero. The steps to 0 have only one zero endpoint.
+  expect_equal(fit(2, 0.5), list(what = "rel_tol", val = 0))
+  expect_identical(fit(1, 0.5)$what, "max_iter")
+  expect_identical(fit(1, 0)$what, "max_iter")
 })
 
 test_that("best gradient restore does not cache an infinite function value", {

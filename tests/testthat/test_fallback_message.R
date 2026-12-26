@@ -16,8 +16,11 @@ test_that("identical small changes can end a Wolfe search or a fallback", {
     gr = function(x) (59 + 5 * sign(16 * x + 1) * abs(16 * x + 1)^4) / 1024
   )
 
-  accepted <- mize(0, a, max_fg = 4)
-  fallback <- mize(0, b, max_fg = 4)
+  # At the default settings, the whole decrease is still in one step.
+  expect_identical(mize(0, b, max_fg = 4)$terminate$what, "max_fg")
+  without_progress <- function(fg, ...) mize(0, fg, progress_tol = NULL, ...)
+  accepted <- without_progress(a, max_fg = 4)
+  fallback <- without_progress(b, max_fg = 4)
   expect_identical(accepted$message, "Relative objective change met rel_tol.")
   note <- " (line search used an improving fallback, budget_exhausted)"
   expect_identical(
@@ -32,10 +35,15 @@ test_that("identical small changes can end a Wolfe search or a fallback", {
   expect_identical(accepted, fallback)
 
   # Same local outcome with no global cap or one unused combined call.
-  expect_identical(mize(0, b, ls_max_fn = 1), fallback)
-  expect_identical(mize(0, b, max_fg = 5), fallback)
+  expect_identical(without_progress(b, ls_max_fn = 1), fallback)
+  expect_identical(without_progress(b, max_fg = 5), fallback)
   messages <- capture_mize_messages(
-    logged <- mize(0, b, max_fg = 4, verbose = TRUE, store_progress = TRUE)
+    logged <- without_progress(
+      b,
+      max_fg = 4,
+      verbose = TRUE,
+      store_progress = TRUE
+    )
   )
   expect_length(messages, 2)
   expect_true(endsWith(messages[2], paste0("stop = rel_tol", note)))
@@ -44,16 +52,16 @@ test_that("identical small changes can end a Wolfe search or a fallback", {
   expect_identical(logged, fallback)
 
   # Other change tests use the same note, with the actual search reason.
-  absolute <- mize(0, b, max_fg = 4, abs_tol = 0.01)
-  step <- mize(0, b, ls_max_fn = 1, abs_tol = NULL, step_tol = 0.07)
+  absolute <- without_progress(b, max_fg = 4, abs_tol = 0.01)
+  step <- without_progress(b, ls_max_fn = 1, abs_tol = NULL, step_tol = 0.07)
   expect_true(endsWith(absolute$message, paste0("abs_tol", note, ".")))
   expect_true(endsWith(step$message, paste0("step_tol", note, ".")))
-  capped <- mize(0, b, ls_max_alpha = 0.1)
+  capped <- without_progress(b, ls_max_alpha = 0.1)
   expect_match(capped$message, "improving fallback, alpha_max")
 
   # Direct gradient convergence and an earlier fallback stay unannotated.
-  gradient <- mize(0, b, max_fg = 4, ginf_tol = 0.06)
+  gradient <- without_progress(b, max_fg = 4, ginf_tol = 0.06)
   expect_identical(gradient$message, "Gradient infinity norm met ginf_tol.")
-  later <- mize(0, b, ls_max_fn = 1, check_conv_every = 2)
+  later <- without_progress(b, ls_max_fn = 1, check_conv_every = 2)
   expect_identical(later$message, "Relative objective change met rel_tol.")
 })

@@ -367,9 +367,9 @@
 #' * `step_tol` and `progress$step` use the Euclidean distance in `z`.
 #' * To retain an absolute objective change threshold `A` in the original
 #'   units, set `abs_tol = A / s`. Set `rel_tol` explicitly as it defaults
-#'   to `abs_tol`. Dividing by `s` leaves the relative change between two
-#'   given points unchanged, although the optimizer may visit different
-#'   points.
+#'   to `abs_tol`. For a given sequence of points, dividing by `s` leaves
+#'   both the relative change and the fraction of total progress unchanged.
+#'   The optimizer may visit different points.
 #'
 #' @section Progress:
 #'
@@ -456,10 +456,21 @@
 #' The most recent minimum wins a tie. If no usable measurement is available,
 #' return the last point. Returned `f`, `g2n`, and `ginfn` refer to `par`.
 #'
-#' Objective change compares distinct checked iterations. A checked starting
-#' value supplies the first reference, so the first update can satisfy
-#' `abs_tol` or `rel_tol`. With sparse checks, intervening steps do not
-#' replace the reference.
+#' An objective stop requires a small absolute **or** relative change.
+#' By default, the same change must also be small compared with the net
+#' decrease since the start. Let `change = abs(fn_old - fn_new)` for two
+#' successive checks and `decrease = fn_start - fn_new`. The extra condition
+#' requires a positive decrease and `change / decrease < progress_tol`.
+#' If the first step lowers the objective, it accounts for all progress so
+#' far and cannot trigger an objective stop at the default tolerance.
+#' A tie passes this condition only if the objective is below its
+#' starting value.
+#'
+#' Only distinct checked iterations with objective values count. In
+#' [mize()], the initial check supplies `fn_start`. Intervening steps between
+#' sparse checks do not replace either reference. Set `progress_tol = NULL`
+#' to use absolute or relative change alone. Gradient and step tolerances
+#' can stop a run independently.
 #'
 #' The following controls and runtime conditions determine stopping:
 #'
@@ -475,15 +486,15 @@
 #'   combined callback. If only one evaluation remains and the search
 #'   needs both, `terminate$what` can be `"max_fg"` with `terminate$val`
 #'   one below the limit.
-#' * `abs_tol`: Absolute tolerance for the change in consecutive function
-#'   values. It is reached when `abs(fn_old - fn_new) < abs_tol`, and is
-#'   indicated by `terminate$what` being `"abs_tol"`.
-#' * `rel_tol`: Relative tolerance for the change in consecutive function
-#'   values. It is reached when
-#'   `abs(fn_old - fn_new) / min(abs(fn_old), abs(fn_new)) < rel_tol`.
+#' * `abs_tol`: Tests `change < abs_tol`. An absolute stop reports
+#'   `"abs_tol"` and `change`. This takes precedence if both tests pass.
+#' * `rel_tol`: Tests
+#'   `change / min(abs(fn_old), abs(fn_new)) < rel_tol`.
 #'   If the denominator is zero, the relative change is zero when the function
-#'   values are equal and `Inf` otherwise. It is indicated by `terminate$what`
-#'   being `"rel_tol"`.
+#'   values are equal and `Inf` otherwise. A relative stop reports
+#'   `"rel_tol"` and the relative change.
+#' * `progress_tol`: Applies to both objective tests. It cannot stop a run
+#'   on its own. It uses the objective values already available at each check.
 #' * `grad_tol`: Absolute tolerance of the l2 (Euclidean) norm of
 #'   the gradient. Indicated by `terminate$what` being `"grad_tol"`.
 #'   Note that the gradient norm is not a very reliable stopping criterion
@@ -690,6 +701,10 @@
 #'   point is excluded from the comparison. See the Convergence section.
 #' @param rel_tol Relative tolerance for comparing two function evaluations.
 #' See the 'Convergence' section for details.
+#' @param progress_tol Upper bound on the last absolute objective change as
+#'   a fraction of the net decrease since the first checked objective.
+#'   Applies to both `abs_tol` and `rel_tol`. Use `NULL` to omit this
+#'   requirement. See the 'Convergence' section of [mize()].
 #' @param grad_tol Absolute tolerance for the length (l2-norm) of the gradient
 #' vector. See the 'Convergence' section for details.
 #' @param ginf_tol Absolute tolerance for the infinity norm (maximum absolute
@@ -955,7 +970,8 @@ mize <- function(
   nonmonotone_window = 1,
   mom_lambda = NULL,
   parscale = 1,
-  fnscale = 1
+  fnscale = 1,
+  progress_tol = sqrt(.Machine$double.eps)
 ) {
   problem <- scale_mize_problem(par, fg, parscale, fnscale, preconditioner)
   opt <- make_mize(
@@ -998,7 +1014,8 @@ mize <- function(
     mom_switch_iter = mom_switch_iter,
     mom_linear_weight = mom_linear_weight,
     restart = restart,
-    restart_wait = restart_wait
+    restart_wait = restart_wait,
+    progress_tol = progress_tol
   )
 
   res <- opt_loop(

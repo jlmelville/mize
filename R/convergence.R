@@ -120,32 +120,38 @@ check_gr_conv <- function(opt, iter, grad_tol, ginf_tol) {
   }
 }
 
-# Return a termination list if the absolute or relative tolerance is reached
-# for the difference between fn_old and fn_new. Termination is also indicated
-# if fn_new is non-finite. Tolerance is not checked if this is a restart
-# iteration.
-check_fn_conv <- function(opt, iter, fn_old, fn_new, abs_tol, rel_tol) {
-  if (!is.finite(fn_new)) {
-    return(list(what = "fn_inf", val = fn_new))
-  }
+# Zero is an enabled tolerance. Progress alone cannot stop a run.
+has_objective_tolerance <- function(convergence) {
+  !is.null(convergence$abs_tol) || !is.null(convergence$rel_tol)
+}
 
-  if (is.null(fn_old)) {
+# classify_transition() checks for non-finite values before any tolerance.
+check_fn_conv <- function(opt, fn_old, fn_new) {
+  convergence <- opt$convergence
+  if (
+    is.null(fn_old) ||
+      !has_objective_tolerance(convergence) ||
+      is_restart_iter(opt, opt$iter)
+  ) {
     return()
   }
 
-  if (is_restart_iter(opt, iter)) {
-    return()
-  }
-
-  if (!is.null(abs_tol)) {
-    atol <- abs(fn_old - fn_new)
-    if (atol < abs_tol) {
-      return(list(what = "abs_tol", val = atol))
+  fdelta <- abs(fn_old - fn_new)
+  progress_tol <- convergence$progress_tol
+  if (!is.null(progress_tol)) {
+    progress <- opt$last_check$start - fn_new
+    if (
+      !is.finite(progress) || progress <= 0 || fdelta / progress >= progress_tol
+    ) {
+      return()
     }
   }
 
-  if (!is.null(rel_tol)) {
-    fdelta <- abs(fn_old - fn_new)
+  if (!is.null(convergence$abs_tol) && fdelta < convergence$abs_tol) {
+    return(list(what = "abs_tol", val = fdelta))
+  }
+
+  if (!is.null(convergence$rel_tol)) {
     fdenom <- min(abs(fn_new), abs(fn_old))
     rtol <- if (fdenom == 0) {
       if (fdelta == 0) {
@@ -156,7 +162,7 @@ check_fn_conv <- function(opt, iter, fn_old, fn_new, abs_tol, rel_tol) {
     } else {
       fdelta / fdenom
     }
-    if (rtol < rel_tol) {
+    if (rtol < convergence$rel_tol) {
       return(list(what = "rel_tol", val = rtol))
     }
   }

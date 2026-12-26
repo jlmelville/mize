@@ -154,6 +154,7 @@ test_that("absolute loss and displacement tests use solver units", {
       fnscale = 16,
       rel_tol = rel_tol,
       abs_tol = abs_tol,
+      progress_tol = NULL,
       step_tol = step_tol,
       store_progress = TRUE
     )

@@ -269,8 +269,7 @@ update_best <- function(best, opt, par, iter, info, final) {
   if (
     isTRUE(opt$converged) &&
       opt$terminate$what %in% c("grad_tol", "ginf_tol") &&
-      is.null(conv$abs_tol) &&
-      is.null(conv$rel_tol) &&
+      !has_objective_tolerance(conv) &&
       is.null(conv$step_tol)
   ) {
     best <- NULL

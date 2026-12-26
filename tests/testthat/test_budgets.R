@@ -1705,6 +1705,7 @@ test_that("initial and periodic summaries share the global function budget", {
       log_every = 1,
       abs_tol = 0.3,
       rel_tol = NULL,
+      progress_tol = 0.5,
       grad_tol = NULL,
       step_tol = NULL,
       verbose = TRUE,

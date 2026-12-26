@@ -183,8 +183,9 @@ displayed precision.
 
 ## Optimize with separate and combined callbacks
 
-For this example, we stop when the relative change in stress falls below $10^{-8}$. Stress depends
-on the scale of the supplied distances, which makes a relative criterion convenient here. The
+For this example, we require a relative change in stress below $10^{-8}$ and keep the default
+`progress_tol` check. Stress depends on the scale of the supplied distances, which makes a
+relative criterion convenient here. The
 [Convergence](convergence.html) article discusses the other controls.
 
 ```{r optimization}

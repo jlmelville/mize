@@ -42,10 +42,13 @@ the observations they require. To set these criteria, use \code{\link[=make_mize
 already be terminal because a requested observation exhausted a hard callback
 budget. Call this function only while that optimizer remains active.
 
-Objective change is measured between distinct checked iterations with
-objective values. To compare the first update with the starting point,
-check an initial summary and keep the returned optimizer. Repeating the
-check at the same iteration cannot establish zero objective change.
+The first checked objective supplies the baseline for \code{progress_tol}.
+To measure progress from the starting point, check an initial summary
+before stepping and keep the returned optimizer. Later checks compare
+the current value with the previous checked objective and with that
+baseline. Checking the same iteration again changes neither reference.
+Reinitializing with \code{\link[=mize_init]{mize_init()}} clears both. See the 'Convergence'
+section of \code{\link[=mize]{mize()}} for the objective tests.
 }
 \examples{
 rb_fg <- list(

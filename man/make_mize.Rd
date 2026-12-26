@@ -55,7 +55,8 @@ make_mize(
   ginf_tol = NULL,
   step_tol = NULL,
   nonmonotone_window = 1,
-  mom_lambda = NULL
+  mom_lambda = NULL,
+  progress_tol = sqrt(.Machine$double.eps)
 )
 }
 \arguments{
@@ -219,13 +220,11 @@ if \code{restart} is \code{NULL}.}
 \item{max_fg}{(Optional). Maximum number of function or gradient evaluations.
 See the 'Convergence' section of \code{\link[=mize]{mize()}} for details.}
 
-\item{abs_tol}{(Optional). Absolute tolerance for comparing two function
-evaluations. See the 'Convergence' section of \code{\link[=mize]{mize()}} for
-details.}
+\item{abs_tol}{Absolute tolerance for a change in objective value.
+Disabled by default. When enabled, \code{progress_tol} also applies.}
 
-\item{rel_tol}{(Optional). Relative tolerance for comparing two function
-evaluations. See the 'Convergence' section of \code{\link[=mize]{mize()}} for
-details.}
+\item{rel_tol}{Relative tolerance for a change in objective value.
+Defaults to \code{abs_tol}. When enabled, \code{progress_tol} also applies.}
 
 \item{grad_tol}{(Optional). Absolute tolerance for the length (l2-norm) of
 the gradient vector. See the 'Convergence' section of \code{\link[=mize]{mize()}}
@@ -246,6 +245,11 @@ require \code{method = "SD"} with backtracking, no normalization and no momentum
 \item{mom_lambda}{Fixed unified momentum weight from 0 (classical) to 1
 (Nesterov). Supplying it selects \code{mom_type = "unified"} when \code{mom_type}
 is omitted. Explicitly selecting \code{"unified"} alone uses 0.5.}
+
+\item{progress_tol}{Upper bound on the last absolute objective change as
+a fraction of the net decrease since the first checked objective.
+Applies to both \code{abs_tol} and \code{rel_tol}. Use \code{NULL} to omit this
+requirement. See the 'Convergence' section of \code{\link[=mize]{mize()}}.}
 }
 \description{
 Factory function for creating a (possibly uninitialized) optimizer.

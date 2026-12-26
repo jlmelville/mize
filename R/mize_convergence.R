@@ -126,8 +126,7 @@ mize_step_summary <- function(
   # Whether and what convergence info to calculate if fn/gr calculation not
   # explicitly asked for
   if (is.null(calc_fn)) {
-    calc_fn <- is_finite_numeric(opt$convergence$abs_tol) ||
-      is_finite_numeric(opt$convergence$rel_tol)
+    calc_fn <- has_objective_tolerance(opt$convergence)
   }
 
   gr_norms <- c()
@@ -279,10 +278,13 @@ line_search_no_step_termination <- function(mize_step_info) {
 #' already be terminal because a requested observation exhausted a hard callback
 #' budget. Call this function only while that optimizer remains active.
 #'
-#' Objective change is measured between distinct checked iterations with
-#' objective values. To compare the first update with the starting point,
-#' check an initial summary and keep the returned optimizer. Repeating the
-#' check at the same iteration cannot establish zero objective change.
+#' The first checked objective supplies the baseline for `progress_tol`.
+#' To measure progress from the starting point, check an initial summary
+#' before stepping and keep the returned optimizer. Later checks compare
+#' the current value with the previous checked objective and with that
+#' baseline. Checking the same iteration again changes neither reference.
+#' Reinitializing with [mize_init()] clears both. See the 'Convergence'
+#' section of [mize()] for the objective tests.
 #'
 #' @param mize_step_info Step info for this iteration, created by
 #'   [mize_step_summary()]
@@ -366,16 +368,14 @@ classify_transition <- function(
       has_fn_curr(opt, opt$iter + 1) &&
       !identical(previous$iter, opt$iter)
   ) {
-    fn_new <- opt$cache$fn_curr
-    opt$last_check <- list(iter = opt$iter, value = fn_new)
-    terminate <- check_fn_conv(
-      opt,
-      opt$iter,
-      previous$value,
-      fn_new,
-      convergence$abs_tol,
-      convergence$rel_tol
+    fn_new <- as.double(opt$cache$fn_curr)
+    # Only checked objectives define the interval and the net decrease.
+    opt$last_check <- list(
+      iter = opt$iter,
+      value = fn_new,
+      start = if (is.null(previous)) fn_new else previous$start
     )
+    terminate <- check_fn_conv(opt, previous$value, fn_new)
     if (!is.null(terminate)) {
       return(set_mize_termination(opt, terminate))
     }

@@ -1,5 +1,11 @@
 # mize 0.3.0.9000
 
+* By default, stopping on `abs_tol` or `rel_tol` now requires the last
+  objective change to be small compared with the net decrease since the
+  first checked value. This helps when the objective is tiny or contains
+  a large constant. A fit starting near a solution may run longer.
+  Set `progress_tol = NULL` to restore the previous rule.
+
 * `check_mize_gradient()` now ignores case when matching `method`.
 
 * With `tn_init = "previous"`, truncated Newton rescales the previous
@@ -90,8 +96,8 @@
   adaptive steps without a search, use `line_search = "AdGD"` with a
   positive numeric `step0`. See `vignette("spectral", package = "mize")`.
 * `mize()` now compares the first checked update with the starting objective
-  when available. This can stop a run on the first update. In a stateful
-  loop, checking the same iteration twice no longer triggers convergence.
+  when available. In a stateful loop, checking the same iteration twice
+  no longer triggers convergence.
 * Supply exact callback names in `fg`. A cached non-finite gradient now
   stops the next step before direction calculation. An attempt that stops
   before a search no longer reports the previous search's diagnostics.

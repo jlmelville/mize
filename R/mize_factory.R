@@ -55,6 +55,7 @@ mize_validate_convergence_controls <- function(convergence) {
   for (argument in c(
     "abs_tol",
     "rel_tol",
+    "progress_tol",
     "grad_tol",
     "ginf_tol",
     "step_tol"
@@ -243,12 +244,10 @@ mize_validate_initial_par <- function(par) {
 #'   'Convergence' section of [mize()] for details.
 #' @param max_fg (Optional). Maximum number of function or gradient evaluations.
 #'   See the 'Convergence' section of [mize()] for details.
-#' @param abs_tol (Optional). Absolute tolerance for comparing two function
-#'   evaluations. See the 'Convergence' section of [mize()] for
-#'   details.
-#' @param rel_tol (Optional). Relative tolerance for comparing two function
-#'   evaluations. See the 'Convergence' section of [mize()] for
-#'   details.
+#' @param abs_tol Absolute tolerance for a change in objective value.
+#'   Disabled by default. When enabled, `progress_tol` also applies.
+#' @param rel_tol Relative tolerance for a change in objective value.
+#'   Defaults to `abs_tol`. When enabled, `progress_tol` also applies.
 #' @param grad_tol (Optional). Absolute tolerance for the length (l2-norm) of
 #'   the gradient vector. See the 'Convergence' section of [mize()]
 #'   for details.
@@ -339,7 +338,8 @@ make_mize <- function(
   ginf_tol = NULL,
   step_tol = NULL,
   nonmonotone_window = 1,
-  mom_lambda = NULL
+  mom_lambda = NULL,
+  progress_tol = sqrt(.Machine$double.eps)
 ) {
   method <- mize_match_choice(
     method,
@@ -366,6 +366,7 @@ make_mize <- function(
     max_fg = max_fg,
     abs_tol = abs_tol,
     rel_tol = rel_tol,
+    progress_tol = progress_tol,
     grad_tol = grad_tol,
     ginf_tol = ginf_tol,
     step_tol = step_tol

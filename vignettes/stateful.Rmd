@@ -149,6 +149,12 @@ summary therefore sets `calc_fn = FALSE` and `calc_gr = FALSE` to avoid requesti
 the convergence check does not need. A loop that enables function- or gradient-based tolerances
 should let `mize_step_summary()` request the corresponding observations.
 
+For objective tolerances, the first checked objective is the reference for
+`progress_tol`. To include the progress made on the first step, pass an
+initial summary to `check_mize_convergence()` and keep the optimizer it
+returns before entering the loop. Reinitializing clears that reference.
+See [Function-change tolerances](convergence.html#function-change-tolerances).
+
 ```{r minimal-loop}
 par <- rb0
 opt <- make_mize(

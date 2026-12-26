@@ -189,7 +189,9 @@ mize_step <- function(opt, par, fg, direction = NULL) {
 #'
 #' Optional convergence parameters may also be passed here, for use with
 #' [check_mize_convergence()]. They are optional if you do your own
-#' convergence checking.
+#' convergence checking. Omit `progress_tol` to keep the optimizer's
+#' current setting. Reinitialization clears the checked objective values
+#' used to measure progress.
 #'
 #' Details of the `fg` list can be found in the 'Details' section of
 #' [mize()].
@@ -257,7 +259,8 @@ mize_init <- function(
   rel_tol = abs_tol,
   grad_tol = NULL,
   ginf_tol = NULL,
-  step_tol = NULL
+  step_tol = NULL,
+  progress_tol = sqrt(.Machine$double.eps)
 ) {
   mize_validate_initial_par(par)
 
@@ -268,6 +271,7 @@ mize_init <- function(
     max_fg = !missing(max_fg),
     abs_tol = !missing(abs_tol),
     rel_tol = !missing(rel_tol) || !missing(abs_tol),
+    progress_tol = !missing(progress_tol),
     grad_tol = !missing(grad_tol),
     ginf_tol = !missing(ginf_tol),
     step_tol = !missing(step_tol)
@@ -279,6 +283,7 @@ mize_init <- function(
     max_fg = max_fg,
     abs_tol = abs_tol,
     rel_tol = rel_tol,
+    progress_tol = progress_tol,
     grad_tol = grad_tol,
     ginf_tol = ginf_tol,
     step_tol = step_tol
