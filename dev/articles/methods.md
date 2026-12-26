@@ -43,17 +43,37 @@ compared.
 | `"L-BFGS"` | You need a general smooth-problem baseline | `memory` trades curvature history for storage |
 | `"BFGS"` | Dense state is affordable | Inverse-Hessian storage is quadratic in the parameter count |
 | `"SR1"` | You want a dense alternative to BFGS | Safeguards may fall back to BFGS or steepest descent |
-| `"NEWTON"` | A reliable Hessian or inverse Hessian is available | Construction and factorization can dominate; inspect `direction_reason` after a fallback |
+| `"NEWTON"` | You can supply a Hessian, its inverse or a useful approximation | Building and factoring the matrix can be expensive. Check `direction_reason` for fallbacks. |
 | `"TN"` | The problem is large and Hessian-free inner work is acceptable | Supply `fg$hvp` or allow extra gradients for difference estimates |
 | `"CG"` | Low storage matters and you can tune a nonlinear-CG configuration | Update choice, scaling, and line-search behavior all matter |
 | `"SD"` | You need a baseline or know a suitable learning rate | Progress depends strongly on the step-size strategy |
 | `"NAG"` or `"Momentum"` | Momentum behavior is the subject of the experiment | Define a schedule and compare nonmonotone trajectories explicitly |
 | `"DBD"` | You want a per-coordinate adaptive learning-rate experiment | Its update controls both direction scaling and step size |
 
+For nonlinear least squares you may already have all the derivatives you
+need for `"NEWTON"`. [Gauss-Newton for nonlinear least
+squares](https://jlmelville.github.io/mize/dev/articles/gauss-newton.html)
+shows how to use the derivatives of the residuals to approximate the
+Hessian.
+
 The experimental `"PHESS"` method requires a positive-definite Hessian
 from `fg$hs` at the starting point. It reuses the Cholesky factorization
 on later steps. For background on the direction methods, see [Nocedal
 and Wright](https://doi.org/10.1007/978-0-387-40065-5).
+
+### How much should L-BFGS remember?
+
+By default L-BFGS keeps up to five pairs of vectors. Each pair records a
+change in the parameters and the corresponding change in the gradient.
+If function or gradient evaluations are expensive, or it takes a lot of
+iterations to get the gradient as small as you want, try `memory = 20`.
+
+With a full history that’s four times as many vectors to store and use
+each time you calculate a direction. If you have a lot of parameters and
+a cheap gradient, five pairs can be faster even if you need more
+evaluations. Compare the two fits from the same starting point with the
+same stopping rules. Check the loss and gradient at the returned `par`
+before comparing elapsed times.
 
 ### Hessian-vector products for truncated Newton
 
@@ -399,6 +419,45 @@ sets it for later searches. The defaults are `"rasmussen"` and
 `"quadratic"` for More-Thuente, Rasmussen, Schmidt and Armijo
 backtracking. Hager-Zhang defaults to `"HZ"` for both. To compare
 estimates, keep `line_search` fixed.
+
+What happens if a step moves the parameters but the objective values are
+exactly equal? A quadratic estimate based on the observed decrease would
+start the next search at machine epsilon. When both `abs_tol` and
+`rel_tol` are `NULL`, L-BFGS with More-Thuente tries 1 instead after a
+positive step ends in a tie. The usual step limits and Wolfe tests still
+apply. After a decrease, the next estimate is quadratic again.
+
+For example, adding a large constant to x^2/2 hides the decrease from x
+= 1 to x = 0.5. The gradient still tells us which way to move.
+
+``` r
+
+tied <- mize(
+  1,
+  list(
+    fn = function(x) 2^53 + x^2 / 2,
+    gr = identity
+  ),
+  step0 = 0.5,
+  abs_tol = NULL,
+  rel_tol = NULL,
+  ginf_tol = 1e-6,
+  store_progress = TRUE
+)
+tied$progress[c("alpha_init", "alpha")]
+#>   alpha_init alpha
+#> 0         NA   0.0
+#> 1        0.5   0.5
+#> 2        1.0   1.0
+tied$par
+#> [1] 0
+```
+
+Here the full step takes us to the minimum. Rounding can also hide an
+increase, so remove large constants from the objective when you can. An
+explicit `step_next_init` takes precedence. Choose `"quadratic"` to keep
+the quadratic estimate even after a tie, or `1` to try a full step on
+every later search.
 
 With `store_progress = TRUE`, compare the initial and accepted
 multipliers (`alpha_init` and `alpha`) in `res$progress`. `step` gives

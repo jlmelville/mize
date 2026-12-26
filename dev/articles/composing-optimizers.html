@@ -43,6 +43,7 @@
 <li><h6 class="dropdown-header" data-toc-skip>Package guides</h6></li>
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/gauss-newton.html">Gauss-Newton for nonlinear least squares</a></li>
     <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
     <li><a class="dropdown-item" href="../articles/preconditioning.html">Preconditioning CG and truncated Newton</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
@@ -691,7 +692,7 @@ the plane get us?</p>
 <code class="sourceCode R"><span><span class="va">here</span> <span class="op">&lt;-</span> <span class="fu">visit</span><span class="op">(</span><span class="va">z</span>, <span class="va">quad</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span>in_plane <span class="op">=</span> <span class="fu">norm2</span><span class="op">(</span><span class="fu">project</span><span class="op">(</span><span class="va">here</span><span class="op">$</span><span class="va">Q</span>, <span class="va">here</span><span class="op">$</span><span class="va">g</span><span class="op">)</span><span class="op">)</span>, full <span class="op">=</span> <span class="fu">norm2</span><span class="op">(</span><span class="va">here</span><span class="op">$</span><span class="va">g</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="co">#&gt;   in_plane       full </span></span>
-<span><span class="co">#&gt; 1.2884e-14 8.9529e-01</span></span></code></pre></div>
+<span><span class="co">#&gt; 1.8010e-14 8.9529e-01</span></span></code></pre></div>
 <p>We’ve reduced the gradient in the plane to practically zero.
 Meanwhile the full gradient is still very much with us. If we went on
 projecting it into the plane we’d be throwing away almost the entire

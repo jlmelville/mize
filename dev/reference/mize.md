@@ -63,7 +63,8 @@ mize(
   nonmonotone_window = 1,
   mom_lambda = NULL,
   parscale = 1,
-  fnscale = 1
+  fnscale = 1,
+  progress_tol = sqrt(.Machine$double.eps)
 )
 ```
 
@@ -89,8 +90,12 @@ mize(
 
 - memory:
 
-  Number of curvature pairs to store for L-BFGS or its use as a CG or TN
-  preconditioner. Must be a positive integer.
+  Maximum number of curvature pairs to keep for L-BFGS or its use as a
+  CG or TN preconditioner. Must be a positive integer. For
+  `method = "L-BFGS"`, try `memory = 20` in place of the default 5 when
+  evaluations are expensive or a tight gradient tolerance takes many
+  iterations to reach. With many parameters and cheap gradients, the
+  extra vector operations can make the fit slower.
 
 - scale_hess:
 
@@ -200,12 +205,15 @@ mize(
 
 - step_next_init:
 
-  Initial step for later Wolfe or backtracking searches. `"previous"`
-  reuses the last accepted step multiplier. When `c2` is close to 1, a
-  Wolfe search can accept the same small multiplier on many successive
-  iterations. Avoid `"previous"` with Armijo backtracking, which can
-  shorten the proposed step but cannot lengthen it. Plain SD with
-  backtracking also accepts `"BB1"`, `"BB2"` and `"BB-alt"`.
+  Initial step for later Wolfe or backtracking searches. With the
+  default L-BFGS and More-Thuente settings, disabling both objective
+  tolerances makes the next search try 1 after a tie. See the 'Line
+  Search' section of `mize()`. `"previous"` reuses the last accepted
+  step multiplier. When `c2` is close to 1, a Wolfe search can accept
+  the same small multiplier on many successive iterations. Avoid
+  `"previous"` with Armijo backtracking, which can shorten the proposed
+  step but cannot lengthen it. Plain SD with backtracking also accepts
+  `"BB1"`, `"BB2"` and `"BB-alt"`.
 
 - try_newton_step:
 
@@ -396,6 +404,13 @@ mize(
   Positive finite scalar divisor for the objective. See 'Scaling' for
   the units used by the stopping tests and diagnostics.
 
+- progress_tol:
+
+  Upper bound on the last absolute objective change as a fraction of the
+  net decrease since the first checked objective. Applies to both
+  `abs_tol` and `rel_tol`. Use `NULL` to omit this requirement. See the
+  'Convergence' section of `mize()`.
+
 ## Value
 
 A list with components:
@@ -495,12 +510,12 @@ parameter. Use the exact callback names below.
   containing the function result as `fn` and the gradient result as
   `gr`.
 
-- `hs`. (Optional) Hessian of the function. Takes a vector of parameters
-  and returns a square matrix with dimensions the same as the length of
-  the input vector, containing the second derivatives. For `"NEWTON"`,
-  it may also return a vector, which is treated as the diagonal of the
-  Hessian. Required by `"PHESS"` and by `"NEWTON"` when no `hi` function
-  is provided.
+- `hs`. (Optional) Hessian or an approximation. Given `par`, return a
+  finite symmetric numeric matrix with `length(par)` rows and columns.
+  For a block diagonal Hessian with identical blocks, you can return one
+  block. For `"NEWTON"`, a finite numeric vector of length `length(par)`
+  supplies the diagonal instead. `"PHESS"` requires `hs`, as does
+  `"NEWTON"` when no `hi` function is provided.
 
 - `hi`. (Optional) inverse Hessian or an approximation. Given `par`,
   return a finite numeric vector of length `length(par)` for a diagonal
@@ -604,9 +619,9 @@ The `method` specifies the optimization method:
   Starting from the previous direction can require one extra
   Hessian-vector product before the inner iterations begin.
 
-- `"NEWTON"` is Newton's method using a Hessian or inverse Hessian
-  supplied in `fg`. It is supported, but is less commonly used than the
-  quasi-Newton and truncated Newton methods.
+- `"NEWTON"` uses the Hessian or inverse Hessian supplied in `fg`. For a
+  sum of squared residuals with residual Jacobian `J`, returning
+  `2 * crossprod(J)` from `fg$hs` gives the Gauss-Newton approximation.
 
 - `"PHESS"` factors the positive-definite Hessian returned by `fg$hs` at
   the starting point and reuses that factorization for every step. This
@@ -774,6 +789,14 @@ Wolfe conditions). The default step size initialization methods use the
 Rasmussen method for the first iteration and quadratic interpolation for
 subsequent iterations.
 
+With L-BFGS and More-Thuente, the default later estimate has one
+exception when both `abs_tol` and `rel_tol` are `NULL`. If a positive
+step leaves the objective exactly equal to its value at the start of
+that search, the next search tries a multiplier of 1. The usual step
+limits and acceptance tests still apply. A visible decrease restores
+quadratic interpolation. Set `step_next_init = "quadratic"` explicitly
+to use interpolation even after a tie.
+
 The `"Hager-Zhang"` Wolfe line search method defaults to the standard
 curvature condition and the approximate Armijo condition (i.e.
 approximate Wolfe conditions). The default step size initialization
@@ -920,9 +943,9 @@ including the value in `terminate$val` when a tolerance is met.
 
 - To retain an absolute objective change threshold `A` in the original
   units, set `abs_tol = A / s`. Set `rel_tol` explicitly as it defaults
-  to `abs_tol`. Dividing by `s` leaves the relative change between two
-  given points unchanged, although the optimizer may visit different
-  points.
+  to `abs_tol`. For a given sequence of points, dividing by `s` leaves
+  both the relative change and the fraction of total progress unchanged.
+  The optimizer may visit different points.
 
 ## Progress
 
@@ -969,7 +992,7 @@ these diagnostic columns.
   outer line search, excluding its cached starting point. An
   objective-only Hager-Zhang initializer probe is included in `ls_nf`.
 
-Exact Newton (`method = "NEWTON"`) may add `direction_reason`, which
+Newton's method (`method = "NEWTON"`) may add `direction_reason`, which
 records how its direction was produced: `"hessian_solve"`,
 `"hessian_diagonal"`, `"inverse_hessian_multiply"`,
 `"inverse_hessian_diagonal"`, `"cholesky_fallback"`, or
@@ -1015,10 +1038,21 @@ iterations with the selected measurement. The most recent minimum wins a
 tie. If no usable measurement is available, return the last point.
 Returned `f`, `g2n`, and `ginfn` refer to `par`.
 
-Objective change compares distinct checked iterations. A checked
-starting value supplies the first reference, so the first update can
-satisfy `abs_tol` or `rel_tol`. With sparse checks, intervening steps do
-not replace the reference.
+An objective stop requires a small absolute **or** relative change. By
+default, the same change must also be small compared with the net
+decrease since the start. Let `change = abs(fn_old - fn_new)` for two
+successive checks and `decrease = fn_start - fn_new`. The extra
+condition requires a positive decrease and
+`change / decrease < progress_tol`. If the first step lowers the
+objective, it accounts for all progress so far and cannot trigger an
+objective stop at the default tolerance. A tie passes this condition
+only if the objective is below its starting value.
+
+Only distinct checked iterations with objective values count. In
+`mize()`, the initial check supplies `fn_start`. Intervening steps
+between sparse checks do not replace either reference. Set
+`progress_tol = NULL` to use absolute or relative change alone. Gradient
+and step tolerances can stop a run independently.
 
 The following controls and runtime conditions determine stopping:
 
@@ -1037,16 +1071,17 @@ The following controls and runtime conditions determine stopping:
   both, `terminate$what` can be `"max_fg"` with `terminate$val` one
   below the limit.
 
-- `abs_tol`: Absolute tolerance for the change in consecutive function
-  values. It is reached when `abs(fn_old - fn_new) < abs_tol`, and is
-  indicated by `terminate$what` being `"abs_tol"`.
+- `abs_tol`: Tests `change < abs_tol`. An absolute stop reports
+  `"abs_tol"` and `change`. This takes precedence if both tests pass.
 
-- `rel_tol`: Relative tolerance for the change in consecutive function
-  values. It is reached when
-  `abs(fn_old - fn_new) / min(abs(fn_old), abs(fn_new)) < rel_tol`. If
-  the denominator is zero, the relative change is zero when the function
-  values are equal and `Inf` otherwise. It is indicated by
-  `terminate$what` being `"rel_tol"`.
+- `rel_tol`: Tests `change / min(abs(fn_old), abs(fn_new)) < rel_tol`.
+  If the denominator is zero, the relative change is zero when the
+  function values are equal and `Inf` otherwise. A relative stop reports
+  `"rel_tol"` and the relative change.
+
+- `progress_tol`: Applies to both objective tests. It cannot stop a run
+  on its own. It uses the objective values already available at each
+  check.
 
 - `grad_tol`: Absolute tolerance of the l2 (Euclidean) norm of the
   gradient. Indicated by `terminate$what` being `"grad_tol"`. Note that

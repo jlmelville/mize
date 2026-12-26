@@ -92,10 +92,9 @@ fit <- function(...) {
 }
 first <- fit()
 writeLines(strwrap(first$message))
-#> Relative objective change met
-#> rel_tol (line search used an
-#> improving fallback,
-#> budget_exhausted).
+#> Parameter displacement met step_tol
+#> (line search used an improving
+#> fallback, budget_exhausted).
 first$progress[c("step", "ls_nf")]
 #>           step ls_nf
 #> 0 0.000000e+00    NA
@@ -112,9 +111,11 @@ first$nf + first$ng
 ```
 
 The line search spent both trials and kept an improvement. The objective
-dropped by about 5 on a magnitude of 13 billion. That’s a small enough
-relative change to stop the entire optimization on the first iteration.
-Increasing `max_fg` won’t help here. We had 34 evaluations left.
+dropped by about 5 on a magnitude of 13 billion. That’s a tiny relative
+change, but it accounts for all the progress so far, so `progress_tol`
+rules out an objective stop. What stopped us was `step_tol`. The
+parameters moved by less than a billionth. Increasing `max_fg` won’t
+help here. We had 34 evaluations left.
 
 We can check the fit without knowing either coefficient in advance. Look
 at the two sums in the gradient. At a minimum the fitted and observed
@@ -197,14 +198,14 @@ writeLines(strwrap(note))
 #> steps, slopes and tolerance checks
 #> in solver units.
 scaled$par
-#> [1] -0.43385728  0.02107864
+#> [1] -0.43386050  0.02107868
 scaled$f < first$f
 #> [1] TRUE
 100 * expm1(scaled$par[2])
-#> [1] 2.130236
+#> [1] 2.130241
 round(check(mu(scaled$par)), 3)
 #> total_millions           year 
-#>        791.821       1903.066
+#>        791.820       1903.066
 ```
 
 We now get about 2.13% annual growth. The weighted year agrees with the
@@ -249,14 +250,14 @@ signif(results, 4)
 #> first              6    8.941e-01
 #> parscale           6    8.941e-01
 #> fnscale           40    1.596e-02
-#> both              14    1.642e-06
+#> both              16    1.163e-08
 ```
 
 `parscale` alone barely changed the predictions. With `fnscale` alone
 the fit improved but spent the whole budget. Going straight from the
-original fit to the retry with both scales costs 6 + 14 = 20
-evaluations. Both stopped on relative objective change. The scaled fit
-has the lower objective and closely reproduces the predictions from
+original fit to the retry with both scales costs 6 + 16 = 22
+evaluations. The scaled fit stopped on absolute objective change. It has
+the lower objective and closely reproduces the predictions from
 [`glm()`](https://rdrr.io/r/stats/glm.html).
 
 What if we just let

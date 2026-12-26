@@ -22,6 +22,7 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><h6 class="dropdown-header" data-toc-skip>Package guides</h6></li>
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/gauss-newton.html">Gauss-Newton for nonlinear least squares</a></li>
     <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
     <li><a class="dropdown-item" href="../articles/preconditioning.html">Preconditioning CG and truncated Newton</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
@@ -118,7 +119,8 @@
 <span>  ginf_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  step_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  nonmonotone_window <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  mom_lambda <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  mom_lambda <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  progress_tol <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">.Machine</span><span class="op">$</span><span class="va">double.eps</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -145,8 +147,12 @@ otherwise.</p></dd>
 
 
 <dt id="arg-memory">memory<a class="anchor" aria-label="anchor" href="#arg-memory"></a></dt>
-<dd><p>Number of curvature pairs to store for L-BFGS or its use as a
-CG or TN preconditioner. Must be a positive integer.</p></dd>
+<dd><p>Maximum number of curvature pairs to keep for L-BFGS or its
+use as a CG or TN preconditioner. Must be a positive integer. For
+<code>method = "L-BFGS"</code>, try <code>memory = 20</code> in place of the default 5 when
+evaluations are expensive or a tight gradient tolerance takes many
+iterations to reach. With many parameters and cheap gradients, the
+extra vector operations can make the fit slower.</p></dd>
 
 
 <dt id="arg-cg-update">cg_update<a class="anchor" aria-label="anchor" href="#arg-cg-update"></a></dt>
@@ -240,6 +246,9 @@ finite number. See <code><a href="mize.html">mize()</a></code> for the available
 
 <dt id="arg-step-next-init">step_next_init<a class="anchor" aria-label="anchor" href="#arg-step-next-init"></a></dt>
 <dd><p>Initial step for later Wolfe or backtracking searches.
+With the default L-BFGS and More-Thuente settings, disabling both
+objective tolerances makes the next search try 1 after a tie.
+See the 'Line Search' section of <code><a href="mize.html">mize()</a></code>.
 <code>"previous"</code> reuses the last accepted step multiplier. When <code>c2</code> is
 close to 1, a Wolfe search can accept the same small multiplier on
 many successive iterations. Avoid <code>"previous"</code> with Armijo backtracking,
@@ -373,15 +382,13 @@ See the 'Convergence' section of <code><a href="mize.html">mize()</a></code> for
 
 
 <dt id="arg-abs-tol">abs_tol<a class="anchor" aria-label="anchor" href="#arg-abs-tol"></a></dt>
-<dd><p>(Optional). Absolute tolerance for comparing two function
-evaluations. See the 'Convergence' section of <code><a href="mize.html">mize()</a></code> for
-details.</p></dd>
+<dd><p>Absolute tolerance for a change in objective value.
+Disabled by default. When enabled, <code>progress_tol</code> also applies.</p></dd>
 
 
 <dt id="arg-rel-tol">rel_tol<a class="anchor" aria-label="anchor" href="#arg-rel-tol"></a></dt>
-<dd><p>(Optional). Relative tolerance for comparing two function
-evaluations. See the 'Convergence' section of <code><a href="mize.html">mize()</a></code> for
-details.</p></dd>
+<dd><p>Relative tolerance for a change in objective value.
+Defaults to <code>abs_tol</code>. When enabled, <code>progress_tol</code> also applies.</p></dd>
 
 
 <dt id="arg-grad-tol">grad_tol<a class="anchor" aria-label="anchor" href="#arg-grad-tol"></a></dt>
@@ -413,6 +420,13 @@ require <code>method = "SD"</code> with backtracking, no normalization and no mo
 (Nesterov). Supplying it selects <code>mom_type = "unified"</code> when <code>mom_type</code>
 is omitted. Explicitly selecting <code>"unified"</code> alone uses 0.5.</p></dd>
 
+
+<dt id="arg-progress-tol">progress_tol<a class="anchor" aria-label="anchor" href="#arg-progress-tol"></a></dt>
+<dd><p>Upper bound on the last absolute objective change as
+a fraction of the net decrease since the first checked objective.
+Applies to both <code>abs_tol</code> and <code>rel_tol</code>. Use <code>NULL</code> to omit this
+requirement. See the 'Convergence' section of <code><a href="mize.html">mize()</a></code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="details">Details<a class="anchor" aria-label="anchor" href="#details"></a></h2>
@@ -430,7 +444,10 @@ must be called before optimization begins.</p>
 <p>Additionally, optional convergence parameters may also be passed here, for
 use with <code><a href="check_mize_convergence.html">check_mize_convergence()</a></code>. They are optional here if you
 plan to call <code><a href="mize_init.html">mize_init()</a></code> later, or if you want to do your own
-convergence checking.</p>
+convergence checking. Both objective tolerances default to <code>NULL</code> here.
+With L-BFGS and More-Thuente, the default <code>step_next_init</code> therefore
+tries 1 after a tie unless you enable either tolerance here or
+in <code><a href="mize_init.html">mize_init()</a></code>.</p>
     </div>
 
     <div class="section level2">

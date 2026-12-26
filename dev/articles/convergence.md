@@ -23,21 +23,22 @@ Each control answers a different question:
 
 | Control | What it detects | Main limitation | Quantity required |
 |:---|:---|:---|:---|
-| `abs_tol` / `rel_tol` | Little change in the objective | Stagnation need not mean stationarity | Objective |
+| `abs_tol` / `rel_tol` | Little change in the objective, subject to `progress_tol` | Stagnation need not mean stationarity | Objective |
 | `grad_tol` / `ginf_tol` | A small gradient | Stationary points include saddles and maxima; absolute thresholds depend on scaling | Gradient |
 | `step_tol` | Little movement in the parameters | May reflect poor scaling or a rejected step | Parameter update |
 | `max_iter` | An outer iteration limit | Iterations can contain different amounts of work | None |
 | `max_fn` / `max_gr` / `max_fg` | A callback cost limit | Says nothing about convergence | None |
 
-Out of the box,
-[`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
-checks for small absolute and relative changes in the objective and for
-a small parameter update; all three tolerances use
-`sqrt(.Machine$double.eps)`. Gradient-based stopping is disabled. A run
-is capped at 100 outer iterations, while `max_fn`, `max_gr`, and
-`max_fg` do not impose finite run-wide limits unless you set them. Those
-run-wide callback limits are separate from the controls applied within
-an individual line search.
+By default,
+[`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md) can
+stop on a small parameter update or a small change in the objective. For
+an objective stop the change must pass either the absolute or the
+relative test **and** be small compared with the total decrease so far.
+All four tolerances use `sqrt(.Machine$double.eps)`. Gradient-based
+stopping is disabled. A run is capped at 100 outer iterations, while
+`max_fn`, `max_gr`, and `max_fg` do not impose finite run-wide limits
+unless you set them. Those run-wide callback limits are separate from
+the controls applied within an individual line search.
 
 If you supply `parscale` or `fnscale` to
 [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md), the
@@ -109,8 +110,29 @@ imply equal computational effort.
 
 ## Function-change tolerances
 
-`abs_tol` compares consecutive function values and is reached when
-`abs(fn_old - fn_new) < abs_tol`.
+Suppose the objective drops by 0.001. If it started at a million, the
+relative change looks tiny. But if this was our first step, that 0.001
+is all the progress we’ve made.
+
+Let `change` be the absolute difference between the last two checked
+objective values. The default rule asks two questions.
+
+1.  Is `change < abs_tol`, or is the relative change below `rel_tol`?
+2.  Has the objective fallen below its starting value, with
+    `change / (fn_start - fn_new) < progress_tol`?
+
+Both answers must be yes. If the first step lowers the objective, it
+accounts for 100% of the progress so far. A later tie counts as 0% if
+the objective is below its starting value. Adding a constant or
+multiplying the loss by a positive number leaves the fraction unchanged
+at the same points, apart from rounding.
+
+The fraction can be very small after a large initial decrease. Near a
+solution, a small total decrease can make the test demanding. If you
+start near a previous fit, compare the extra evaluations with the
+improvement in the returned parameters or gradient.
+
+Here we enable the absolute test and keep the progress requirement.
 
 ``` r
 
@@ -128,10 +150,15 @@ result_summary(res)
 #> 1 converged   abs_tol   38 50 50 4.62301e-11
 ```
 
+The stopping reason is still `"abs_tol"` and `terminate$val` gives the
+absolute change. The progress check cannot stop a run by itself.
+
 At a [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
 call, `rel_tol` defaults to the value supplied for `abs_tol`. Set
-`rel_tol = NULL` explicitly when you want the absolute criterion alone;
-similarly, set `abs_tol = NULL` when isolating relative change.
+`rel_tol = NULL` to disable relative change. To disable absolute change
+and keep relative change, set `abs_tol = NULL` and supply `rel_tol`. The
+default `progress_tol` is independent of both settings. Set it to `NULL`
+to skip the second question.
 
 Relative change is calculated as
 `abs(fn_old - fn_new) / min(abs(fn_old), abs(fn_new))`. If the
@@ -152,30 +179,34 @@ slow_fg <- list(
   gr = function(x) 2 * (x - slow_minimum)
 )
 
-relative_result <- mize(
-  0,
-  slow_fg,
-  method = "SD",
-  line_search = "constant",
-  step0 = 1e-4,
-  max_iter = 5,
-  abs_tol = NULL,
-  rel_tol = 1e-3,
-  grad_tol = NULL,
-  ginf_tol = NULL,
-  step_tol = NULL
-)
+slow_fit <- function(...) {
+  mize(
+    0,
+    slow_fg,
+    method = "SD",
+    line_search = "constant",
+    step0 = 1e-4,
+    max_iter = 5,
+    abs_tol = NULL,
+    rel_tol = 1e-3,
+    step_tol = NULL,
+    ...
+  )
+}
+alone <- slow_fit(progress_tol = NULL)
+guarded <- slow_fit()
 ```
 
-| Reason  | Relative change | Parameter | Distance from 10 |
-|:--------|----------------:|----------:|-----------------:|
-| rel_tol |           4e-04 |     0.002 |            9.998 |
+| Progress check |   Reason | Iterations | Parameter |
+|:---------------|---------:|-----------:|----------:|
+| Off            |  rel_tol |          1 |     0.002 |
+| On             | max_iter |          5 |     0.010 |
 
-The relative criterion has answered its specific question: recent
-objective values changed little. The distance column shows why that
-observation alone does not establish that the parameter is near the
-minimizer. Pair it with a stationarity criterion when that is the
-conclusion the run must support.
+Relative change alone stops the run after one step. With the progress
+check, even the fifth step accounts for about a fifth of the total
+decrease. The run reaches its iteration limit. Both results are still
+far from 10. If you need a small gradient, check it at the returned
+point.
 
 ## Gradient tolerances
 
@@ -320,13 +351,14 @@ already available.
 
 ## When several criteria are active
 
-All non-`NULL` criteria are active. `terminate$what` identifies the
-terminal condition reported by the optimizer; it does not imply that
-every other measure was far from its threshold. Hard callback limits are
-checked before a covered callback is made, so the configured cap is
-respected. When the final permitted callback itself establishes
-convergence or produces a non-finite result, that observed tolerance or
-failure is reported. The [Convergence section of the `mize()`
+Any enabled gradient or step tolerance can end the run even if the
+objective tests fail. With both objective tests disabled, `progress_tol`
+has no effect. `terminate$what` identifies which condition ended the
+run. Hard callback limits are checked before a covered callback is made,
+so the configured cap is respected. When the final permitted callback
+itself establishes convergence or produces a non-finite result, that
+observed tolerance or failure is reported. The [Convergence section of
+the `mize()`
 reference](https://jlmelville.github.io/mize/dev/reference/mize.html#convergence)
 gives the complete contract.
 
@@ -371,9 +403,10 @@ tolerances need a current gradient. When the method or line search has
 not already produced the needed value, checking can add a callback; when
 it has, the cached value is reused.
 
-`check_conv_every` changes the cadence of tolerance detection. For
-example, this run tests the gradient criterion only every five
-iterations:
+`check_conv_every` changes the cadence of tolerance detection. Objective
+tests compare two successive checks. The progress fraction uses that
+same change and the net decrease from the initial check. For example,
+this run tests the gradient criterion only every five iterations:
 
 ``` r
 

@@ -24,6 +24,7 @@ signaling if the optimization process should stop."><meta name="robots" content=
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><h6 class="dropdown-header" data-toc-skip>Package guides</h6></li>
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/gauss-newton.html">Gauss-Newton for nonlinear least squares</a></li>
     <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
     <li><a class="dropdown-item" href="../articles/preconditioning.html">Preconditioning CG and truncated Newton</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
@@ -107,10 +108,13 @@ the observations they require. To set these criteria, use <code><a href="make_mi
 <code><a href="mize_init.html">mize_init()</a></code>. In a stateful loop, first retain <code>mize_step_info$opt</code>; it may
 already be terminal because a requested observation exhausted a hard callback
 budget. Call this function only while that optimizer remains active.</p>
-<p>Objective change is measured between distinct checked iterations with
-objective values. To compare the first update with the starting point,
-check an initial summary and keep the returned optimizer. Repeating the
-check at the same iteration cannot establish zero objective change.</p>
+<p>The first checked objective supplies the baseline for <code>progress_tol</code>.
+To measure progress from the starting point, check an initial summary
+before stepping and keep the returned optimizer. Later checks compare
+the current value with the previous checked objective and with that
+baseline. Checking the same iteration again changes neither reference.
+Reinitializing with <code><a href="mize_init.html">mize_init()</a></code> clears both. See the 'Convergence'
+section of <code><a href="mize.html">mize()</a></code> for the objective tests.</p>
     </div>
 
     <div class="section level2">

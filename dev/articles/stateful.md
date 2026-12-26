@@ -156,6 +156,14 @@ or gradient-based tolerances should let
 [`mize_step_summary()`](https://jlmelville.github.io/mize/dev/reference/mize_step_summary.md)
 request the corresponding observations.
 
+For objective tolerances, the first checked objective is the reference
+for `progress_tol`. To include the progress made on the first step, pass
+an initial summary to
+[`check_mize_convergence()`](https://jlmelville.github.io/mize/dev/reference/check_mize_convergence.md)
+and keep the optimizer it returns before entering the loop.
+Reinitializing clears that reference. See [Function-change
+tolerances](https://jlmelville.github.io/mize/dev/articles/convergence.html#function-change-tolerances).
+
 ``` r
 
 par <- rb0

@@ -18,7 +18,8 @@ mize_init(
   rel_tol = abs_tol,
   grad_tol = NULL,
   ginf_tol = NULL,
-  step_tol = NULL
+  step_tol = NULL,
+  progress_tol = sqrt(.Machine$double.eps)
 )
 ```
 
@@ -68,17 +69,13 @@ mize_init(
 
 - abs_tol:
 
-  (Optional). Absolute tolerance for comparing two function evaluations.
-  See the 'Convergence' section of
-  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
-  for details.
+  Absolute tolerance for a change in objective value. Disabled by
+  default. When enabled, `progress_tol` also applies.
 
 - rel_tol:
 
-  (Optional). Relative tolerance for comparing two function evaluations.
-  See the 'Convergence' section of
-  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
-  for details.
+  Relative tolerance for a change in objective value. Defaults to
+  `abs_tol`. When enabled, `progress_tol` also applies.
 
 - grad_tol:
 
@@ -100,6 +97,14 @@ mize_init(
   See the 'Convergence' section of
   [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
   for details.
+
+- progress_tol:
+
+  Upper bound on the last absolute objective change as a fraction of the
+  net decrease since the first checked objective. Applies to both
+  `abs_tol` and `rel_tol`. Use `NULL` to omit this requirement. See the
+  'Convergence' section of
+  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md).
 
 ## Value
 
@@ -131,7 +136,9 @@ configured hard budgets.
 
 Optional convergence parameters may also be passed here, for use with
 [`check_mize_convergence()`](https://jlmelville.github.io/mize/dev/reference/check_mize_convergence.md).
-They are optional if you do your own convergence checking.
+They are optional if you do your own convergence checking. Omit
+`progress_tol` to keep the optimizer's current setting. Reinitialization
+clears the checked objective values used to measure progress.
 
 Details of the `fg` list can be found in the 'Details' section of
 [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md).

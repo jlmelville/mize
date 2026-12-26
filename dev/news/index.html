@@ -22,6 +22,7 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><h6 class="dropdown-header" data-toc-skip>Package guides</h6></li>
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/gauss-newton.html">Gauss-Newton for nonlinear least squares</a></li>
     <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
     <li><a class="dropdown-item" href="../articles/preconditioning.html">Preconditioning CG and truncated Newton</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
@@ -62,7 +63,9 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.3.0.9000" id="mize-0309000">mize 0.3.0.9000<a class="anchor" aria-label="anchor" href="#mize-0309000"></a></h2>
-<ul><li><p><code><a href="../reference/check_mize_gradient.html">check_mize_gradient()</a></code> now ignores case when matching <code>method</code>.</p></li>
+<ul><li><p>When both <code>abs_tol</code> and <code>rel_tol</code> are <code>NULL</code>, L-BFGS with More-Thuente now tries a unit step after a positive step leaves the objective unchanged. This can prevent a failed search when rounding hides a decrease. Ordinary <code><a href="../reference/mize.html">mize()</a></code> stopping and explicit <code>step_next_init</code> settings are unchanged.</p></li>
+<li><p>By default, stopping on <code>abs_tol</code> or <code>rel_tol</code> now requires the last objective change to be small compared with the net decrease since the first checked value. This helps when the objective is tiny or contains a large constant. A fit starting near a solution may run longer. Set <code>progress_tol = NULL</code> to restore the previous rule.</p></li>
+<li><p><code><a href="../reference/check_mize_gradient.html">check_mize_gradient()</a></code> now ignores case when matching <code>method</code>.</p></li>
 <li><p>With <code>tn_init = "previous"</code>, truncated Newton rescales the previous direction if rounding loses too much of the current gradient when forming the initial residual. This can prevent an early stop at an inaccurate point.</p></li>
 <li><p>Wolfe and Armijo searches now accept <code>step_next_init = "previous"</code> to start each later search with the last accepted step multiplier.</p></li>
 <li><p>New package-level help, available through <code><a href="../reference/mize-package.html">help("mize-package")</a></code>, introduces the optimization interfaces and links to the main guides.</p></li>
@@ -86,7 +89,7 @@
 <li><p>Truncated Newton can use <code>fg$hvp(par, v)</code> to compute Hessian-vector products. Without it, TN continues to use gradient differences. Results, progress and stateful steps and summaries report product calls as <code>nhvp</code>.</p></li>
 <li><p>With <code>tn_init = "previous"</code>, truncated Newton now keeps the previous direction when it already solves the current Newton equation exactly.</p></li>
 <li><p>Plain steepest descent supports Barzilai-Borwein trial lengths with <code>step_next_init = "BB1"</code>, <code>"BB2"</code> or <code>"BB-alt"</code> and Armijo backtracking. Set <code>nonmonotone_window</code> above 1 to allow temporary increases. For adaptive steps without a search, use <code>line_search = "AdGD"</code> with a positive numeric <code>step0</code>. See <code><a href="../articles/spectral.html">vignette("spectral", package = "mize")</a></code>.</p></li>
-<li><p><code><a href="../reference/mize.html">mize()</a></code> now compares the first checked update with the starting objective when available. This can stop a run on the first update. In a stateful loop, checking the same iteration twice no longer triggers convergence.</p></li>
+<li><p><code><a href="../reference/mize.html">mize()</a></code> now compares the first checked update with the starting objective when available. In a stateful loop, checking the same iteration twice no longer triggers convergence.</p></li>
 <li><p>Supply exact callback names in <code>fg</code>. A cached non-finite gradient now stops the next step before direction calculation. An attempt that stops before a search no longer reports the previous search’s diagnostics.</p></li>
 <li><p><code><a href="../reference/mize.html">mize()</a></code> reports <code>best_iter</code> and <code>best_criterion</code>. The stopping reason and final progress row describe the last transition, even when an earlier point is returned. Missing steps and known non-finite observations cannot establish convergence.</p></li>
 <li><p>Active tolerances now determine initial observations independently of logging. This can change callback counts, the selected point, and when a run stops. Setting <code>store_progress</code> or <code>verbose</code> no longer changes the fit.</p></li>

@@ -22,6 +22,7 @@
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><h6 class="dropdown-header" data-toc-skip>Package guides</h6></li>
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/gauss-newton.html">Gauss-Newton for nonlinear least squares</a></li>
     <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
     <li><a class="dropdown-item" href="../articles/preconditioning.html">Preconditioning CG and truncated Newton</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
@@ -79,7 +80,8 @@
 <span>  rel_tol <span class="op">=</span> <span class="va">abs_tol</span>,</span>
 <span>  grad_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  ginf_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  step_tol <span class="op">=</span> <span class="cn">NULL</span></span>
+<span>  step_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  progress_tol <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">.Machine</span><span class="op">$</span><span class="va">double.eps</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -123,15 +125,13 @@ See the 'Convergence' section of <code><a href="mize.html">mize()</a></code> for
 
 
 <dt id="arg-abs-tol">abs_tol<a class="anchor" aria-label="anchor" href="#arg-abs-tol"></a></dt>
-<dd><p>(Optional). Absolute tolerance for comparing two function
-evaluations. See the 'Convergence' section of <code><a href="mize.html">mize()</a></code> for
-details.</p></dd>
+<dd><p>Absolute tolerance for a change in objective value.
+Disabled by default. When enabled, <code>progress_tol</code> also applies.</p></dd>
 
 
 <dt id="arg-rel-tol">rel_tol<a class="anchor" aria-label="anchor" href="#arg-rel-tol"></a></dt>
-<dd><p>(Optional). Relative tolerance for comparing two function
-evaluations. See the 'Convergence' section of <code><a href="mize.html">mize()</a></code> for
-details.</p></dd>
+<dd><p>Relative tolerance for a change in objective value.
+Defaults to <code>abs_tol</code>. When enabled, <code>progress_tol</code> also applies.</p></dd>
 
 
 <dt id="arg-grad-tol">grad_tol<a class="anchor" aria-label="anchor" href="#arg-grad-tol"></a></dt>
@@ -149,6 +149,13 @@ of <code><a href="mize.html">mize()</a></code> for details.</p></dd>
 <dt id="arg-step-tol">step_tol<a class="anchor" aria-label="anchor" href="#arg-step-tol"></a></dt>
 <dd><p>(Optional). Absolute tolerance for the size of the parameter
 update. See the 'Convergence' section of <code><a href="mize.html">mize()</a></code> for details.</p></dd>
+
+
+<dt id="arg-progress-tol">progress_tol<a class="anchor" aria-label="anchor" href="#arg-progress-tol"></a></dt>
+<dd><p>Upper bound on the last absolute objective change as
+a fraction of the net decrease since the first checked objective.
+Applies to both <code>abs_tol</code> and <code>rel_tol</code>. Use <code>NULL</code> to omit this
+requirement. See the 'Convergence' section of <code><a href="mize.html">mize()</a></code>.</p></dd>
 
 </dl></div>
     <div class="section level2">
@@ -174,7 +181,9 @@ request it with <code><a href="mize_step_summary.html">mize_step_summary()</a></
 callback still honors the configured hard budgets.</p>
 <p>Optional convergence parameters may also be passed here, for use with
 <code><a href="check_mize_convergence.html">check_mize_convergence()</a></code>. They are optional if you do your own
-convergence checking.</p>
+convergence checking. Omit <code>progress_tol</code> to keep the optimizer's
+current setting. Reinitialization clears the checked objective values
+used to measure progress.</p>
 <p>Details of the <code>fg</code> list can be found in the 'Details' section of
 <code><a href="mize.html">mize()</a></code>.</p>
     </div>

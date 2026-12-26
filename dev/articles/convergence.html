@@ -39,6 +39,7 @@
 <li><h6 class="dropdown-header" data-toc-skip>Package guides</h6></li>
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/gauss-newton.html">Gauss-Newton for nonlinear least squares</a></li>
     <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
     <li><a class="dropdown-item" href="../articles/preconditioning.html">Preconditioning CG and truncated Newton</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
@@ -168,7 +169,9 @@ interpret tolerance, budget, and failure outcomes.</p>
 <td align="left">
 <code>abs_tol</code> / <code>rel_tol</code>
 </td>
-<td align="left">Little change in the objective</td>
+<td align="left">Little change in the objective, subject to
+<code>progress_tol</code>
+</td>
 <td align="left">Stagnation need not mean stationarity</td>
 <td align="left">Objective</td>
 </tr>
@@ -204,14 +207,16 @@ thresholds depend on scaling</td>
 </tr>
 </tbody>
 </table>
-<p>Out of the box, <code><a href="../reference/mize.html">mize()</a></code> checks for small absolute and
-relative changes in the objective and for a small parameter update; all
-three tolerances use <code>sqrt(.Machine$double.eps)</code>.
-Gradient-based stopping is disabled. A run is capped at 100 outer
-iterations, while <code>max_fn</code>, <code>max_gr</code>, and
-<code>max_fg</code> do not impose finite run-wide limits unless you set
-them. Those run-wide callback limits are separate from the controls
-applied within an individual line search.</p>
+<p>By default, <code><a href="../reference/mize.html">mize()</a></code> can stop on a small parameter update
+or a small change in the objective. For an objective stop the change
+must pass either the absolute or the relative test <strong>and</strong>
+be small compared with the total decrease so far. All four tolerances
+use <code>sqrt(.Machine$double.eps)</code>. Gradient-based stopping is
+disabled. A run is capped at 100 outer iterations, while
+<code>max_fn</code>, <code>max_gr</code>, and <code>max_fg</code> do not
+impose finite run-wide limits unless you set them. Those run-wide
+callback limits are separate from the controls applied within an
+individual line search.</p>
 <p>If you supply <code>parscale</code> or <code>fnscale</code> to
 <code><a href="../reference/mize.html">mize()</a></code>, the tolerances apply to the scaled problem. For
 example, if you divide the objective by 100, divide <code>abs_tol</code>
@@ -269,8 +274,28 @@ do not imply equal computational effort.</p>
 <div class="section level2">
 <h2 id="function-change-tolerances">Function-change tolerances<a class="anchor" aria-label="anchor" href="#function-change-tolerances"></a>
 </h2>
-<p><code>abs_tol</code> compares consecutive function values and is
-reached when <code>abs(fn_old - fn_new) &lt; abs_tol</code>.</p>
+<p>Suppose the objective drops by 0.001. If it started at a million, the
+relative change looks tiny. But if this was our first step, that 0.001
+is all the progress we’ve made.</p>
+<p>Let <code>change</code> be the absolute difference between the last
+two checked objective values. The default rule asks two questions.</p>
+<ol style="list-style-type: decimal">
+<li>Is <code>change &lt; abs_tol</code>, or is the relative change below
+<code>rel_tol</code>?</li>
+<li>Has the objective fallen below its starting value, with
+<code>change / (fn_start - fn_new) &lt; progress_tol</code>?</li>
+</ol>
+<p>Both answers must be yes. If the first step lowers the objective, it
+accounts for 100% of the progress so far. A later tie counts as 0% if
+the objective is below its starting value. Adding a constant or
+multiplying the loss by a positive number leaves the fraction unchanged
+at the same points, apart from rounding.</p>
+<p>The fraction can be very small after a large initial decrease. Near a
+solution, a small total decrease can make the test demanding. If you
+start near a previous fit, compare the extra evaluations with the
+improvement in the returned parameters or gradient.</p>
+<p>Here we enable the absolute test and keep the progress
+requirement.</p>
 <div class="sourceCode" id="cb3"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span></span>
 <span>  <span class="va">rb0</span>,</span>
@@ -284,10 +309,15 @@ reached when <code>abs(fn_old - fn_new) &lt; abs_tol</code>.</p>
 <span><span class="fu">result_summary</span><span class="op">(</span><span class="va">res</span><span class="op">)</span></span>
 <span><span class="co">#&gt;      status terminate iter nf ng   objective</span></span>
 <span><span class="co">#&gt; 1 converged   abs_tol   38 50 50 4.62301e-11</span></span></code></pre></div>
+<p>The stopping reason is still <code>"abs_tol"</code> and
+<code>terminate$val</code> gives the absolute change. The progress check
+cannot stop a run by itself.</p>
 <p>At a <code><a href="../reference/mize.html">mize()</a></code> call, <code>rel_tol</code> defaults to the
 value supplied for <code>abs_tol</code>. Set <code>rel_tol = NULL</code>
-explicitly when you want the absolute criterion alone; similarly, set
-<code>abs_tol = NULL</code> when isolating relative change.</p>
+to disable relative change. To disable absolute change and keep relative
+change, set <code>abs_tol = NULL</code> and supply <code>rel_tol</code>.
+The default <code>progress_tol</code> is independent of both settings.
+Set it to <code>NULL</code> to skip the second question.</p>
 <p>Relative change is calculated as
 <code>abs(fn_old - fn_new) / min(abs(fn_old), abs(fn_new))</code>. If
 the denominator is zero, the relative change is zero when the values are
@@ -304,38 +334,49 @@ relative change while the parameter remains far away:</p>
 <span>  gr <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fl">2</span> <span class="op">*</span> <span class="op">(</span><span class="va">x</span> <span class="op">-</span> <span class="va">slow_minimum</span><span class="op">)</span></span>
 <span><span class="op">)</span></span>
 <span></span>
-<span><span class="va">relative_result</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span></span>
-<span>  <span class="fl">0</span>,</span>
-<span>  <span class="va">slow_fg</span>,</span>
-<span>  method <span class="op">=</span> <span class="st">"SD"</span>,</span>
-<span>  line_search <span class="op">=</span> <span class="st">"constant"</span>,</span>
-<span>  step0 <span class="op">=</span> <span class="fl">1e-4</span>,</span>
-<span>  max_iter <span class="op">=</span> <span class="fl">5</span>,</span>
-<span>  abs_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  rel_tol <span class="op">=</span> <span class="fl">1e-3</span>,</span>
-<span>  grad_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  ginf_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
-<span>  step_tol <span class="op">=</span> <span class="cn">NULL</span></span>
-<span><span class="op">)</span></span></code></pre></div>
+<span><span class="va">slow_fit</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">...</span><span class="op">)</span> <span class="op">{</span></span>
+<span>  <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span></span>
+<span>    <span class="fl">0</span>,</span>
+<span>    <span class="va">slow_fg</span>,</span>
+<span>    method <span class="op">=</span> <span class="st">"SD"</span>,</span>
+<span>    line_search <span class="op">=</span> <span class="st">"constant"</span>,</span>
+<span>    step0 <span class="op">=</span> <span class="fl">1e-4</span>,</span>
+<span>    max_iter <span class="op">=</span> <span class="fl">5</span>,</span>
+<span>    abs_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>    rel_tol <span class="op">=</span> <span class="fl">1e-3</span>,</span>
+<span>    step_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>    <span class="va">...</span></span>
+<span>  <span class="op">)</span></span>
+<span><span class="op">}</span></span>
+<span><span class="va">alone</span> <span class="op">&lt;-</span> <span class="fu">slow_fit</span><span class="op">(</span>progress_tol <span class="op">=</span> <span class="cn">NULL</span><span class="op">)</span></span>
+<span><span class="va">guarded</span> <span class="op">&lt;-</span> <span class="fu">slow_fit</span><span class="op">(</span><span class="op">)</span></span></code></pre></div>
 <table class="table">
 <thead><tr class="header">
-<th align="left">Reason</th>
-<th align="right">Relative change</th>
+<th align="left">Progress check</th>
+<th align="right">Reason</th>
+<th align="right">Iterations</th>
 <th align="right">Parameter</th>
-<th align="right">Distance from 10</th>
 </tr></thead>
-<tbody><tr class="odd">
-<td align="left">rel_tol</td>
-<td align="right">4e-04</td>
+<tbody>
+<tr class="odd">
+<td align="left">Off</td>
+<td align="right">rel_tol</td>
+<td align="right">1</td>
 <td align="right">0.002</td>
-<td align="right">9.998</td>
-</tr></tbody>
+</tr>
+<tr class="even">
+<td align="left">On</td>
+<td align="right">max_iter</td>
+<td align="right">5</td>
+<td align="right">0.010</td>
+</tr>
+</tbody>
 </table>
-<p>The relative criterion has answered its specific question: recent
-objective values changed little. The distance column shows why that
-observation alone does not establish that the parameter is near the
-minimizer. Pair it with a stationarity criterion when that is the
-conclusion the run must support.</p>
+<p>Relative change alone stops the run after one step. With the progress
+check, even the fifth step accounts for about a fifth of the total
+decrease. The run reaches its iteration limit. Both results are still
+far from 10. If you need a small gradient, check it at the returned
+point.</p>
 </div>
 <div class="section level2">
 <h2 id="gradient-tolerances">Gradient tolerances<a class="anchor" aria-label="anchor" href="#gradient-tolerances"></a>
@@ -494,14 +535,14 @@ when its value was not already available.</p>
 <div class="section level2">
 <h2 id="when-several-criteria-are-active">When several criteria are active<a class="anchor" aria-label="anchor" href="#when-several-criteria-are-active"></a>
 </h2>
-<p>All non-<code>NULL</code> criteria are active.
-<code>terminate$what</code> identifies the terminal condition reported
-by the optimizer; it does not imply that every other measure was far
-from its threshold. Hard callback limits are checked before a covered
-callback is made, so the configured cap is respected. When the final
-permitted callback itself establishes convergence or produces a
-non-finite result, that observed tolerance or failure is reported. The
-<a href="../reference/mize.html#convergence">Convergence section of the
+<p>Any enabled gradient or step tolerance can end the run even if the
+objective tests fail. With both objective tests disabled,
+<code>progress_tol</code> has no effect. <code>terminate$what</code>
+identifies which condition ended the run. Hard callback limits are
+checked before a covered callback is made, so the configured cap is
+respected. When the final permitted callback itself establishes
+convergence or produces a non-finite result, that observed tolerance or
+failure is reported. The <a href="../reference/mize.html#convergence">Convergence section of the
 <code>mize()</code> reference</a> gives the complete contract.</p>
 </div>
 <div class="section level2">
@@ -545,7 +586,9 @@ method or line search has not already produced the needed value,
 checking can add a callback; when it has, the cached value is
 reused.</p>
 <p><code>check_conv_every</code> changes the cadence of tolerance
-detection. For example, this run tests the gradient criterion only every
+detection. Objective tests compare two successive checks. The progress
+fraction uses that same change and the net decrease from the initial
+check. For example, this run tests the gradient criterion only every
 five iterations:</p>
 <div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span></span>

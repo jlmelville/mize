@@ -43,6 +43,7 @@
 <li><h6 class="dropdown-header" data-toc-skip>Package guides</h6></li>
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/gauss-newton.html">Gauss-Newton for nonlinear least squares</a></li>
     <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
     <li><a class="dropdown-item" href="../articles/preconditioning.html">Preconditioning CG and truncated Newton</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
@@ -213,10 +214,9 @@ combined for each fit.</p>
 <span><span class="op">}</span></span>
 <span><span class="va">first</span> <span class="op">&lt;-</span> <span class="fu">fit</span><span class="op">(</span><span class="op">)</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/writeLines.html" class="external-link">writeLines</a></span><span class="op">(</span><span class="fu"><a href="https://rdrr.io/r/base/strwrap.html" class="external-link">strwrap</a></span><span class="op">(</span><span class="va">first</span><span class="op">$</span><span class="va">message</span><span class="op">)</span><span class="op">)</span></span>
-<span><span class="co">#&gt; Relative objective change met</span></span>
-<span><span class="co">#&gt; rel_tol (line search used an</span></span>
-<span><span class="co">#&gt; improving fallback,</span></span>
-<span><span class="co">#&gt; budget_exhausted).</span></span>
+<span><span class="co">#&gt; Parameter displacement met step_tol</span></span>
+<span><span class="co">#&gt; (line search used an improving</span></span>
+<span><span class="co">#&gt; fallback, budget_exhausted).</span></span>
 <span><span class="va">first</span><span class="op">$</span><span class="va">progress</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"step"</span>, <span class="st">"ls_nf"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;           step ls_nf</span></span>
 <span><span class="co">#&gt; 0 0.000000e+00    NA</span></span>
@@ -231,10 +231,12 @@ combined for each fit.</p>
 <span><span class="va">first</span><span class="op">$</span><span class="va">nf</span> <span class="op">+</span> <span class="va">first</span><span class="op">$</span><span class="va">ng</span></span>
 <span><span class="co">#&gt; [1] 6</span></span></code></pre></div>
 <p>The line search spent both trials and kept an improvement. The
-objective dropped by about 5 on a magnitude of 13 billion. That’s a
-small enough relative change to stop the entire optimization on the
-first iteration. Increasing <code>max_fg</code> won’t help here. We had
-34 evaluations left.</p>
+objective dropped by about 5 on a magnitude of 13 billion. That’s a tiny
+relative change, but it accounts for all the progress so far, so
+<code>progress_tol</code> rules out an objective stop. What stopped us
+was <code>step_tol</code>. The parameters moved by less than a
+billionth. Increasing <code>max_fg</code> won’t help here. We had 34
+evaluations left.</p>
 <p>We can check the fit without knowing either coefficient in advance.
 Look at the two sums in the gradient. At a minimum the fitted and
 observed counts should have the same total and the same sum when
@@ -305,14 +307,14 @@ changes of units they are each one.</p>
 <span><span class="co">#&gt; steps, slopes and tolerance checks</span></span>
 <span><span class="co">#&gt; in solver units.</span></span>
 <span><span class="va">scaled</span><span class="op">$</span><span class="va">par</span></span>
-<span><span class="co">#&gt; [1] -0.43385728  0.02107864</span></span>
+<span><span class="co">#&gt; [1] -0.43386050  0.02107868</span></span>
 <span><span class="va">scaled</span><span class="op">$</span><span class="va">f</span> <span class="op">&lt;</span> <span class="va">first</span><span class="op">$</span><span class="va">f</span></span>
 <span><span class="co">#&gt; [1] TRUE</span></span>
 <span><span class="fl">100</span> <span class="op">*</span> <span class="fu"><a href="https://rdrr.io/r/base/Log.html" class="external-link">expm1</a></span><span class="op">(</span><span class="va">scaled</span><span class="op">$</span><span class="va">par</span><span class="op">[</span><span class="fl">2</span><span class="op">]</span><span class="op">)</span></span>
-<span><span class="co">#&gt; [1] 2.130236</span></span>
+<span><span class="co">#&gt; [1] 2.130241</span></span>
 <span><span class="fu"><a href="https://rdrr.io/r/base/Round.html" class="external-link">round</a></span><span class="op">(</span><span class="fu">check</span><span class="op">(</span><span class="fu">mu</span><span class="op">(</span><span class="va">scaled</span><span class="op">$</span><span class="va">par</span><span class="op">)</span><span class="op">)</span>, <span class="fl">3</span><span class="op">)</span></span>
 <span><span class="co">#&gt; total_millions           year </span></span>
-<span><span class="co">#&gt;        791.821       1903.066</span></span></code></pre></div>
+<span><span class="co">#&gt;        791.820       1903.066</span></span></code></pre></div>
 <p>We now get about 2.13% annual growth. The weighted year agrees with
 the data to three decimal places. We can pass <code>scaled$par</code>
 straight to <code>mu()</code> because <code><a href="../reference/mize.html">mize()</a></code> returns the
@@ -350,12 +352,12 @@ gradient evaluations for that fit alone.</p>
 <span><span class="co">#&gt; first              6    8.941e-01</span></span>
 <span><span class="co">#&gt; parscale           6    8.941e-01</span></span>
 <span><span class="co">#&gt; fnscale           40    1.596e-02</span></span>
-<span><span class="co">#&gt; both              14    1.642e-06</span></span></code></pre></div>
+<span><span class="co">#&gt; both              16    1.163e-08</span></span></code></pre></div>
 <p><code>parscale</code> alone barely changed the predictions. With
 <code>fnscale</code> alone the fit improved but spent the whole budget.
 Going straight from the original fit to the retry with both scales costs
-6 + 14 = 20 evaluations. Both stopped on relative objective change. The
-scaled fit has the lower objective and closely reproduces the
+6 + 16 = 22 evaluations. The scaled fit stopped on absolute objective
+change. It has the lower objective and closely reproduces the
 predictions from <code><a href="https://rdrr.io/r/stats/glm.html" class="external-link">glm()</a></code>.</p>
 <p>What if we just let <code><a href="../reference/mize.html">mize()</a></code> use its defaults?</p>
 <div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">

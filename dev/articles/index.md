@@ -8,6 +8,13 @@
 - [Choosing methods and
   tuning](https://jlmelville.github.io/mize/dev/articles/methods.md):
 
+- [Gauss-Newton for nonlinear least
+  squares](https://jlmelville.github.io/mize/dev/articles/gauss-newton.md):
+
+  Use the Jacobian of the residuals to supply curvature to mize. See how
+  diagonal damping can improve a growth curve fit and make tomorrow’s
+  forecast worse.
+
 - [Spectral
   steps](https://jlmelville.github.io/mize/dev/articles/spectral.md):
 

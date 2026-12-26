@@ -98,7 +98,7 @@ or calculation did not supply a value are omitted.
 - `ls_nf`, `ls_ng`: Function and gradient callbacks owned by the line
   search.
 
-- `direction_reason`: Exact-Newton direction provenance.
+- `direction_reason`: How `"NEWTON"` computed its direction.
 
 See the 'Progress' section of
 [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md) for

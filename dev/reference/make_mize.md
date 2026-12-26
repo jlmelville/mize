@@ -56,7 +56,8 @@ make_mize(
   ginf_tol = NULL,
   step_tol = NULL,
   nonmonotone_window = 1,
-  mom_lambda = NULL
+  mom_lambda = NULL,
+  progress_tol = sqrt(.Machine$double.eps)
 )
 ```
 
@@ -83,8 +84,12 @@ make_mize(
 
 - memory:
 
-  Number of curvature pairs to store for L-BFGS or its use as a CG or TN
-  preconditioner. Must be a positive integer.
+  Maximum number of curvature pairs to keep for L-BFGS or its use as a
+  CG or TN preconditioner. Must be a positive integer. For
+  `method = "L-BFGS"`, try `memory = 20` in place of the default 5 when
+  evaluations are expensive or a tight gradient tolerance takes many
+  iterations to reach. With many parameters and cheap gradients, the
+  extra vector operations can make the fit slower.
 
 - cg_update:
 
@@ -181,12 +186,17 @@ make_mize(
 
 - step_next_init:
 
-  Initial step for later Wolfe or backtracking searches. `"previous"`
-  reuses the last accepted step multiplier. When `c2` is close to 1, a
-  Wolfe search can accept the same small multiplier on many successive
-  iterations. Avoid `"previous"` with Armijo backtracking, which can
-  shorten the proposed step but cannot lengthen it. Plain SD with
-  backtracking also accepts `"BB1"`, `"BB2"` and `"BB-alt"`.
+  Initial step for later Wolfe or backtracking searches. With the
+  default L-BFGS and More-Thuente settings, disabling both objective
+  tolerances makes the next search try 1 after a tie. See the 'Line
+  Search' section of
+  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md).
+  `"previous"` reuses the last accepted step multiplier. When `c2` is
+  close to 1, a Wolfe search can accept the same small multiplier on
+  many successive iterations. Avoid `"previous"` with Armijo
+  backtracking, which can shorten the proposed step but cannot lengthen
+  it. Plain SD with backtracking also accepts `"BB1"`, `"BB2"` and
+  `"BB-alt"`.
 
 - try_newton_step:
 
@@ -324,17 +334,13 @@ make_mize(
 
 - abs_tol:
 
-  (Optional). Absolute tolerance for comparing two function evaluations.
-  See the 'Convergence' section of
-  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
-  for details.
+  Absolute tolerance for a change in objective value. Disabled by
+  default. When enabled, `progress_tol` also applies.
 
 - rel_tol:
 
-  (Optional). Relative tolerance for comparing two function evaluations.
-  See the 'Convergence' section of
-  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
-  for details.
+  Relative tolerance for a change in objective value. Defaults to
+  `abs_tol`. When enabled, `progress_tol` also applies.
 
 - grad_tol:
 
@@ -370,6 +376,14 @@ make_mize(
   Supplying it selects `mom_type = "unified"` when `mom_type` is
   omitted. Explicitly selecting `"unified"` alone uses 0.5.
 
+- progress_tol:
+
+  Upper bound on the last absolute objective change as a fraction of the
+  net decrease since the first checked objective. Applies to both
+  `abs_tol` and `rel_tol`. Use `NULL` to omit this requirement. See the
+  'Convergence' section of
+  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md).
+
 ## Details
 
 If the function to be optimized and starting point are not present at
@@ -396,7 +410,11 @@ for use with
 [`check_mize_convergence()`](https://jlmelville.github.io/mize/dev/reference/check_mize_convergence.md).
 They are optional here if you plan to call
 [`mize_init()`](https://jlmelville.github.io/mize/dev/reference/mize_init.md)
-later, or if you want to do your own convergence checking.
+later, or if you want to do your own convergence checking. Both
+objective tolerances default to `NULL` here. With L-BFGS and
+More-Thuente, the default `step_next_init` therefore tries 1 after a tie
+unless you enable either tolerance here or in
+[`mize_init()`](https://jlmelville.github.io/mize/dev/reference/mize_init.md).
 
 ## Examples
 

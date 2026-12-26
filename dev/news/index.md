@@ -2,6 +2,19 @@
 
 ## mize 0.3.0.9000
 
+- When both `abs_tol` and `rel_tol` are `NULL`, L-BFGS with More-Thuente
+  now tries a unit step after a positive step leaves the objective
+  unchanged. This can prevent a failed search when rounding hides a
+  decrease. Ordinary
+  [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
+  stopping and explicit `step_next_init` settings are unchanged.
+
+- By default, stopping on `abs_tol` or `rel_tol` now requires the last
+  objective change to be small compared with the net decrease since the
+  first checked value. This helps when the objective is tiny or contains
+  a large constant. A fit starting near a solution may run longer. Set
+  `progress_tol = NULL` to restore the previous rule.
+
 - [`check_mize_gradient()`](https://jlmelville.github.io/mize/dev/reference/check_mize_gradient.md)
   now ignores case when matching `method`.
 
@@ -121,9 +134,8 @@
 
 - [`mize()`](https://jlmelville.github.io/mize/dev/reference/mize.md)
   now compares the first checked update with the starting objective when
-  available. This can stop a run on the first update. In a stateful
-  loop, checking the same iteration twice no longer triggers
-  convergence.
+  available. In a stateful loop, checking the same iteration twice no
+  longer triggers convergence.
 
 - Supply exact callback names in `fg`. A cached non-finite gradient now
   stops the next step before direction calculation. An attempt that

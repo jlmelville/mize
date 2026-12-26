@@ -39,6 +39,7 @@
 <li><h6 class="dropdown-header" data-toc-skip>Package guides</h6></li>
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/gauss-newton.html">Gauss-Newton for nonlinear least squares</a></li>
     <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
     <li><a class="dropdown-item" href="../articles/preconditioning.html">Preconditioning CG and truncated Newton</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
@@ -172,9 +173,9 @@ being compared.</p>
 </tr>
 <tr class="even">
 <td><code>"NEWTON"</code></td>
-<td>A reliable Hessian or inverse Hessian is available</td>
-<td>Construction and factorization can dominate; inspect
-<code>direction_reason</code> after a fallback</td>
+<td>You can supply a Hessian, its inverse or a useful approximation</td>
+<td>Building and factoring the matrix can be expensive. Check
+<code>direction_reason</code> for fallbacks.</td>
 </tr>
 <tr class="odd">
 <td><code>"TN"</code></td>
@@ -208,11 +209,30 @@ explicitly</td>
 </tr>
 </tbody>
 </table>
+<p>For nonlinear least squares you may already have all the derivatives
+you need for <code>"NEWTON"</code>. <a href="https://jlmelville.github.io/mize/dev/articles/gauss-newton.html">Gauss-Newton
+for nonlinear least squares</a> shows how to use the derivatives of the
+residuals to approximate the Hessian.</p>
 <p>The experimental <code>"PHESS"</code> method requires a
 positive-definite Hessian from <code>fg$hs</code> at the starting point.
 It reuses the Cholesky factorization on later steps. For background on
 the direction methods, see <a href="https://doi.org/10.1007/978-0-387-40065-5" class="external-link">Nocedal and
 Wright</a>.</p>
+<div class="section level3">
+<h3 id="how-much-should-l-bfgs-remember">How much should L-BFGS remember?<a class="anchor" aria-label="anchor" href="#how-much-should-l-bfgs-remember"></a>
+</h3>
+<p>By default L-BFGS keeps up to five pairs of vectors. Each pair
+records a change in the parameters and the corresponding change in the
+gradient. If function or gradient evaluations are expensive, or it takes
+a lot of iterations to get the gradient as small as you want, try
+<code>memory = 20</code>.</p>
+<p>With a full history that’s four times as many vectors to store and
+use each time you calculate a direction. If you have a lot of parameters
+and a cheap gradient, five pairs can be faster even if you need more
+evaluations. Compare the two fits from the same starting point with the
+same stopping rules. Check the loss and gradient at the returned
+<code>par</code> before comparing elapsed times.</p>
+</div>
 <div class="section level3">
 <h3 id="hessian-vector-products-for-truncated-newton">Hessian-vector products for truncated Newton<a class="anchor" aria-label="anchor" href="#hessian-vector-products-for-truncated-newton"></a>
 </h3>
@@ -787,6 +807,40 @@ gradient at <code>res$last_par</code> between runs.</p>
 Rasmussen, Schmidt and Armijo backtracking. Hager-Zhang defaults to
 <code>"HZ"</code> for both. To compare estimates, keep
 <code>line_search</code> fixed.</p>
+<p>What happens if a step moves the parameters but the objective values
+are exactly equal? A quadratic estimate based on the observed decrease
+would start the next search at machine epsilon. When both
+<code>abs_tol</code> and <code>rel_tol</code> are <code>NULL</code>,
+L-BFGS with More-Thuente tries 1 instead after a positive step ends in a
+tie. The usual step limits and Wolfe tests still apply. After a
+decrease, the next estimate is quadratic again.</p>
+<p>For example, adding a large constant to <span class="math inline">x^2/2</span> hides the decrease from <span class="math inline">x = 1</span> to <span class="math inline">x =
+0.5</span>. The gradient still tells us which way to move.</p>
+<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">tied</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span></span>
+<span>  <span class="fl">1</span>,</span>
+<span>  <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
+<span>    fn <span class="op">=</span> <span class="kw">function</span><span class="op">(</span><span class="va">x</span><span class="op">)</span> <span class="fl">2</span><span class="op">^</span><span class="fl">53</span> <span class="op">+</span> <span class="va">x</span><span class="op">^</span><span class="fl">2</span> <span class="op">/</span> <span class="fl">2</span>,</span>
+<span>    gr <span class="op">=</span> <span class="va">identity</span></span>
+<span>  <span class="op">)</span>,</span>
+<span>  step0 <span class="op">=</span> <span class="fl">0.5</span>,</span>
+<span>  abs_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  rel_tol <span class="op">=</span> <span class="cn">NULL</span>,</span>
+<span>  ginf_tol <span class="op">=</span> <span class="fl">1e-6</span>,</span>
+<span>  store_progress <span class="op">=</span> <span class="cn">TRUE</span></span>
+<span><span class="op">)</span></span>
+<span><span class="va">tied</span><span class="op">$</span><span class="va">progress</span><span class="op">[</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"alpha_init"</span>, <span class="st">"alpha"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   alpha_init alpha</span></span>
+<span><span class="co">#&gt; 0         NA   0.0</span></span>
+<span><span class="co">#&gt; 1        0.5   0.5</span></span>
+<span><span class="co">#&gt; 2        1.0   1.0</span></span>
+<span><span class="va">tied</span><span class="op">$</span><span class="va">par</span></span>
+<span><span class="co">#&gt; [1] 0</span></span></code></pre></div>
+<p>Here the full step takes us to the minimum. Rounding can also hide an
+increase, so remove large constants from the objective when you can. An
+explicit <code>step_next_init</code> takes precedence. Choose
+<code>"quadratic"</code> to keep the quadratic estimate even after a
+tie, or <code>1</code> to try a full step on every later search.</p>
 <p>With <code>store_progress = TRUE</code>, compare the initial and
 accepted multipliers (<code>alpha_init</code> and <code>alpha</code>) in
 <code>res$progress</code>. <code>step</code> gives the distance moved in
@@ -909,7 +963,7 @@ provides the decrease controlled by <code>c1</code>. With
 interpolation and evaluates function and gradient at candidate points. A
 numeric <code>step_down</code> instead multiplies the candidate by that
 factor and uses function-only candidate evaluations.</p>
-<div class="sourceCode" id="cb6"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">backtracking_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span></span>
 <span>  <span class="va">rb0</span>,</span>
 <span>  <span class="va">rb_fg</span>,</span>
@@ -988,7 +1042,7 @@ and largest momentum, to <code>1</code>, zero momentum. The default is
 <code>nest_convex_approx = FALSE</code>, callback counts match
 <code>method = "SD"</code> and progress data have no <code>mu</code>
 column.</p>
-<div class="sourceCode" id="cb7"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">nag_runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  `q = 0` <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span><span class="st">"NAG"</span>, nest_q <span class="op">=</span> <span class="fl">0</span><span class="op">)</span>,</span>
 <span>  `q = 0.001` <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span><span class="st">"NAG"</span>, nest_q <span class="op">=</span> <span class="fl">0.001</span><span class="op">)</span></span>
@@ -1035,7 +1089,7 @@ column.</p>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">plot_current_objective</span><span class="op">(</span><span class="va">nag_runs</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
 <img src="methods_files/figure-html/nag-q-comparison-1.png" class="r-plt" alt="Log-scale line plot of objective against function callbacks. Both NAG paths rise and fall sharply; q = 0 has larger peaks, while q = 0.001 ends at a lower objective." width="672"><p class="caption">
@@ -1102,7 +1156,7 @@ interval <code>[0, 1]</code>. The <code>"switch"</code> and
 <code>mom_final</code>.</p>
 <p>A deterministic custom schedule is easiest to inspect independently
 of an optimizer trajectory:</p>
-<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">cosine_schedule</span> <span class="op">&lt;-</span> <span class="kw">function</span><span class="op">(</span><span class="va">iter</span>, <span class="va">max_iter</span><span class="op">)</span> <span class="op">{</span></span>
 <span>  <span class="va">phase</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/Extremes.html" class="external-link">min</a></span><span class="op">(</span><span class="va">iter</span> <span class="op">/</span> <span class="va">max_iter</span>, <span class="fl">1</span><span class="op">)</span></span>
 <span>  <span class="fl">0.4</span> <span class="op">+</span> <span class="fl">0.2</span> <span class="op">*</span> <span class="op">(</span><span class="fl">1</span> <span class="op">-</span> <span class="fu"><a href="https://rdrr.io/r/base/Trig.html" class="external-link">cos</a></span><span class="op">(</span><span class="va">pi</span> <span class="op">*</span> <span class="va">phase</span><span class="op">)</span><span class="op">)</span></span>
@@ -1164,7 +1218,7 @@ momentum. Keep <code>mom_schedule</code> fixed when comparing weights.
 For the NAG schedule, use <code>mom_schedule = "nsconvex"</code>.</p>
 <p>The next comparison holds the schedule, start, objective, and budget
 fixed at the two endpoints.</p>
-<div class="sourceCode" id="cb10"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">momentum_runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  Classical <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span><span class="st">"Momentum"</span>, mom_schedule <span class="op">=</span> <span class="fl">0.9</span><span class="op">)</span>,</span>
 <span>  Nesterov <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span></span>
@@ -1215,7 +1269,7 @@ fixed at the two endpoints.</p>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb11"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">plot_current_objective</span><span class="op">(</span><span class="va">momentum_runs</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
 <img src="methods_files/figure-html/momentum-type-comparison-1.png" class="r-plt" alt="Log-scale line plot of objective against function callbacks. Classical momentum oscillates at much higher objective values than Nesterov momentum, which ends below one." width="672"><p class="caption">
@@ -1261,7 +1315,7 @@ uses the current parameter scale.</p>
 the t-SNE-style variant. It demonstrates control semantics; adopting it
 for a smooth optimization problem requires problem-specific
 evidence.</p>
-<div class="sourceCode" id="cb12"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">dbd_res</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/mize.html">mize</a></span><span class="op">(</span></span>
 <span>  <span class="va">rb0</span>,</span>
 <span>  <span class="va">rb_fg</span>,</span>
@@ -1316,7 +1370,7 @@ proposal and resets the schedule. <code>restart_wait</code> defaults to
 <p>The comparison below uses classical momentum and varies only restart
 type and waiting period. The no-restart result is reused from the
 preceding comparison.</p>
-<div class="sourceCode" id="cb13"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">restart_runs</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/list.html" class="external-link">list</a></span><span class="op">(</span></span>
 <span>  None <span class="op">=</span> <span class="va">momentum_runs</span><span class="op">[[</span><span class="st">"Classical"</span><span class="op">]</span><span class="op">]</span>,</span>
 <span>  `fn, wait = 10` <span class="op">=</span> <span class="fu">run_bounded</span><span class="op">(</span></span>
@@ -1413,7 +1467,7 @@ preceding comparison.</p>
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb14"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb15"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="fu">plot_current_objective</span><span class="op">(</span><span class="va">restart_runs</span><span class="op">)</span></span></code></pre></div>
 <div class="figure">
 <img src="methods_files/figure-html/adaptive-restart-comparison-1.png" class="r-plt" alt="Log-scale objective against function callbacks. The two function restart curves overlap. Gradient restart with a one-iteration wait ends lowest. With a ten-iteration wait it oscillates and uses more callbacks than either function restart run." width="672"><p class="caption">

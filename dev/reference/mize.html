@@ -24,6 +24,7 @@ Broyden-Fletcher-Goldfarb-Shanno (BFGS), and the limited memory BFGS."><meta nam
   <ul class="dropdown-menu" aria-labelledby="dropdown-articles"><li><h6 class="dropdown-header" data-toc-skip>Package guides</h6></li>
     <li><a class="dropdown-item" href="../articles/mize.html">Getting started</a></li>
     <li><a class="dropdown-item" href="../articles/methods.html">Choosing methods and tuning</a></li>
+    <li><a class="dropdown-item" href="../articles/gauss-newton.html">Gauss-Newton for nonlinear least squares</a></li>
     <li><a class="dropdown-item" href="../articles/spectral.html">Spectral steps</a></li>
     <li><a class="dropdown-item" href="../articles/preconditioning.html">Preconditioning CG and truncated Newton</a></li>
     <li><a class="dropdown-item" href="../articles/convergence.html">Convergence</a></li>
@@ -127,7 +128,8 @@ Broyden-Fletcher-Goldfarb-Shanno (BFGS), and the limited memory BFGS.</p>
 <span>  nonmonotone_window <span class="op">=</span> <span class="fl">1</span>,</span>
 <span>  mom_lambda <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  parscale <span class="op">=</span> <span class="fl">1</span>,</span>
-<span>  fnscale <span class="op">=</span> <span class="fl">1</span></span>
+<span>  fnscale <span class="op">=</span> <span class="fl">1</span>,</span>
+<span>  progress_tol <span class="op">=</span> <span class="fu"><a href="https://rdrr.io/r/base/MathFun.html" class="external-link">sqrt</a></span><span class="op">(</span><span class="va">.Machine</span><span class="op">$</span><span class="va">double.eps</span><span class="op">)</span></span>
 <span><span class="op">)</span></span></code></pre></div>
     </div>
 
@@ -154,8 +156,12 @@ the previous step size is used to initialize the next iteration.</p></dd>
 
 
 <dt id="arg-memory">memory<a class="anchor" aria-label="anchor" href="#arg-memory"></a></dt>
-<dd><p>Number of curvature pairs to store for L-BFGS or its use as a
-CG or TN preconditioner. Must be a positive integer.</p></dd>
+<dd><p>Maximum number of curvature pairs to keep for L-BFGS or its
+use as a CG or TN preconditioner. Must be a positive integer. For
+<code>method = "L-BFGS"</code>, try <code>memory = 20</code> in place of the default 5 when
+evaluations are expensive or a tight gradient tolerance takes many
+iterations to reach. With many parameters and cheap gradients, the
+extra vector operations can make the fit slower.</p></dd>
 
 
 <dt id="arg-scale-hess">scale_hess<a class="anchor" aria-label="anchor" href="#arg-scale-hess"></a></dt>
@@ -268,6 +274,9 @@ finite number. See <code>mize()</code> for the available search initializers.</p
 
 <dt id="arg-step-next-init">step_next_init<a class="anchor" aria-label="anchor" href="#arg-step-next-init"></a></dt>
 <dd><p>Initial step for later Wolfe or backtracking searches.
+With the default L-BFGS and More-Thuente settings, disabling both
+objective tolerances makes the next search try 1 after a tie.
+See the 'Line Search' section of <code>mize()</code>.
 <code>"previous"</code> reuses the last accepted step multiplier. When <code>c2</code> is
 close to 1, a Wolfe search can accept the same small multiplier on
 many successive iterations. Avoid <code>"previous"</code> with Armijo backtracking,
@@ -467,6 +476,13 @@ than one must match the names and order of <code>par</code>. See 'Scaling'.</p><
 <dd><p>Positive finite scalar divisor for the objective. See
 'Scaling' for the units used by the stopping tests and diagnostics.</p></dd>
 
+
+<dt id="arg-progress-tol">progress_tol<a class="anchor" aria-label="anchor" href="#arg-progress-tol"></a></dt>
+<dd><p>Upper bound on the last absolute objective change as
+a fraction of the net decrease since the first checked objective.
+Applies to both <code>abs_tol</code> and <code>rel_tol</code>. Use <code>NULL</code> to omit this
+requirement. See the 'Convergence' section of <code>mize()</code>.</p></dd>
+
 </dl></div>
     <div class="section level2">
     <h2 id="value">Value<a class="anchor" aria-label="anchor" href="#value"></a></h2>
@@ -533,11 +549,12 @@ returns a vector with the same length as the input parameter vector.</p></li>
 <li><p><code>fg</code>. (Optional) function which calculates the function and gradient in the
 same routine. Takes a vector of parameters and returns a list containing
 the function result as <code>fn</code> and the gradient result as <code>gr</code>.</p></li>
-<li><p><code>hs</code>. (Optional) Hessian of the function. Takes a vector of parameters and
-returns a square matrix with dimensions the same as the length of the input
-vector, containing the second derivatives. For <code>"NEWTON"</code>, it may also
-return a vector, which is treated as the diagonal of the Hessian. Required
-by <code>"PHESS"</code> and by <code>"NEWTON"</code> when no <code>hi</code> function is provided.</p></li>
+<li><p><code>hs</code>. (Optional) Hessian or an approximation. Given <code>par</code>, return a
+finite symmetric numeric matrix with <code>length(par)</code> rows and columns.
+For a block diagonal Hessian with identical blocks, you can return
+one block. For <code>"NEWTON"</code>, a finite numeric vector of length
+<code>length(par)</code> supplies the diagonal instead. <code>"PHESS"</code> requires <code>hs</code>,
+as does <code>"NEWTON"</code> when no <code>hi</code> function is provided.</p></li>
 <li><p><code>hi</code>. (Optional) inverse Hessian or an approximation. Given <code>par</code>, return
 a finite numeric vector of length <code>length(par)</code> for a diagonal
 approximation to the inverse Hessian, or a finite symmetric numeric
@@ -617,9 +634,9 @@ avoid the extra gradient evaluations needed to estimate them. Each outer
 step uses at most 40 iterations of linear conjugate gradient. Starting
 from the previous direction can require one extra Hessian-vector product
 before the inner iterations begin.</p></li>
-<li><p><code>"NEWTON"</code> is Newton's method using a Hessian or inverse Hessian
-supplied in <code>fg</code>. It is supported, but is less commonly used than the
-quasi-Newton and truncated Newton methods.</p></li>
+<li><p><code>"NEWTON"</code> uses the Hessian or inverse Hessian supplied in <code>fg</code>.
+For a sum of squared residuals with residual Jacobian <code>J</code>, returning
+<code>2 * crossprod(J)</code> from <code>fg$hs</code> gives the Gauss-Newton approximation.</p></li>
 <li><p><code>"PHESS"</code> factors the positive-definite Hessian returned by <code>fg$hs</code>
 at the starting point and reuses that factorization for every step.
 This experimental method may change without the same compatibility
@@ -745,6 +762,13 @@ curvature condition and the exact Armijo condition to terminate the line
 search (i.e. Strong Wolfe conditions). The default step size initialization
 methods use the Rasmussen method for the first iteration and quadratic
 interpolation for subsequent iterations.</p>
+<p>With L-BFGS and More-Thuente, the default later estimate has one
+exception when both <code>abs_tol</code> and <code>rel_tol</code> are <code>NULL</code>. If a positive
+step leaves the objective exactly equal to its value at the start of
+that search, the next search tries a multiplier of 1. The usual step
+limits and acceptance tests still apply. A visible decrease restores
+quadratic interpolation. Set <code>step_next_init = "quadratic"</code> explicitly
+to use interpolation even after a tie.</p>
 <p>The <code>"Hager-Zhang"</code> Wolfe line search method defaults to the standard
 curvature condition and the approximate Armijo condition (i.e. approximate
 Wolfe conditions). The default step size initialization methods are those
@@ -861,9 +885,9 @@ in the original units, evaluate <code>fg$gr(fit$par)</code> and take its norm.</
 <li><p><code>step_tol</code> and <code>progress$step</code> use the Euclidean distance in <code>z</code>.</p></li>
 <li><p>To retain an absolute objective change threshold <code>A</code> in the original
 units, set <code>abs_tol = A / s</code>. Set <code>rel_tol</code> explicitly as it defaults
-to <code>abs_tol</code>. Dividing by <code>s</code> leaves the relative change between two
-given points unchanged, although the optimizer may visit different
-points.</p></li>
+to <code>abs_tol</code>. For a given sequence of points, dividing by <code>s</code> leaves
+both the relative change and the fraction of total progress unchanged.
+The optimizer may visit different points.</p></li>
 </ul></div>
     <div class="section level2">
     <h2 id="progress">Progress<a class="anchor" aria-label="anchor" href="#progress"></a></h2>
@@ -902,7 +926,7 @@ return an evaluated improving point.</p></li>
 <li><p><code>ls_nf</code> and <code>ls_ng</code>: Function and gradient callbacks owned by that outer
 line search, excluding its cached starting point. An objective-only
 Hager-Zhang initializer probe is included in <code>ls_nf</code>.</p></li>
-</ul><p>Exact Newton (<code>method = "NEWTON"</code>) may add <code>direction_reason</code>, which records
+</ul><p>Newton's method (<code>method = "NEWTON"</code>) may add <code>direction_reason</code>, which records
 how its direction was produced: <code>"hessian_solve"</code>, <code>"hessian_diagonal"</code>,
 <code>"inverse_hessian_multiply"</code>, <code>"inverse_hessian_diagonal"</code>,
 <code>"cholesky_fallback"</code>, or <code>"direction_check_fallback"</code>. The two fallback
@@ -945,10 +969,20 @@ available initially, compare their infinity norms instead.
 Compare only iterations with the selected measurement.
 The most recent minimum wins a tie. If no usable measurement is available,
 return the last point. Returned <code>f</code>, <code>g2n</code>, and <code>ginfn</code> refer to <code>par</code>.</p>
-<p>Objective change compares distinct checked iterations. A checked starting
-value supplies the first reference, so the first update can satisfy
-<code>abs_tol</code> or <code>rel_tol</code>. With sparse checks, intervening steps do not
-replace the reference.</p>
+<p>An objective stop requires a small absolute <strong>or</strong> relative change.
+By default, the same change must also be small compared with the net
+decrease since the start. Let <code>change = abs(fn_old - fn_new)</code> for two
+successive checks and <code>decrease = fn_start - fn_new</code>. The extra condition
+requires a positive decrease and <code>change / decrease &lt; progress_tol</code>.
+If the first step lowers the objective, it accounts for all progress so
+far and cannot trigger an objective stop at the default tolerance.
+A tie passes this condition only if the objective is below its
+starting value.</p>
+<p>Only distinct checked iterations with objective values count. In
+<code>mize()</code>, the initial check supplies <code>fn_start</code>. Intervening steps between
+sparse checks do not replace either reference. Set <code>progress_tol = NULL</code>
+to use absolute or relative change alone. Gradient and step tolerances
+can stop a run independently.</p>
 <p>The following controls and runtime conditions determine stopping:</p><ul><li><p><code>max_iter</code>: Maximum number of iterations to calculate. Reaching
 this limit is indicated by <code>terminate$what</code> being <code>"max_iter"</code>.</p></li>
 <li><p><code>max_fn</code>: Hard maximum number of function evaluations allowed.
@@ -960,15 +994,15 @@ evaluations allowed. A trial requiring both costs two, even with a
 combined callback. If only one evaluation remains and the search
 needs both, <code>terminate$what</code> can be <code>"max_fg"</code> with <code>terminate$val</code>
 one below the limit.</p></li>
-<li><p><code>abs_tol</code>: Absolute tolerance for the change in consecutive function
-values. It is reached when <code>abs(fn_old - fn_new) &lt; abs_tol</code>, and is
-indicated by <code>terminate$what</code> being <code>"abs_tol"</code>.</p></li>
-<li><p><code>rel_tol</code>: Relative tolerance for the change in consecutive function
-values. It is reached when
-<code>abs(fn_old - fn_new) / min(abs(fn_old), abs(fn_new)) &lt; rel_tol</code>.
+<li><p><code>abs_tol</code>: Tests <code>change &lt; abs_tol</code>. An absolute stop reports
+<code>"abs_tol"</code> and <code>change</code>. This takes precedence if both tests pass.</p></li>
+<li><p><code>rel_tol</code>: Tests
+<code>change / min(abs(fn_old), abs(fn_new)) &lt; rel_tol</code>.
 If the denominator is zero, the relative change is zero when the function
-values are equal and <code>Inf</code> otherwise. It is indicated by <code>terminate$what</code>
-being <code>"rel_tol"</code>.</p></li>
+values are equal and <code>Inf</code> otherwise. A relative stop reports
+<code>"rel_tol"</code> and the relative change.</p></li>
+<li><p><code>progress_tol</code>: Applies to both objective tests. It cannot stop a run
+on its own. It uses the objective values already available at each check.</p></li>
 <li><p><code>grad_tol</code>: Absolute tolerance of the l2 (Euclidean) norm of
 the gradient. Indicated by <code>terminate$what</code> being <code>"grad_tol"</code>.
 Note that the gradient norm is not a very reliable stopping criterion
