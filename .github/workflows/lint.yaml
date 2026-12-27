@@ -52,7 +52,7 @@ jobs:
           python3 "${RUNNER_TEMP}/format-rmd.py" --check "${rmd_files[@]}"
 
       # Pinned to a full-length commit SHA for immutability; Dependabot updates this reference.
-      - uses: r-lib/actions/setup-r-dependencies@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
+      - uses: r-lib/actions/setup-r-dependencies@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2
         with:
           extra-packages: any::lintr@3.4.0, local::.
           needs: lint
