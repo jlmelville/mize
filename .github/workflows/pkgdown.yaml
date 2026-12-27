@@ -30,7 +30,7 @@ jobs:
           ref: ${{ github.event_name == 'release' && github.event.repository.default_branch || github.ref }}
 
       # Pinned to a full-length commit SHA for immutability; Dependabot updates this reference.
-      - uses: r-lib/actions/setup-pandoc@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
+      - uses: r-lib/actions/setup-pandoc@1e03434f9fdf4224c0fdecbfa86c12cc9505979a # v2
 
       # Pinned to a full-length commit SHA for immutability; Dependabot updates this reference.
       - uses: r-lib/actions/setup-r@f9a764fea8d5c63df6ef9a5c7795bf7deb5d7e05 # v2
